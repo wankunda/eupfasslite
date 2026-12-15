@@ -12,7 +12,7 @@ public static class Modules
     /// </summary>
     public const string AchatPrestations = "ACHAT";
 
-    /// <summary>Présence (refonte) : pointages, absences, garde, registre d'accueil.</summary>
+    /// <summary>Présence : mêmes règles que la Suite (pointages, absences, garde, registre d'accueil), nouveau style d'écrans.</summary>
     public const string Presence = "PRES";
 
     /// <summary>Administration : comptes, rôles, permissions, postes autorisés, données du socle.</summary>
