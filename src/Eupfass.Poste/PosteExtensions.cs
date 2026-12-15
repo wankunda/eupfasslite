@@ -61,6 +61,7 @@ public static class PosteExtensions
         services.AddScoped<MoteurSynchro>();
         services.AddScoped<ServiceFacturesPoste>();
         services.AddScoped<ImportFacturesPoste>();
+        services.AddScoped<DocumentsFacturesPoste>();
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();

@@ -1,5 +1,6 @@
 @page "/prestations/validation"
 @inject ServiceFacturesPoste Factures
+@inject DocumentsFacturesPoste Documents
 
 @*
     Rubrique Validation et paiement : les factures vérifiées (à valider), validées (à payer) et payées.
@@ -7,6 +8,13 @@
 *@
 
 <h1>Validation et paiement</h1>
+
+@if (_message is not null)
+{
+    <p class="succes">@_message</p>
+}
+
+<p><button class="secondaire" @onclick="ExporterAsync">Exporter toutes les factures en Excel</button></p>
 
 <div class="actions">
     @foreach (var etat in new[] { EtatFacture.Verifiee, EtatFacture.Validee, EtatFacture.Payee })
@@ -55,6 +63,10 @@ else
     private Dictionary<Guid, string> _structures = [];
     private Dictionary<Guid, decimal> _soldes = [];
     private EtatFacture _filtre = EtatFacture.Verifiee;
+    private string? _message;
+
+    /// <summary>Toutes les factures du poste (deux feuilles : factures et dossiers), rangées dans « Documents\EUPFASS Lite ».</summary>
+    private async Task ExporterAsync() => _message = $"Export enregistré : {await Documents.ExporterExcelAsync()}";
 
     protected override async Task OnInitializedAsync()
     {
