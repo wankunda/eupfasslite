@@ -29,6 +29,7 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
     public DbSet<Mission> Missions => Set<Mission>();
     public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
     public DbSet<Contrat> Contrats => Set<Contrat>();
+    public DbSet<Tarif> Tarifs => Set<Tarif>();
     public DbSet<Enquete> Enquetes => Set<Enquete>();
     public DbSet<Plainte> Plaintes => Set<Plainte>();
 

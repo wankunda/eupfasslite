@@ -1,0 +1,149 @@
+@page "/administration/contrats"
+@inject ServiceSoclePoste Socle
+
+@*
+    Contrats des structures et leurs tarifs (un tarif = un service, son TP et son TM pour un épisode).
+    Même fonctionnement hors ligne que les autres pages du socle. Le suivi des contrats (consommation,
+    avenants) viendra avec le lot 4 ; ici, on ne fait que la saisie dont l'import des factures a besoin.
+*@
+
+<h1>Contrats et tarifs</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<button @onclick="NouveauContrat">Nouveau contrat</button>
+
+@if (_contrat is not null)
+{
+    <div class="formulaire">
+        <label>Numéro <input @bind="_contrat.Numero" /></label>
+        <label>Structure
+            <select @bind="_contrat.IdStructure">
+                <option value="@Guid.Empty">(choisir)</option>
+                @foreach (var s in _structures) { <option value="@s.Id">@s.Nom</option> }
+            </select>
+        </label>
+        <label>Valeur du contrat <input type="number" step="0.01" @bind="_contrat.ValeurContrat" /></label>
+        <label>Début <input type="date" @bind="_contrat.DateDebut" /></label>
+        <label>Fin <input type="date" @bind="_contrat.DateFin" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerContratAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Numéro</th><th>Structure</th><th>Valeur</th><th>Période</th><th>Tarifs</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var c in _contrats)
+        {
+            <tr>
+                <td>@c.Numero</td>
+                <td>@_structures.FirstOrDefault(s => s.Id == c.IdStructure)?.Nom</td>
+                <td>@c.ValeurContrat.ToString("N2")</td>
+                <td>@c.DateDebut.ToString("dd/MM/yyyy") au @c.DateFin.ToString("dd/MM/yyyy")</td>
+                <td>@_tarifs.Count(t => t.IdContrat == c.Id)</td>
+                <td class="actions">
+                    <button class="secondaire" @onclick="() => _selection = c">Tarifs</button>
+                    <button class="secondaire" @onclick="() => _contrat = c">Modifier</button>
+                    <button class="secondaire" @onclick="() => SupprimerAsync<Contrat>(c.Id)">Supprimer</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (_selection is not null)
+{
+    <h2>Tarifs du contrat @_selection.Numero</h2>
+    <button @onclick="NouveauTarif">Nouveau tarif</button>
+
+    @if (_tarif is not null)
+    {
+        <div class="formulaire">
+            <label>Service / prestation <input @bind="_tarif.Service" /></label>
+            <label>TP (part projet, pour un épisode) <input type="number" step="0.01" @bind="_tarif.Tp" /></label>
+            <label>TM contractuel <input type="number" step="0.01" @bind="_tarif.TmContractuel" /></label>
+            <label>Valable à partir du (vide = début du contrat) <input type="date" @bind="_tarif.DateDebut" /></label>
+            <label>Valable jusqu'au (vide = jusqu'à nouvel ordre) <input type="date" @bind="_tarif.DateFin" /></label>
+            <div class="actions">
+                <button @onclick="EnregistrerTarifAsync">Enregistrer</button>
+                <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+            </div>
+        </div>
+    }
+
+    <table>
+        <thead><tr><th>Service</th><th>TP</th><th>TM</th><th>Du</th><th>Au</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var t in _tarifs.Where(t => t.IdContrat == _selection.Id).OrderBy(t => t.Service))
+            {
+                <tr>
+                    <td>@t.Service</td><td>@t.Tp.ToString("N2")</td><td>@t.TmContractuel.ToString("N2")</td>
+                    <td>@t.DateDebut?.ToString("dd/MM/yyyy")</td><td>@t.DateFin?.ToString("dd/MM/yyyy")</td>
+                    <td class="actions">
+                        <button class="secondaire" @onclick="() => _tarif = t">Modifier</button>
+                        <button class="secondaire" @onclick="() => SupprimerAsync<Tarif>(t.Id)">Supprimer</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Contrat> _contrats = [];
+    private List<Tarif> _tarifs = [];
+    private List<Structure> _structures = [];
+    private Contrat? _contrat;      // en cours de saisie
+    private Contrat? _selection;    // dont on regarde les tarifs
+    private Tarif? _tarif;          // en cours de saisie
+    private string? _message;
+    private bool _succes;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _contrats = await Socle.ListerAsync<Contrat>();
+        _tarifs = await Socle.ListerAsync<Tarif>();
+        _structures = await Socle.ListerAsync<Structure>();
+        // Après rechargement, on garde le même contrat sélectionné (nouvel objet, même Id)
+        _selection = _selection is null ? null : _contrats.FirstOrDefault(c => c.Id == _selection.Id);
+    }
+
+    private void NouveauContrat()
+    {
+        var aujourdhui = DateOnly.FromDateTime(DateTime.Today);
+        _contrat = new Contrat { DateDebut = aujourdhui, DateFin = aujourdhui.AddYears(1).AddDays(-1) };
+    }
+
+    private void NouveauTarif() => _tarif = new Tarif { IdContrat = _selection!.Id };
+
+    private Task EnregistrerContratAsync() => EnregistrerAsync(_contrat!, () => _contrat = null);
+    private Task EnregistrerTarifAsync() => EnregistrerAsync(_tarif!, () => _tarif = null);
+
+    private async Task EnregistrerAsync<T>(T ligne, Action fermer) where T : Entite
+    {
+        var refus = await Socle.EnregistrerAsync(ligne);
+        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { fermer(); await ChargerAsync(); }
+    }
+
+    private async Task AnnulerAsync()
+    {
+        (_contrat, _tarif) = (null, null);
+        await ChargerAsync(); // oublie les changements faits dans le formulaire
+    }
+
+    private async Task SupprimerAsync<T>(Guid id) where T : Entite
+    {
+        var refus = await Socle.SupprimerAsync<T>(id);
+        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
+        await ChargerAsync();
+    }
+}

@@ -247,6 +247,49 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("Contrats");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Tarif", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("DateDebut")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DateFin")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdContrat")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("TmContractuel")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Tp")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Tarifs");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Enquete", b =>
                 {
                     b.Property<Guid>("Id")

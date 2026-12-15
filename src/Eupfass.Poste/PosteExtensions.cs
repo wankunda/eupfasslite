@@ -60,6 +60,8 @@ public static class PosteExtensions
 
         services.AddScoped<MoteurSynchro>();
         services.AddScoped<ServiceFacturesPoste>();
+        services.AddScoped<ImportFacturesPoste>();
+        services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();
 
@@ -75,6 +77,7 @@ public static class PosteExtensions
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Mission>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ParticipantMission>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Contrat>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Tarif>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Enquete>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Plainte>>();
         return services;
