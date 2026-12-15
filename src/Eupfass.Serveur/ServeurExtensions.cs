@@ -1,5 +1,6 @@
 using Eupfass.Domaine.Commun;
 using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Performances;
 using Eupfass.Domaine.Prestations.Enquetes;
 using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
@@ -56,6 +57,9 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireSaisirAvance>();
         services.AddScoped<IGestionnaireOperation, GestionnairePayerFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerAvenant>();
+        services.AddScoped<IGestionnaireOperation, GestionnairePayerMensualite>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSaisirValeursIndicateurs>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireConfirmerPerformance>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerMission>();
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutMission>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
@@ -74,6 +78,11 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<Contrat>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Tarif>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Avenant>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<PaiementMensualite>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Indicateur>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<PalierPerformance>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<ValeurIndicateur>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<EvaluationPerformance>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Enquete>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Plainte>>();
 

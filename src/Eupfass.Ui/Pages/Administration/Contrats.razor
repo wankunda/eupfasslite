@@ -3,8 +3,9 @@
 
 @*
     Contrats des structures et leurs tarifs (un tarif = un service, son TP et son TM pour un épisode).
-    Même fonctionnement hors ligne que les autres pages du socle. Le suivi des contrats (consommation,
-    avenants) viendra avec le lot 4 ; ici, on ne fait que la saisie dont l'import des factures a besoin.
+    Même fonctionnement hors ligne que les autres pages du socle. Le type décide du paiement :
+    sur factures (avec tarifs), au forfait ou à la performance (mensualités, sans tarif).
+    Le suivi (consommation, avenants, mensualités) est dans Achat de prestations > Suivi de contrats.
 *@
 
 <h1>Contrats et tarifs</h1>
@@ -26,6 +27,19 @@
                 @foreach (var s in _structures) { <option value="@s.Id">@s.Nom</option> }
             </select>
         </label>
+        <label>Type
+            <select @bind="_contrat.TypeContrat">
+                @foreach (var t in Enum.GetValues<TypeContrat>()) { <option value="@t">@ReglesContrats.Libelle(t)</option> }
+            </select>
+        </label>
+        @if (_contrat.TypeContrat == TypeContrat.Performance)
+        {
+            <label>Période d'évaluation
+                <select @bind="_contrat.PeriodeEvaluation">
+                    @foreach (var m in ReglesPerformance.PeriodesPossibles) { <option value="@m">@ReglesPerformance.LibellePeriode(m)</option> }
+                </select>
+            </label>
+        }
         <label>Valeur du contrat <input type="number" step="0.01" @bind="_contrat.ValeurContrat" /></label>
         <label>Début <input type="date" @bind="_contrat.DateDebut" /></label>
         <label>Fin <input type="date" @bind="_contrat.DateFin" /></label>
@@ -37,18 +51,22 @@
 }
 
 <table>
-    <thead><tr><th>Numéro</th><th>Structure</th><th>Valeur</th><th>Période</th><th>Tarifs</th><th></th></tr></thead>
+    <thead><tr><th>Numéro</th><th>Structure</th><th>Type</th><th>Valeur</th><th>Période</th><th>Tarifs</th><th></th></tr></thead>
     <tbody>
         @foreach (var c in _contrats)
         {
             <tr>
                 <td>@c.Numero</td>
                 <td>@_structures.FirstOrDefault(s => s.Id == c.IdStructure)?.Nom</td>
+                <td>@ReglesContrats.Libelle(c.TypeContrat)@(c.TypeContrat == TypeContrat.Performance ? $" ({ReglesPerformance.LibellePeriode(c.PeriodeEvaluation).ToLowerInvariant()})" : "")</td>
                 <td>@c.ValeurContrat.ToString("N2")</td>
                 <td>@c.DateDebut.ToString("dd/MM/yyyy") au @c.DateFin.ToString("dd/MM/yyyy")</td>
-                <td>@_tarifs.Count(t => t.IdContrat == c.Id)</td>
+                <td>@(c.TypeContrat == TypeContrat.AchatPrestation ? _tarifs.Count(t => t.IdContrat == c.Id).ToString() : "—")</td>
                 <td class="actions">
-                    <button class="secondaire" @onclick="() => _selection = c">Tarifs</button>
+                    @if (c.TypeContrat == TypeContrat.AchatPrestation)
+                    {
+                        <button class="secondaire" @onclick="() => _selection = c">Tarifs</button>
+                    }
                     <button class="secondaire" @onclick="() => _contrat = c">Modifier</button>
                     <button class="secondaire" @onclick="() => SupprimerAsync<Contrat>(c.Id)">Supprimer</button>
                 </td>

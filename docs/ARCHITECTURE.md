@@ -375,6 +375,42 @@ accepte un compte rendu.
 
 ---
 
+## 5 sexies. Contrats au forfait et de performance
+
+Un contrat a un **type** (`TypeContrat`, choisi dans Administration → Contrats et tarifs) :
+
+| Type | Comment il est payé |
+| --- | --- |
+| Achat de prestation | Sur factures validées (lots 3 et 4). Seul type qui a des tarifs et reçoit des factures. |
+| Forfaitaire | Mensualités fixes : la valeur étalée sur les mois du contrat. |
+| Performance | Mensualités au pourcentage du palier atteint, période d'évaluation de 1, 3 ou 6 mois. |
+
+**Échéancier** (`ReglesEcheancier`, repris de la Suite) : jamais stocké, toujours recalculé à partir de la
+valeur et de la fin **d'origine** (celles d'avant le premier avenant) et des avenants. Arrondi au centime, le
+dernier mois absorbe le reste. Règle « étaler le reste » : un avenant ne réécrit pas le passé ; à partir de son
+**mois d'application** (le mois de la date d'effet, ou le premier mois suivant sans paiement), il étale
+« nouvelle valeur − déjà prévu » sur les mois restants. Le formulaire d'avenant montre cet effet
+(« Voir l'effet sur les mensualités ») et refuse un avenant qui ne laisserait rien à étaler.
+
+**Mensualités** : seuls les **paiements** sont stockés (`PaiementMensualite`, opération `PayerMensualite`,
+permission `ACHAT.Contrats.PayerMensualite`). Un paiement ne dépasse jamais le reste de son mois ;
+le paiement d'avance d'un forfait est permis. Le suivi utilise les mensualités : « Validé ou dû » = ce qui est dû
+à ce jour, et les alertes portent toujours sur le payé.
+
+**Performance** (`ReglesPerformance`) :
+
+1. Administration → Indicateurs et paliers : par projet, les indicateurs (code, cible de la période, saisie du
+   mois ou cumul) et les paliers « à partir de X % de score : Y % payé ».
+2. Achat → Indicateurs de performance : valeurs d'une structure pour un mois, **déclarées** ou **constatées**
+   (`ACHAT.Performance.Saisir`). L'identifiant d'une valeur est calculé (structure + indicateur + mois + nature) :
+   deux postes hors ligne qui saisissent la même case parlent de la même ligne.
+3. Score d'une période = moyenne de « réalisé ÷ cible » plafonné à 100 % (constaté, sinon déclaré, sinon 0).
+4. Le chef de cellule **confirme** une période finie (`ACHAT.Performance.Confirmer`) : le serveur recalcule avec
+   ses valeurs puis fige score, pourcentage et montant dû (`EvaluationPerformance`). Les mois de la période
+   deviennent payables et leurs valeurs ne changent plus.
+
+---
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :

@@ -1,0 +1,132 @@
+@page "/prestations/indicateurs"
+@inject ServicePerformancePoste Performance
+@inject SessionPoste Session
+
+@*
+    Saisie des valeurs des indicateurs d'une structure pour un mois : « déclaré » (ce que la structure annonce)
+    ou « constaté » (ce que le vérificateur a vu ; il l'emporte dans le score). Hors ligne, comme le reste.
+    Les mois d'une période dont la performance est confirmée ne changent plus.
+*@
+
+<h1>Indicateurs de performance</h1>
+
+@if (!Session.APermission(CatalogueDroits.Achat.SaisirIndicateurs))
+{
+    <p class="alerte">Vous n'avez pas la permission de saisir les indicateurs.</p>
+    return;
+}
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="formulaire">
+    <label>Structure
+        <select value="@_idStructure" @onchange="ChoisirStructureAsync">
+            <option value="@Guid.Empty">(choisir)</option>
+            @foreach (var s in _structures) { <option value="@s.Id">@s.Nom</option> }
+        </select>
+    </label>
+    <label>Mois <input type="month" value="@_periode" @onchange="ChoisirMoisAsync" /></label>
+    <label>Nature
+        <select value="@_nature" @onchange="ChoisirNatureAsync">
+            <option value="@NatureValeur.Declaree">Déclaré (par la structure)</option>
+            <option value="@NatureValeur.Constatee">Constaté (par le vérificateur)</option>
+        </select>
+    </label>
+</div>
+
+@if (_idStructure != Guid.Empty)
+{
+    @if (_lignes.Count == 0)
+    {
+        <p>Aucun indicateur actif pour le projet de cette structure (Administration → Indicateurs et paliers).</p>
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>Indicateur</th><th>Saisie</th><th>Cible (période)</th><th>Valeur</th><th>@(_nature == NatureValeur.Declaree ? "Constaté" : "Déclaré")</th></tr></thead>
+            <tbody>
+                @foreach (var l in _lignes)
+                {
+                    <tr>
+                        <td>@l.Indicateur.Code · @l.Indicateur.Libelle</td>
+                        <td>@(l.Indicateur.ModeSaisie == ModeSaisieIndicateur.Cumul ? "Cumul" : "Du mois")</td>
+                        <td>@(l.Indicateur.Cible?.ToString("N2") ?? "—")</td>
+                        <td><input type="number" step="0.01" @bind="l.Valeur" /></td>
+                        <td>@(l.Autre?.ToString("N2") ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+        </div>
+    }
+}
+
+@code {
+    private List<Structure> _structures = [];
+    private Guid _idStructure;
+    private string _periode = "";
+    private NatureValeur _nature = NatureValeur.Declaree;
+    private List<LigneSaisie> _lignes = [];
+    private string? _message;
+    private bool _succes;
+
+    /// <summary>Une ligne modifiable du tableau ; <see cref="Autre"/> = la valeur de l'autre nature, pour comparer.</summary>
+    private sealed class LigneSaisie(Indicateur indicateur)
+    {
+        public Indicateur Indicateur { get; } = indicateur;
+        public decimal? Valeur { get; set; }
+        public decimal? Autre { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structures = await Performance.StructuresAsync();
+        // Par défaut le mois dernier : on saisit en général un mois terminé
+        var mois = Performance.Aujourdhui.AddMonths(-1);
+        _periode = $"{mois:yyyy-MM}";
+    }
+
+    private async Task ChoisirStructureAsync(ChangeEventArgs e)
+    {
+        _idStructure = Guid.TryParse(e.Value?.ToString(), out var id) ? id : Guid.Empty;
+        await ChargerAsync();
+    }
+
+    private async Task ChoisirMoisAsync(ChangeEventArgs e)
+    {
+        _periode = e.Value?.ToString() ?? "";
+        await ChargerAsync();
+    }
+
+    private async Task ChoisirNatureAsync(ChangeEventArgs e)
+    {
+        _nature = Enum.TryParse<NatureValeur>(e.Value?.ToString(), out var n) ? n : NatureValeur.Declaree;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _message = null;
+        if (_idStructure == Guid.Empty) { _lignes = []; return; }
+        var indicateurs = await Performance.IndicateursAsync(_idStructure);
+        var valeurs = await Performance.ValeursAsync(_idStructure, _periode);
+        _lignes = [.. indicateurs.Select(i => new LigneSaisie(i)
+        {
+            Valeur = valeurs.FirstOrDefault(v => v.IdIndicateur == i.Id && v.Nature == _nature)?.Valeur,
+            Autre = valeurs.FirstOrDefault(v => v.IdIndicateur == i.Id && v.Nature != _nature)?.Valeur,
+        })];
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var saisie = new SaisieValeursIndicateurs(_idStructure, _periode, _nature,
+            [.. _lignes.Select(l => new ValeurSaisie(l.Indicateur.Id, l.Valeur))]);
+        var refus = await Performance.SaisirValeursAsync(saisie);
+        (_message, _succes) = (refus ?? "Valeurs enregistrées sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+    }
+}

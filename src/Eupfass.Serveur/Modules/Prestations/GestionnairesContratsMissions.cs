@@ -34,16 +34,29 @@ public sealed class GestionnaireEnregistrerAvenant : IGestionnaireOperation
         var contrat = await db.Contrats.FirstOrDefaultAsync(c => c.Id == s.IdContrat, ct);
         var tarifs = await db.Tarifs.Where(t => t.IdContrat == s.IdContrat).ToListAsync(ct);
         var factures = await db.Factures.Include(f => f.Dossiers).Where(f => f.IdContrat == s.IdContrat).ToListAsync(ct);
-        var engage = contrat is null ? 0 : ReglesContrats.Calculer(contrat, factures).Engage;
+        var avenants = await db.Avenants.Where(a => a.IdContrat == s.IdContrat).ToListAsync(ct);
+        var paiements = await db.PaiementsMensualites.Where(p => p.IdContrat == s.IdContrat && !p.EstSupprime).ToListAsync(ct);
+        var mensualise = contrat is { TypeContrat: not TypeContrat.AchatPrestation };
+        // Engagé : sur factures, validé + en cours ; au forfait ou à la performance, ce qui est déjà payé
+        var engage = contrat is null ? 0 : mensualise ? paiements.Sum(p => p.Montant) : ReglesContrats.Calculer(contrat, factures).Engage;
 
         // Un jour de marge sur « pas dans le futur » : le poste vit à l'heure locale, le serveur en UTC
-        var demain = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
-        var refus = ReglesContrats.RaisonRefusAvenant(s, contrat, engage, tarifs, demain);
+        var aujourdhui = DateOnly.FromDateTime(DateTime.UtcNow);
+        var refus = ReglesContrats.RaisonRefusAvenant(s, contrat, engage, tarifs, aujourdhui.AddDays(1));
         if (refus is not null) return refus;
 
+        // Forfait et performance : même aperçu que sur le poste, mais avec les paiements que voit le serveur
+        DateOnly? moisApplication = null;
+        if (mensualise)
+        {
+            var apercu = ReglesEcheancier.Apercu(s, contrat!, avenants, paiements, aujourdhui);
+            if (apercu.Erreur is not null) return apercu.Erreur;
+            if (apercu.ChangeLEcheancier) moisApplication = apercu.MoisApplication;
+        }
+
         // Le numéro est donné par le serveur : deux postes peuvent saisir un avenant le même jour
-        var numero = await db.Avenants.CountAsync(a => a.IdContrat == s.IdContrat, ct) + 1;
-        var (avenant, _, crees) = ReglesContrats.Appliquer(s, contrat!, numero, tarifs, acteur.Id);
+        var numero = avenants.Count + 1;
+        var (avenant, _, crees) = ReglesContrats.Appliquer(s, contrat!, numero, tarifs, acteur.Id, moisApplication);
         db.Avenants.Add(avenant);
         db.Tarifs.AddRange(crees); // les tarifs fermés sont suivis par EF : leurs changements partent avec SaveChanges
         return null;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Eupfass.Domaine.Commun;
 using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Performances;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Poste.Donnees;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,8 @@ public sealed class ServiceSoclePoste(BaseLocale db)
                 Agent a => await EnregistrerAsync(a, ct),
                 Contrat c => await EnregistrerAsync(c, ct),
                 Tarif t => await EnregistrerAsync(t, ct),
+                Indicateur i => await EnregistrerAsync(i, ct),
+                PalierPerformance p => await EnregistrerAsync(p, ct),
                 _ => "Type non pris en charge.",
             };
             if (refus is null) nombre++;
@@ -91,6 +94,8 @@ public sealed class ServiceSoclePoste(BaseLocale db)
         Agent a => a.NomComplet,
         Contrat c => c.Numero,
         Tarif t => $"{t.Service} (TP {t.Tp:N2}, TM {t.TmContractuel:N2})",
+        Indicateur i => $"{i.Code} · {i.Libelle}",
+        PalierPerformance p => $"{p.DepuisPourcent:000.00}",
         _ => e.Id.ToString(),
     };
 }

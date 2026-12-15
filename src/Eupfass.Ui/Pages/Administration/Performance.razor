@@ -1,0 +1,158 @@
+@page "/administration/performance"
+@inject ServiceSoclePoste Socle
+
+@*
+    Contrats de performance, paramétrage par projet : le catalogue d'indicateurs (avec leur cible) et les paliers
+    de paiement (« à partir de X % de score : Y % payé »). Même fonctionnement hors ligne que les autres pages du socle.
+*@
+
+<h1>Indicateurs et paliers de performance</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<label>Projet
+    <select @bind="IdProjet">
+        <option value="@Guid.Empty">(choisir)</option>
+        @foreach (var p in _projets) { <option value="@p.Id">@p.Nom</option> }
+    </select>
+</label>
+
+@if (IdProjet != Guid.Empty)
+{
+    <h2>Indicateurs</h2>
+    <p>Seuls les indicateurs actifs, « comptent pour la performance » et avec une cible entrent dans le score.</p>
+    <button @onclick="NouvelIndicateur">Nouvel indicateur</button>
+
+    @if (_indicateur is not null)
+    {
+        <div class="formulaire">
+            <label>Code <input @bind="_indicateur.Code" /></label>
+            <label>Libellé <input @bind="_indicateur.Libelle" /></label>
+            <label>Saisie
+                <select @bind="_indicateur.ModeSaisie">
+                    <option value="@ModeSaisieIndicateur.Mensuel">Valeur du mois</option>
+                    <option value="@ModeSaisieIndicateur.Cumul">Cumul depuis le début</option>
+                </select>
+            </label>
+            <label>Cible de la période d'évaluation (vide = pas de cible) <input type="number" step="0.01" @bind="_indicateur.Cible" /></label>
+            <label><input type="checkbox" @bind="_indicateur.ComptePerformance" /> Compte pour la performance</label>
+            <label><input type="checkbox" @bind="_indicateur.EstActif" /> Actif</label>
+            <div class="actions">
+                <button @onclick="EnregistrerIndicateurAsync">Enregistrer</button>
+                <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+            </div>
+        </div>
+    }
+
+    <table>
+        <thead><tr><th>Code</th><th>Libellé</th><th>Saisie</th><th>Cible</th><th>Performance</th><th>Actif</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var i in _indicateurs.Where(i => i.IdProjet == IdProjet).OrderBy(i => i.Code))
+            {
+                <tr>
+                    <td>@i.Code</td><td>@i.Libelle</td>
+                    <td>@(i.ModeSaisie == ModeSaisieIndicateur.Cumul ? "Cumul" : "Mensuelle")</td>
+                    <td>@(i.Cible?.ToString("N2") ?? "—")</td>
+                    <td>@(i.ComptePerformance ? "Oui" : "Non")</td><td>@(i.EstActif ? "Oui" : "Non")</td>
+                    <td class="actions">
+                        <button class="secondaire" @onclick="() => _indicateur = i">Modifier</button>
+                        <button class="secondaire" @onclick="() => SupprimerAsync<Indicateur>(i.Id)">Supprimer</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h2>Paliers de paiement</h2>
+    @if (ReglesPerformance.ControlerPaliers(PaliersDuProjet) is { } probleme)
+    {
+        <p class="alerte">@probleme</p>
+    }
+    <button @onclick="NouveauPalier">Nouveau palier</button>
+
+    @if (_palier is not null)
+    {
+        <div class="formulaire">
+            <label>À partir d'un score de (%) <input type="number" step="0.01" @bind="_palier.DepuisPourcent" /></label>
+            <label>Pourcentage payé (%) <input type="number" step="0.01" @bind="_palier.PourcentagePaye" /></label>
+            <div class="actions">
+                <button @onclick="EnregistrerPalierAsync">Enregistrer</button>
+                <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+            </div>
+        </div>
+    }
+
+    <table>
+        <thead><tr><th>À partir de</th><th>Payé</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var p in PaliersDuProjet.OrderBy(p => p.DepuisPourcent))
+            {
+                <tr>
+                    <td>@ReglesPerformance.FormaterPourcent(p.DepuisPourcent)</td><td>@ReglesPerformance.FormaterPourcent(p.PourcentagePaye)</td>
+                    <td class="actions">
+                        <button class="secondaire" @onclick="() => _palier = p">Modifier</button>
+                        <button class="secondaire" @onclick="() => SupprimerAsync<PalierPerformance>(p.Id)">Supprimer</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Projet> _projets = [];
+    private List<Indicateur> _indicateurs = [];
+    private List<PalierPerformance> _paliers = [];
+    private Indicateur? _indicateur;
+    private PalierPerformance? _palier;
+    private string? _message;
+    private bool _succes;
+    private Guid _idProjet;
+
+    /// <summary>Changer de projet ferme les formulaires ouverts.</summary>
+    private Guid IdProjet
+    {
+        get => _idProjet;
+        set { _idProjet = value; (_indicateur, _palier) = (null, null); }
+    }
+
+    private List<PalierPerformance> PaliersDuProjet => [.. _paliers.Where(p => p.IdProjet == IdProjet)];
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _projets = await Socle.ListerAsync<Projet>();
+        _indicateurs = await Socle.ListerAsync<Indicateur>();
+        _paliers = await Socle.ListerAsync<PalierPerformance>();
+    }
+
+    private void NouvelIndicateur() => _indicateur = new Indicateur { IdProjet = IdProjet };
+    private void NouveauPalier() => _palier = new PalierPerformance { IdProjet = IdProjet };
+
+    private Task EnregistrerIndicateurAsync() => EnregistrerAsync(_indicateur!, () => _indicateur = null);
+    private Task EnregistrerPalierAsync() => EnregistrerAsync(_palier!, () => _palier = null);
+
+    private async Task EnregistrerAsync<T>(T ligne, Action fermer) where T : Entite
+    {
+        var refus = await Socle.EnregistrerAsync(ligne);
+        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { fermer(); await ChargerAsync(); }
+    }
+
+    private async Task AnnulerAsync()
+    {
+        (_indicateur, _palier) = (null, null);
+        await ChargerAsync();
+    }
+
+    private async Task SupprimerAsync<T>(Guid id) where T : Entite
+    {
+        var refus = await Socle.SupprimerAsync<T>(id);
+        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
+        await ChargerAsync();
+    }
+}
