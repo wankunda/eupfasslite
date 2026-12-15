@@ -1,0 +1,166 @@
+@page "/prestations/contrats/{Id:guid}"
+@inject ServiceContratsPoste Contrats
+@inject SessionPoste Session
+
+@*
+    Fiche d'un contrat : montants, mois par mois, tarifs (avec leur période) et avenants.
+    Un avenant change la valeur, la fin et/ou des tarifs à partir de sa date d'effet ; il ne se supprime pas.
+*@
+
+@if (_suivi is null)
+{
+    <p>@(_charge ? "Contrat introuvable sur ce poste." : "Chargement...")</p>
+    return;
+}
+
+<h1>Contrat @_suivi.Contrat.Numero</h1>
+<p>
+    Du @_suivi.Contrat.DateDebut.ToString("dd/MM/yyyy") au @_suivi.Contrat.DateFin.ToString("dd/MM/yyyy") ·
+    valeur @_suivi.Contrat.ValeurContrat.ToString("N2") · payé @_suivi.Paye.ToString("N2") (@_suivi.TauxPaye.ToString("0.#") %) ·
+    reste @_suivi.Reste.ToString("N2")
+</p>
+@foreach (var a in ReglesContrats.Alertes(_suivi, Contrats.Aujourdhui))
+{
+    <p class="alerte">@ReglesContrats.Libelle(a)</p>
+}
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<h2>Mois par mois</h2>
+<table>
+    <thead><tr><th>Mois</th><th>Factures</th><th>Déclaré</th><th>Validé</th><th>Payé</th><th>Tout validé</th></tr></thead>
+    <tbody>
+        @foreach (var m in _suivi.Mois)
+        {
+            <tr><td>@m.Periode</td><td>@m.Factures</td><td>@m.Declare.ToString("N2")</td><td>@m.Valide.ToString("N2")</td><td>@m.Paye.ToString("N2")</td><td>@(m.ToutesValidees ? "Oui" : "Non")</td></tr>
+        }
+    </tbody>
+</table>
+
+<h2>Tarifs</h2>
+<table>
+    <thead><tr><th>Service</th><th>TP</th><th>TM</th><th>Du</th><th>Au</th></tr></thead>
+    <tbody>
+        @foreach (var t in _tarifs)
+        {
+            <tr><td>@t.Service</td><td>@t.Tp.ToString("N2")</td><td>@t.TmContractuel.ToString("N2")</td>
+                <td>@(t.DateDebut?.ToString("dd/MM/yyyy") ?? "début")</td><td>@(t.DateFin?.ToString("dd/MM/yyyy") ?? "—")</td></tr>
+        }
+    </tbody>
+</table>
+
+<h2>Avenants</h2>
+<table>
+    <thead><tr><th>N°</th><th>Signé le</th><th>Effet</th><th>Valeur</th><th>Fin</th><th>Tarifs changés</th><th>Motif</th></tr></thead>
+    <tbody>
+        @foreach (var a in _avenants)
+        {
+            <tr>
+                <td>@a.Numero</td><td>@a.DateSignature.ToString("dd/MM/yyyy")</td><td>@a.DateEffet.ToString("dd/MM/yyyy")</td>
+                <td>@(a.NouvelleValeur is { } v ? $"{a.ValeurAvant:N2} → {v:N2}" : "inchangée")</td>
+                <td>@(a.NouvelleFin is { } f ? $"{a.FinAvant:dd/MM/yyyy} → {f:dd/MM/yyyy}" : "inchangée")</td>
+                <td>@a.TarifsModifies</td><td>@a.Motif @a.Reference</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (Session.APermission(CatalogueDroits.Achat.GererAvenants))
+{
+    @if (_saisie is null)
+    {
+        <button @onclick="NouvelAvenant">Nouvel avenant</button>
+    }
+    else
+    {
+        <div class="formulaire">
+            <strong>Nouvel avenant</strong>
+            <label>Date de signature <input type="date" @bind="_saisie.DateSignature" /></label>
+            <label>Date d'effet (le 1er du mois si des tarifs changent) <input type="date" @bind="_saisie.DateEffet" /></label>
+            <label>Nouvelle valeur (vide = inchangée) <input type="number" step="0.01" @bind="_saisie.NouvelleValeur" /></label>
+            <label>Nouvelle date de fin (vide = inchangée) <input type="date" @bind="_saisie.NouvelleFin" /></label>
+            <label>Motif <input @bind="_saisie.Motif" /></label>
+            <label>Référence de l'avenant signé <input @bind="_saisie.Reference" /></label>
+
+            <strong>Tarifs changés</strong>
+            @foreach (var t in _saisie.Tarifs)
+            {
+                <div class="actions">
+                    <input placeholder="Service" @bind="t.Service" style="flex: 2" />
+                    <label style="display: flex; gap: 4px; font-weight: normal"><input type="checkbox" @bind="t.Retirer" /> retirer</label>
+                    <input type="number" step="0.01" placeholder="TP" @bind="t.Tp" disabled="@t.Retirer" style="flex: 1" />
+                    <input type="number" step="0.01" placeholder="TM" @bind="t.Tm" disabled="@t.Retirer" style="flex: 1" />
+                    <button class="secondaire" @onclick="() => _saisie.Tarifs.Remove(t)">×</button>
+                </div>
+            }
+            <div class="actions">
+                <button class="secondaire" @onclick="() => _saisie.Tarifs.Add(new LigneTarif())">Ajouter un tarif</button>
+            </div>
+            <div class="actions">
+                <button @onclick="EnregistrerAsync">Enregistrer l'avenant</button>
+                <button class="secondaire" @onclick="() => _saisie = null">Annuler</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private SuiviContrat? _suivi;
+    private List<Tarif> _tarifs = [];
+    private List<Avenant> _avenants = [];
+    private bool _charge;
+    private FormulaireAvenant? _saisie;
+    private string? _message;
+    private bool _succes;
+
+    /// <summary>Le formulaire a besoin de champs modifiables : une petite classe, transformée en SaisieAvenant à l'envoi.</summary>
+    private sealed class FormulaireAvenant
+    {
+        public DateOnly? DateSignature { get; set; }
+        public DateOnly? DateEffet { get; set; }
+        public decimal? NouvelleValeur { get; set; }
+        public DateOnly? NouvelleFin { get; set; }
+        public string Motif { get; set; } = "";
+        public string? Reference { get; set; }
+        public List<LigneTarif> Tarifs { get; } = [];
+    }
+
+    private sealed class LigneTarif
+    {
+        public string Service { get; set; } = "";
+        public bool Retirer { get; set; }
+        public decimal Tp { get; set; }
+        public decimal Tm { get; set; }
+    }
+
+    protected override Task OnParametersSetAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _suivi = await Contrats.SuiviAsync(Id);
+        _charge = true;
+        _tarifs = await Contrats.TarifsAsync(Id);
+        _avenants = await Contrats.AvenantsAsync(Id);
+    }
+
+    private void NouvelAvenant()
+    {
+        var aujourdhui = Contrats.Aujourdhui;
+        _saisie = new FormulaireAvenant { DateSignature = aujourdhui, DateEffet = new DateOnly(aujourdhui.Year, aujourdhui.Month, 1).AddMonths(1) };
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var f = _saisie!;
+        var saisie = new SaisieAvenant(Guid.CreateVersion7(), Id, f.DateSignature, f.DateEffet, f.NouvelleValeur, f.NouvelleFin,
+            f.Motif, f.Reference, [.. f.Tarifs.Select(t => new ModificationTarif(t.Service, t.Retirer, t.Tp, t.Tm))], []);
+        var refus = await Contrats.EnregistrerAvenantAsync(saisie);
+        (_message, _succes) = (refus ?? "Avenant enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { _saisie = null; await ChargerAsync(); }
+    }
+}

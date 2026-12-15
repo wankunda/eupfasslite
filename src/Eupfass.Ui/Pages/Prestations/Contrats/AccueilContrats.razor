@@ -1,4 +1,64 @@
 @page "/prestations/contrats"
+@inject ServiceContratsPoste Contrats
+@inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+
+@*
+    Suivi de contrats : pour chaque contrat, ce qui a été déclaré, validé et payé, calculé à partir des
+    factures de ce poste (donc hors ligne). Les alertes portent sur le PAYÉ, comme dans la Suite.
+*@
 
 <h1>Suivi de contrats</h1>
-<p>Rubrique à construire (voir docs/ARCHITECTURE.md, « Ajouter une action »).</p>
+
+@if (!Session.APermission(CatalogueDroits.Achat.ConsulterContrats))
+{
+    <p class="alerte">Vous n'avez pas la permission de consulter le suivi des contrats.</p>
+    return;
+}
+
+@if (_suivis is null)
+{
+    <p>Chargement...</p>
+}
+else if (_suivis.Count == 0)
+{
+    <p>Aucun contrat sur ce poste. Les contrats se saisissent dans Administration → Contrats et tarifs.</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Contrat</th><th>Structure</th><th>Fin</th><th>Valeur</th><th>Déclaré</th><th>Validé</th><th>Payé</th><th>Payé %</th><th>Alertes</th></tr></thead>
+        <tbody>
+            @foreach (var s in _suivis)
+            {
+                <tr>
+                    <td><a href="prestations/contrats/@s.Contrat.Id">@s.Contrat.Numero</a></td>
+                    <td>@_structures.GetValueOrDefault(s.Contrat.IdStructure)</td>
+                    <td>@s.Contrat.DateFin.ToString("dd/MM/yyyy")</td>
+                    <td>@s.Contrat.ValeurContrat.ToString("N2")</td>
+                    <td>@s.Declare.ToString("N2")</td>
+                    <td>@s.Valide.ToString("N2")</td>
+                    <td>@s.Paye.ToString("N2")</td>
+                    <td>@s.TauxPaye.ToString("0.#") %</td>
+                    <td>
+                        @foreach (var a in ReglesContrats.Alertes(s, Contrats.Aujourdhui))
+                        {
+                            <span class="badge @(a >= AlerteContrat.Depasse ? "rouge" : "")">@ReglesContrats.Libelle(a)</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<SuiviContrat>? _suivis;
+    private Dictionary<Guid, string> _structures = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structures = (await Socle.ListerAsync<Structure>()).ToDictionary(s => s.Id, s => s.Nom);
+        _suivis = await Contrats.SuivisAsync();
+    }
+}

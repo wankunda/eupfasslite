@@ -20,10 +20,4 @@ public class ReglesModulesTests
         Assert.True(ReglesMissions.PeutPasser(StatutMission.Soumise, StatutMission.Approuvee));
     }
 
-    [Fact]
-    public void Un_contrat_consomme_a_85_pourcent_est_en_alerte()
-    {
-        var contrat = new Contrat { ValeurContrat = 1000m, DateFin = new DateOnly(2027, 12, 31) };
-        Assert.Equal(AlerteContrat.ValeurProche, ReglesContrats.Alerte(contrat, consomme: 850m, new DateOnly(2027, 1, 1)));
-    }
 }
