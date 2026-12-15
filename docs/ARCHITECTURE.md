@@ -200,7 +200,7 @@ ligne ajoutée ou modifiée. Vous n'avez donc **jamais** à vous en occuper dans
   `EupfassDbContext` hérite d'`IdentityDbContext`, qui ajoute les tables `AspNetUsers`, `AspNetRoles`...
   Identity hache les mots de passe et bloque un compte 5 minutes après 5 erreurs.
 - **Un rôle = des permissions** `MODULE.Rubrique.Action`, rangées dans `AspNetRoleClaims` (type `permission`).
-- **Comptes et agents sont indépendants** : aucun lien entre un `Utilisateur` et un `Agent`.
+- **Un compte n'est lié à rien d'autre** : ni à un `Agent`, ni à une `Succursale`. Il porte seulement ses rôles.
 - **Postes autorisés** (`PosteTravail`) : chaque poste a un Guid. Un poste inconnu qui se connecte est
   enregistré « en attente » ; un administrateur doit l'autoriser. En développement,
   `Jetons:AutoriserNouveauxPostes = true` les autorise tout de suite.

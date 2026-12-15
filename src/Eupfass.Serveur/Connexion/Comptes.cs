@@ -8,8 +8,8 @@ namespace Eupfass.Serveur.Connexion;
 // <Guid> : les identifiants sont des Guid, comme partout dans Lite (et dans la Suite, ce qui facilitera la reprise).
 
 /// <summary>
-/// Un compte de connexion. Il n'est PAS lié à un agent : comptes et agents sont indépendants
-/// (décision du plan de migration).
+/// Un compte de connexion. Il n'est lié ni à un agent ni à une succursale (décisions du plan de migration) :
+/// il porte seulement ses rôles.
 /// </summary>
 public class Utilisateur : IdentityUser<Guid>
 {
