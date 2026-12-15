@@ -1,5 +1,6 @@
 using Eupfass.Poste;
 using Eupfass.Poste.Donnees;
+using Eupfass.Poste.Session;
 using Microsoft.Extensions.Logging;
 
 namespace Eupfass.App;
@@ -21,6 +22,8 @@ public static class MauiProgram
         builder.Services.AddEupfassPoste(cheminBase, AdresseServeur);
 
 #if DEBUG
+        // Connexion de développement (identifiant « dev ») : absente des versions publiées (Release)
+        builder.Services.AddSingleton<IAuthentification, AuthentificationDeveloppement>();
         builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();
 #endif

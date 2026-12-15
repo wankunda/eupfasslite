@@ -1,0 +1,75 @@
+@implements IDisposable
+@inject SessionPoste Session
+@inject NavigationManager Navigation
+
+@*
+    Le cadre commun à tous les layouts de module : barre du haut, menu de gauche (facultatif), contenu.
+    Il fait aussi le « garde » : pas connecté → page de connexion ; pas la permission → message.
+    Chaque module a SON layout (LayoutAchat, LayoutPresence...) qui utilise ce cadre avec son titre,
+    sa couleur et son menu. Plus de thèmes au choix : un seul style, défini dans CadreModule.razor.css.
+*@
+
+@if (Session.EstConnecte)
+{
+    <div class="cadre @ClasseModule">
+        <header class="barre">
+            <a class="marque" href="">EUPFASS Lite</a>
+            <span class="titre">@Titre</span>
+            <span class="espace"></span>
+            <a href="synchronisation">Synchroniser</a>
+            <span class="utilisateur">@Session.Utilisateur!.NomComplet</span>
+            <button class="lien" @onclick="SeDeconnecter">Se déconnecter</button>
+        </header>
+
+        <div class="corps">
+            @if (Menu is not null)
+            {
+                <nav class="menu">@Menu</nav>
+            }
+            <main class="contenu">
+                @if (Permission is null || Session.APermission(Permission))
+                {
+                    @ChildContent
+                }
+                else
+                {
+                    <p>Vous n'avez pas accès à ce module. Demandez la permission <code>@Permission</code> à l'administrateur.</p>
+                }
+            </main>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Nom du module affiché dans la barre du haut.</summary>
+    [Parameter, EditorRequired] public string Titre { get; set; } = "";
+
+    /// <summary>Classe CSS du module (couleur de la barre), ex. « module-achat ».</summary>
+    [Parameter] public string ClasseModule { get; set; } = "";
+
+    /// <summary>Permission demandée pour ouvrir le module (null = tout utilisateur connecté).</summary>
+    [Parameter] public string? Permission { get; set; }
+
+    /// <summary>Liens du menu de gauche (null = pas de menu).</summary>
+    [Parameter] public RenderFragment? Menu { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Session.AChange += Redessiner;
+        if (!Session.EstConnecte)
+            Navigation.NavigateTo("connexion");
+    }
+
+    private void SeDeconnecter()
+    {
+        Session.Fermer();
+        Navigation.NavigateTo("connexion");
+    }
+
+    private void Redessiner() => InvokeAsync(StateHasChanged);
+
+    // On se désabonne quand le cadre disparaît, sinon la session garderait une référence vers lui
+    public void Dispose() => Session.AChange -= Redessiner;
+}

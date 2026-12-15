@@ -1,6 +1,0 @@
-.lite-page { display: flex; min-height: 100vh; font-family: "Segoe UI", sans-serif; }
-.lite-menu { width: 220px; padding: 16px; background: #14213d; color: white; display: flex; flex-direction: column; gap: 8px; }
-.lite-menu ::deep a { color: #e5e5e5; text-decoration: none; }
-.lite-menu ::deep a.active { color: #fca311; font-weight: 600; }
-.lite-contenu { flex: 1; padding: 24px; }
-.lite-rubriques { display: flex; flex-direction: column; gap: 4px; padding-left: 16px; font-size: 0.9em; }

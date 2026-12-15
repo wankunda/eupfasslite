@@ -1,0 +1,66 @@
+@page "/connexion"
+@layout LayoutConnexion
+@inject IAuthentification Authentification
+@inject SessionPoste Session
+@inject NavigationManager Navigation
+
+<div class="carte">
+    <h1>EUPFASS Lite</h1>
+    <p class="sous-titre">Connectez-vous pour continuer</p>
+
+    @* EditForm relie le formulaire à l'objet _saisie et appelle SeConnecterAsync à l'envoi *@
+    <EditForm Model="_saisie" OnValidSubmit="SeConnecterAsync" FormName="connexion">
+        <DataAnnotationsValidator />
+
+        <label>Identifiant
+            <InputText @bind-Value="_saisie.Identifiant" autocomplete="username" />
+        </label>
+        <ValidationMessage For="() => _saisie.Identifiant" />
+
+        <label>Mot de passe
+            <InputText type="password" @bind-Value="_saisie.MotDePasse" autocomplete="current-password" />
+        </label>
+        <ValidationMessage For="() => _saisie.MotDePasse" />
+
+        @if (_erreur is not null)
+        {
+            <p class="erreur">@_erreur</p>
+        }
+
+        <button type="submit" disabled="@_enCours">@(_enCours ? "Connexion..." : "Se connecter")</button>
+    </EditForm>
+</div>
+
+@code {
+    private readonly SaisieConnexion _saisie = new();
+    private string? _erreur;
+    private bool _enCours;
+
+    private async Task SeConnecterAsync()
+    {
+        _enCours = true;
+        _erreur = null;
+        var resultat = await Authentification.ConnecterAsync(_saisie.Identifiant, _saisie.MotDePasse);
+        _enCours = false;
+
+        if (resultat.Utilisateur is null)
+        {
+            _erreur = resultat.Erreur;
+            _saisie.MotDePasse = ""; // on n'affiche jamais à nouveau un mot de passe refusé
+            return;
+        }
+
+        Session.Ouvrir(resultat.Utilisateur);
+        Navigation.NavigateTo("");
+    }
+
+    /// <summary>Les champs du formulaire. [Required] affiche un message si la case est vide.</summary>
+    private sealed class SaisieConnexion
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre identifiant.")]
+        public string Identifiant { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre mot de passe.")]
+        public string MotDePasse { get; set; } = "";
+    }
+}

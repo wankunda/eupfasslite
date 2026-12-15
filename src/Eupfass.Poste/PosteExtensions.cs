@@ -7,6 +7,7 @@ using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
 using Eupfass.Poste.Donnees;
 using Eupfass.Poste.Modules.Prestations;
+using Eupfass.Poste.Session;
 using Eupfass.Poste.Synchro;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,11 @@ public static class PosteExtensions
     /// <summary>Tout sauf la base et le réseau : utile aux tests.</summary>
     public static IServiceCollection AddEupfassPosteSansBase(this IServiceCollection services)
     {
+        // Une seule session pour toute l'application
+        services.AddSingleton<SessionPoste>();
+        // Remplacée par AuthentificationDeveloppement en mode DEBUG (MauiProgram.cs)
+        services.AddSingleton<IAuthentification, AuthentificationNonBranchee>();
+
         services.AddScoped<MoteurSynchro>();
         services.AddScoped<ServiceFacturesPoste>();
 
