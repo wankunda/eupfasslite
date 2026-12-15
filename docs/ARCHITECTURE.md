@@ -307,7 +307,7 @@ deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
 | --- | --- | --- |
 | Migrations | `Initiale` pour le serveur et le poste | Nouvelle migration à chaque changement de table : `dotnet ef migrations add Nom --project src/Eupfass.Serveur --output-dir Donnees/Migrations` (idem avec `src/Eupfass.Poste`) |
 | Permissions sur le poste | Celles de la connexion ; mises à jour dans le profil à chaque renouvellement | Rafraîchir aussi la session ouverte |
-| Ce que reçoit chaque poste | Tout | Filtrer par périmètre (ex. un vérificateur ne reçoit que ses factures) |
+| Ce que reçoit chaque poste | Tout (décision du 15/12/2026 : chaque poste reçoit toute la base) | Rien, sauf si le volume devient trop lourd |
 | Versions | Horloge du serveur | Séquence SQL Server si plusieurs serveurs |
 | Écrans | Vérification (exemple) + pages d'attente des autres rubriques, de Présence et d'Administration | Reprendre et revoir les écrans de la Suite, module par module |
 | Enquête et plaintes | Entités `Enquete` et `Plainte` synchronisées | Écrans, pages du site et opérations |
