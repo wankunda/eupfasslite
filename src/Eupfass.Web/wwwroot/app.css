@@ -130,3 +130,33 @@ a.site-card:hover { border-color: var(--accent); }
 .site-footer-links { list-style: none; padding: 0; margin: 0; }
 .site-footer-links li { margin-bottom: .35rem; }
 .site-footer-bottom { border-top: 1px solid var(--marine-2); margin-top: 2rem; padding-top: 1rem; font-size: .9rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+
+/* ----- Pages Vision, Activités, Lexique, Expériences ----- */
+.site-back { display: inline-block; margin-bottom: 1rem; font-weight: 600; text-decoration: none; }
+.site-grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.site-grid-activites { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 968px) { .site-grid-activites { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .site-grid-activites { grid-template-columns: 1fr; } }
+.site-card-link { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.site-card-link img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; display: block; border-bottom: 1px solid var(--bordure); }
+.site-card-link-body { display: flex; flex-direction: column; flex: 1; gap: .35rem; padding: 1rem 1.25rem 1.25rem; }
+.site-card-link-body p { margin: 0; font-size: .95rem; color: var(--texte-2); }
+.site-card-link-more { margin-top: auto; padding-top: .5rem; font-weight: 600; color: var(--accent); }
+.site-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: .75rem; border-radius: 8px; background: var(--surface-2); font-size: 1.4rem; }
+.site-pile { display: flex; flex-direction: column; gap: .75rem; margin-top: 1.25rem; }
+.site-checklist { list-style: none; padding: 0; margin: 0; }
+.site-checklist li { position: relative; padding-left: 1.5rem; margin-bottom: .4rem; }
+.site-checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--succes); font-weight: 700; }
+.site-note { margin: 1rem 0 0; padding: 1rem 1.25rem; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface-2); }
+.site-note h4 { margin: 0 0 .5rem; }
+.site-weights { display: flex; flex-direction: column; gap: .75rem; margin: 0 0 1.5rem; }
+.site-weight { display: grid; grid-template-columns: 56px 1fr; gap: .25rem 1rem; align-items: center; }
+.site-weight strong { grid-row: span 2; font-size: 1.4rem; }
+.site-weight-bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.site-weight-bar::after { content: ""; display: block; height: 100%; width: var(--w, 0%); background: var(--or); }
+.site-lexique { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: .5rem 1rem; }
+.site-lexique dt { font-weight: 700; }
+.site-lexique dd { margin: 0; color: var(--texte-2); }
+@media (max-width: 575px) { .site-lexique { grid-template-columns: 1fr; gap: 0; } .site-lexique dd { margin-bottom: .75rem; } }
+.site-maj { margin-top: 1rem; color: var(--discret); font-size: .875rem; }
+.mt-lg { margin-top: 2rem; }
