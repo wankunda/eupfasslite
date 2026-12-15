@@ -1,14 +1,16 @@
 using Eupfass.Domaine.Commun;
-using Eupfass.Domaine.Contrats;
-using Eupfass.Domaine.Factures;
-using Eupfass.Domaine.Missions;
+using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Enquetes;
+using Eupfass.Domaine.Prestations.Factures;
+using Eupfass.Domaine.Prestations.Missions;
+using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eupfass.Serveur.Donnees;
 
 /// <summary>
-/// La base du serveur. Un seul DbContext pour tout Lite : avec 5 modules, inutile de le découper.
+/// La base du serveur. Un seul DbContext pour tout Lite : avec 3 modules, inutile de le découper.
 /// Il remplace Fass.Data + Fass.Repositories (le DbContext EST déjà un « repository »).
 /// </summary>
 public class EupfassDbContext(DbContextOptions<EupfassDbContext> options) : DbContext(options)
@@ -27,6 +29,8 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options) : DbCo
     public DbSet<Mission> Missions => Set<Mission>();
     public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
     public DbSet<Contrat> Contrats => Set<Contrat>();
+    public DbSet<Enquete> Enquetes => Set<Enquete>();
+    public DbSet<Plainte> Plaintes => Set<Plainte>();
 
     // Synchronisation
     public DbSet<OperationTraitee> OperationsTraitees => Set<OperationTraitee>();

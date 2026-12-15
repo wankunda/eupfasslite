@@ -1,6 +1,6 @@
 namespace Eupfass.Domaine.Commun;
 
-// Le « socle » : les données dont les 5 modules ont besoin, réduites au strict nécessaire.
+// Le « socle » : les données dont les modules ont besoin (géré dans Administration), réduites au strict nécessaire.
 // Dans la Suite, elles étaient dispersées entre les modules Projets, Personnel et Parc.
 
 /// <summary>Projet financé (ex. un programme FASS). Porte le taux du fonds d'équité.</summary>

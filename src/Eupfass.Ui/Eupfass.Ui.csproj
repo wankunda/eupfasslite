@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <!--
-    Eupfass.Ui : les écrans des 5 modules (composants Razor). C'est une « Razor Class Library » :
+    Eupfass.Ui : les écrans des 3 modules (composants Razor). C'est une « Razor Class Library » :
     l'application MAUI (Eupfass.App) l'affiche dans sa BlazorWebView. Les écrans ne parlent qu'aux
     services d'Eupfass.Poste, donc ils marchent hors ligne.
   -->

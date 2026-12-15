@@ -1,6 +1,6 @@
 using Eupfass.Domaine.Commun;
 
-namespace Eupfass.Domaine.Contrats;
+namespace Eupfass.Domaine.Prestations.Contrats;
 
 /// <summary>Contrat d'une structure sanitaire (valeur et fin « en vigueur », après avenants).</summary>
 public class Contrat : Entite

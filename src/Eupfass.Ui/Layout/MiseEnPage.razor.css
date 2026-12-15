@@ -3,3 +3,4 @@
 .lite-menu ::deep a { color: #e5e5e5; text-decoration: none; }
 .lite-menu ::deep a.active { color: #fca311; font-weight: 600; }
 .lite-contenu { flex: 1; padding: 24px; }
+.lite-rubriques { display: flex; flex-direction: column; gap: 4px; padding-left: 16px; font-size: 0.9em; }

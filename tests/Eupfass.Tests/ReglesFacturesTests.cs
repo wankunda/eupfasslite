@@ -1,4 +1,4 @@
-using Eupfass.Domaine.Factures;
+using Eupfass.Domaine.Prestations.Factures;
 
 namespace Eupfass.Tests;
 

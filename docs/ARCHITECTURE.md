@@ -16,11 +16,29 @@ C'est exactement le principe de la Suite. Lite garde le principe et enlève tout
 
 ---
 
-## 2. Les 7 projets (au lieu de 19)
+## 2. Les 3 modules
+
+| Module | Code | Rubriques (onglets) |
+| --- | --- | --- |
+| Achat de prestations | `ACHAT` | Vérification, Validation et paiement, Missions de vérification, Enquêtes, Suivi de contrats, Plaintes |
+| Présence | `PRES` | (refonte) |
+| Administration | `ADMIN` | Comptes, rôles, postes, données du socle |
+
+Dans le code, chaque module a **le même nom de dossier** dans chaque projet : `Prestations/`, `Presence/`,
+`Administration/`. Dans `Prestations/`, un sous-dossier par rubrique (`Factures/`, `Missions/`, `Contrats/`,
+`Enquetes/`, `Plaintes/`). Les permissions suivent la forme `MODULE.Rubrique.Action`, par exemple
+`ACHAT.Verification.Decider` : elles sont toutes listées dans `Eupfass.Domaine/Administration/CatalogueDroits.cs`.
+
+**Pourquoi fusionner ?** Ces six anciens modules travaillent sur les mêmes données (une structure, son contrat,
+ses factures, les missions qui la vérifient, ses enquêtes, ses plaintes). Les séparer obligeait la Suite à
+synchroniser deux modules ensemble et à accepter deux permissions pour une même action. Un seul module
+supprime ces cas particuliers.
+
+## 2 bis. Les 7 projets (au lieu de 19)
 
 ```mermaid
 flowchart LR
-    App[Eupfass.App<br/>coquille MAUI Windows] --> Ui[Eupfass.Ui<br/>écrans des 5 modules]
+    App[Eupfass.App<br/>coquille MAUI Windows] --> Ui[Eupfass.Ui<br/>écrans des 3 modules]
     Ui --> Poste[Eupfass.Poste<br/>base SQLite, file, synchro]
     Poste --> Domaine[Eupfass.Domaine<br/>entités + règles métier]
     Web[Eupfass.Web<br/>site public + API] --> Serveur[Eupfass.Serveur<br/>SQL Server, synchro, modules]
@@ -36,7 +54,7 @@ flowchart LR
 | `Eupfass.Serveur` | Bibliothèque | Base SQL Server (EF Core), synchronisation côté serveur, API | Fass.Data, Fass.Services, Fass.Repositories, Fass.Api, Fass.Extensions, Fass.Seeder |
 | `Eupfass.Web` | Site ASP.NET Core | Héberge le site vitrine et l'API | Fass.Site |
 | `Eupfass.Poste` | Bibliothèque | Base locale SQLite, file d'attente, moteur de synchro, services des écrans | Fass.Client.Core |
-| `Eupfass.Ui` | Razor Class Library | Les écrans des modules | Écrans de Fass.App + Fass.Components |
+| `Eupfass.Ui` | Razor Class Library | Les écrans des 3 modules | Écrans de Fass.App + Fass.Components |
 | `Eupfass.App` | MAUI (Windows) | La fenêtre et la BlazorWebView, rien d'autre | Fass.App, Fass.Client.Windows, Fass.SyncAgent |
 | `Eupfass.Tests` | xUnit | Règles, synchro, architecture | Les 4 projets de tests |
 
@@ -76,7 +94,7 @@ public abstract class Entite
 - **Pourquoi `Version` ?** C'est la mémoire de la synchronisation (étape 5).
 - **Pourquoi `EstSupprime` ?** Si on effaçait vraiment la ligne, les postes ne sauraient jamais qu'elle a disparu.
 
-Ensuite, ouvrez `Factures/ReglesFactures.cs`. Les règles sont des **méthodes `static`** qui reçoivent
+Ensuite, ouvrez `Prestations/Factures/ReglesFactures.cs`. Les règles sont des **méthodes `static`** qui reçoivent
 des objets et renvoient un résultat, sans base de données :
 
 ```csharp
@@ -95,7 +113,7 @@ Convention utilisée partout dans Lite : une méthode `RaisonRefus...` renvoie *
 
 ## 4. Le poste : agir hors ligne
 
-Ouvrez `src/Eupfass.Poste/Modules/Factures/ServiceFacturesPoste.cs`, méthode `DeciderDossierAsync`.
+Ouvrez `src/Eupfass.Poste/Modules/Prestations/ServiceFacturesPoste.cs`, méthode `DeciderDossierAsync`.
 C'est **le modèle à recopier pour toute action** de tous les modules :
 
 1. **Vérifier** avec la règle partagée : `ReglesFactures.RaisonRefusDecision(...)`.
@@ -106,7 +124,7 @@ C'est **le modèle à recopier pour toute action** de tous les modules :
 4. **Un seul `SaveChangesAsync()`** pour les deux : soit tout est enregistré, soit rien. On ne peut pas avoir
    un dossier modifié sans opération à envoyer, ni l'inverse.
 
-L'écran (`Eupfass.Ui/Pages/Verification/MesFactures.razor`) ne fait qu'appeler ce service et afficher
+L'écran (`Eupfass.Ui/Pages/Prestations/Verification/MesFactures.razor`) ne fait qu'appeler ce service et afficher
 la réponse.
 
 ---
@@ -121,7 +139,7 @@ Côté serveur, `ServiceSynchro.EnvoyerAsync` traite chaque opération :
 1. **Déjà reçue ?** (table `OperationsTraitees`). Si oui, il renvoie la même réponse **sans rien refaire**.
    C'est l'**idempotence** : si le réseau coupe juste après l'envoi, le poste renverra la même opération,
    et elle ne sera pas appliquée deux fois.
-2. **Permission ?** Chaque gestionnaire déclare la sienne (ex. `VERIF.Valider`).
+2. **Permission ?** Chaque gestionnaire déclare la sienne (ex. `CatalogueDroits.Achat.DeciderDossier`).
 3. **Appliquer** : le gestionnaire (`GestionnaireDeciderDossier`) **refait la vérification** avec la même règle.
    On ne fait jamais confiance aveuglément à un poste.
 4. **Enregistrer** le changement et la trace de l'opération ensemble.
@@ -177,11 +195,11 @@ Exemple : « soumettre une mission de vérification ».
 
 1. **Domaine** : la règle existe déjà (`ReglesMissions.RaisonRefusSoumission`). Ajoutez dans `Synchro/` un fichier
    `OperationsMissions.cs` avec la constante `SoumettreMission` et le record `DonneesSoumettreMission(Guid IdMission)`.
-2. **Poste** : `Modules/Missions/ServiceMissionsPoste.cs`, méthode `SoumettreAsync`, sur le modèle de
+2. **Poste** : `Modules/Prestations/ServiceMissionsPoste.cs`, méthode `SoumettreAsync`, sur le modèle de
    `DeciderDossierAsync` (vérifier, modifier, mettre en file, enregistrer). Enregistrez le service dans `PosteExtensions`.
-3. **Serveur** : `Modules/Missions/GestionnaireSoumettreMission.cs` qui implémente `IGestionnaireOperation`.
+3. **Serveur** : `Modules/Prestations/GestionnaireSoumettreMission.cs` qui implémente `IGestionnaireOperation`.
    Enregistrez-le dans `ServeurExtensions`.
-4. **Écran** : dans `Eupfass.Ui/Pages/Missions/`, un bouton qui appelle `SoumettreAsync` et affiche la réponse.
+4. **Écran** : dans `Eupfass.Ui/Pages/Prestations/Missions/`, un bouton qui appelle `SoumettreAsync` et affiche la réponse.
 5. **Tests** : un test de la règle, et un test « hors ligne → serveur » sur le modèle de `SynchroTests`.
 
 Pour une nouvelle **table**, ajoutez aussi son `DbSet` dans les deux DbContext et une ligne dans chacune des
@@ -198,6 +216,6 @@ deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
 | Base serveur | Pas encore de migration | `dotnet ef migrations add Initiale --project src/Eupfass.Serveur --startup-project src/Eupfass.Web` |
 | Ce que reçoit chaque poste | Tout | Filtrer par périmètre (ex. un vérificateur ne reçoit que ses factures) |
 | Versions | Horloge du serveur | Séquence SQL Server si plusieurs serveurs |
-| Écrans | Vérification (exemple) + 4 pages d'attente | Reprendre et revoir les écrans de la Suite, module par module |
-| Enquête et plaintes | Pas encore de classes | Gardés le 15/12 : à ajouter sur le même modèle (Domaine, Serveur, Poste, écrans, pages du site) |
+| Écrans | Vérification (exemple) + pages d'attente des autres rubriques, de Présence et d'Administration | Reprendre et revoir les écrans de la Suite, module par module |
+| Enquête et plaintes | Entités `Enquete` et `Plainte` synchronisées | Écrans, pages du site et opérations |
 | Paiement des factures | État `Payee`, règle `RaisonRefusPaiement` | Opération « PayerFacture » et écran dans Validation |

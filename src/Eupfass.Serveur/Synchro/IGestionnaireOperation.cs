@@ -12,7 +12,7 @@ public interface IGestionnaireOperation
 {
     string TypeOperation { get; }
 
-    /// <summary>Permission demandée, ex. « VERIF.Valider ».</summary>
+    /// <summary>Permission demandée, ex. « ACHAT.Verification.Decider ».</summary>
     string Permission { get; }
 
     /// <summary>Applique l'opération dans le DbContext (sans SaveChanges) ; renvoie null si tout va bien, sinon la raison du refus.</summary>

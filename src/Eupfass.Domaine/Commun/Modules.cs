@@ -1,24 +1,31 @@
 namespace Eupfass.Domaine.Commun;
 
 /// <summary>
-/// Codes des modules de EUPFASS Lite. Mêmes codes que la Suite, pour pouvoir reprendre
-/// les permissions existantes (ex. « VERIF.Valider ») sans les renommer.
+/// Les 3 modules d'EUPFASS Lite (décision du 15/12/2026).
+/// Un module = une tuile dans l'application et un préfixe de permission.
 /// </summary>
 public static class Modules
 {
-    // Les 6 modules métier
-    public const string Verification = "VERIF";
-    public const string Validation = "VALID";
+    /// <summary>
+    /// Achat de prestations : fusion des anciens modules Vérification, Validation, Missions,
+    /// Enquête, Suivi de contrats et Registres (plaintes). Ses parties sont des « rubriques ».
+    /// </summary>
+    public const string AchatPrestations = "ACHAT";
+
+    /// <summary>Présence (refonte) : pointages, absences, garde, registre d'accueil.</summary>
     public const string Presence = "PRES";
-    public const string Missions = "MISS";
-    public const string Contrats = "CONTR";
-    public const string Enquete = "ENQ";
 
-    // Réduit aux plaintes déposées sur le site public
-    public const string Registres = "REG";
-
-    // Le socle commun
+    /// <summary>Administration : comptes, rôles, permissions, postes autorisés, données du socle.</summary>
     public const string Administration = "ADMIN";
-    public const string Projets = "PROJ";
-    public const string Personnel = "PERS";
+}
+
+/// <summary>Les rubriques du module Achat de prestations : chacune devient un onglet de l'écran.</summary>
+public static class Rubriques
+{
+    public const string Verification = "Verification";
+    public const string Validation = "Validation";
+    public const string Missions = "Missions";
+    public const string Enquetes = "Enquetes";
+    public const string Contrats = "Contrats";
+    public const string Plaintes = "Plaintes";
 }

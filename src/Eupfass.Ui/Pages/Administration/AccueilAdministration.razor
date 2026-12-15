@@ -1,0 +1,16 @@
+@page "/administration"
+@using Eupfass.Domaine.Administration
+
+<h1>Administration</h1>
+<p>Comptes, rôles, postes autorisés et données du socle. Voici le catalogue des permissions de Lite :</p>
+
+@foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre))
+{
+    <h2>@module.Nom</h2>
+    <ul>
+        @foreach (var permission in CatalogueDroits.Permissions.Where(p => p.Code.StartsWith(module.Code + ".")))
+        {
+            <li><code>@permission.Code</code> : @permission.Libelle</li>
+        }
+    </ul>
+}

@@ -1,13 +1,13 @@
 using System.Text.Json;
-using Eupfass.Domaine.Factures;
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Poste.Donnees;
 using Microsoft.EntityFrameworkCore;
 
-namespace Eupfass.Poste.Modules.Factures;
+namespace Eupfass.Poste.Modules.Prestations;
 
 /// <summary>
-/// Le service que les écrans Vérification appellent. Il montre LE modèle à suivre pour toute action hors ligne :
+/// Le service que la rubrique Vérification du module Achat de prestations appelle. Il montre LE modèle à suivre pour toute action hors ligne :
 /// <list type="number">
 /// <item>vérifier avec la règle partagée (Eupfass.Domaine) ;</item>
 /// <item>modifier la base locale tout de suite (l'utilisateur voit le résultat sans attendre le réseau) ;</item>
@@ -42,7 +42,7 @@ public sealed class ServiceFacturesPoste(BaseLocale db)
         // 3. L'opération à envoyer plus tard
         db.OperationsEnAttente.Add(new OperationEnAttente
         {
-            Module = global::Eupfass.Domaine.Commun.Modules.Verification,
+            Module = global::Eupfass.Domaine.Commun.Modules.AchatPrestations,
             TypeOperation = OperationsFactures.DeciderDossier,
             EntiteId = dossier.Id,
             DonneesJson = JsonSerializer.Serialize(new OperationsFactures.DonneesDeciderDossier(idDossier, decision, motif)),
