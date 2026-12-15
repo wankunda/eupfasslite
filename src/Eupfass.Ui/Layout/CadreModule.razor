@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject SessionPoste Session
+@inject JetonsSession Jetons
 @inject NavigationManager Navigation
 
 @*
@@ -64,6 +65,7 @@
 
     private void SeDeconnecter()
     {
+        Jetons.Oublier(); // le badge JWT ne doit pas servir au compte suivant
         Session.Fermer();
         Navigation.NavigateTo("connexion");
     }

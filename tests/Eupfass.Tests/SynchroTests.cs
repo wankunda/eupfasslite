@@ -98,6 +98,8 @@ public class SynchroTests
         var services = new ServiceCollection();
         var nomBase = Guid.NewGuid().ToString(); // une base neuve par test
         services.AddDbContext<EupfassDbContext>(o => o.UseInMemoryDatabase(nomBase));
+        services.AddLogging();
+        services.Configure<Eupfass.Serveur.Connexion.OptionsJetons>(o => o.CleSignature = Outils.CleDeTest);
         services.AddEupfassServeurSansBase();
         return services.BuildServiceProvider();
     }
@@ -109,7 +111,7 @@ public class SynchroTests
         services.AddSingleton<ClientSynchro>(new FauxClient(serveur));
         services.AddEupfassPosteSansBase();
         var fournisseur = services.BuildServiceProvider();
-        fournisseur.GetRequiredService<BaseLocale>().Database.EnsureCreated();
+        fournisseur.GetRequiredService<BaseLocale>().Database.Migrate(); // vérifie au passage les migrations du poste
         return fournisseur;
     }
 

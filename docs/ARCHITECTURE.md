@@ -61,9 +61,9 @@ Lite a un seul style, écrit dans les fichiers `.razor.css` (CSS « isolé » : 
 qu'à son composant). Chaque module a seulement sa couleur d'accent (`module-achat`, `module-presence`, `module-admin`).
 
 **La connexion.** La page ne connaît que l'interface `IAuthentification` (`Eupfass.Poste/Session`).
-Tant que la connexion au serveur n'est pas écrite (lot 1), la version publiée refuse tout
-(`AuthentificationNonBranchee`). En mode DEBUG uniquement, `AuthentificationDeveloppement` accepte
-l'identifiant `dev` (mot de passe libre) avec toutes les permissions, pour développer les écrans.
+La version branchée est `AuthentificationServeur` : voir la section 5 bis. Pour travailler sur les écrans
+sans serveur, `AuthentificationDeveloppement` (identifiant `dev`, toutes les permissions) peut être activée
+en mode DEBUG en décommentant une ligne de `MauiProgram.cs`.
 
 ## 2 bis. Les 7 projets (au lieu de 19)
 
@@ -192,13 +192,73 @@ ligne ajoutée ou modifiée. Vous n'avez donc **jamais** à vous en occuper dans
 
 ---
 
+## 5 bis. La connexion : comptes, badge JWT et hors ligne
+
+### Côté serveur (`Eupfass.Serveur/Connexion`)
+
+- **Comptes et rôles** : ASP.NET Core Identity. `Utilisateur` et `RoleUtilisateur` héritent de ses classes ;
+  `EupfassDbContext` hérite d'`IdentityDbContext`, qui ajoute les tables `AspNetUsers`, `AspNetRoles`...
+  Identity hache les mots de passe et bloque un compte 5 minutes après 5 erreurs.
+- **Un rôle = des permissions** `MODULE.Rubrique.Action`, rangées dans `AspNetRoleClaims` (type `permission`).
+- **Comptes et agents sont indépendants** : aucun lien entre un `Utilisateur` et un `Agent`.
+- **Postes autorisés** (`PosteTravail`) : chaque poste a un Guid. Un poste inconnu qui se connecte est
+  enregistré « en attente » ; un administrateur doit l'autoriser. En développement,
+  `Jetons:AutoriserNouveauxPostes = true` les autorise tout de suite.
+- **Deux jetons** (`ServiceJetons`, `ServiceConnexion`) :
+  - le **badge JWT** (15 min) contient l'utilisateur, le poste et ses permissions. Le serveur le vérifie sans
+    lire la base : la signature prouve qu'il l'a écrit lui-même ;
+  - le **jeton de renouvellement** (30 jours) donne un nouveau badge sans mot de passe. Il ne sert qu'une fois ;
+    s'il revient une deuxième fois (copié ?), tous les jetons de ce compte sur ce poste sont annulés.
+- **API** : `POST /api/connexion` et `POST /api/connexion/renouveler` sont ouvertes ; `/api/synchro/...` exige
+  le badge (`RequireAuthorization()`), et chaque opération est vérifiée avec les permissions du badge.
+
+```text
+Poste                                      Serveur
+  │ POST /api/connexion (identifiant, mdp, poste)
+  │ ─────────────────────────────────────▶ mot de passe OK ? poste autorisé ?
+  │ ◀───────────────────────────────────── badge JWT + jeton de renouvellement + permissions
+  │ GET /api/synchro/recevoir   Authorization: Bearer <badge>
+  │ ─────────────────────────────────────▶ badge valide → 200   (sinon 401)
+  │ ... 15 minutes plus tard ...
+  │ POST /api/connexion/renouveler (jeton)
+  │ ─────────────────────────────────────▶ nouveau badge + NOUVEAU jeton (l'ancien est usé)
+```
+
+### Côté poste (`Eupfass.Poste/Session`)
+
+- `AuthentificationServeur` essaie d'abord le serveur. Si c'est accepté, il garde un **profil local**
+  (`ProfilLocal`) : permissions, jeton de renouvellement et une **empreinte** du mot de passe (PBKDF2, jamais
+  le mot de passe lui-même).
+- **Sans réseau**, il compare le mot de passe à cette empreinte. Conditions : s'être déjà connecté en ligne
+  sur ce poste, et il y a moins de 30 jours. Si le serveur refuse un mot de passe, l'empreinte est effacée.
+- `FournisseurBadge` donne le badge à `ClientSynchro`, et le renouvelle quand il est périmé (ou absent après une
+  connexion hors ligne). Le badge reste en mémoire (`JetonsSession`), jamais sur disque.
+
+### Les secrets
+
+La clé qui signe les badges et le mot de passe du premier administrateur ne sont **jamais** dans le dépôt.
+En développement, depuis le dossier `src/Eupfass.Web` :
+
+```bash
+dotnet user-secrets set "Jetons:CleSignature" "une-phrase-longue-d-au-moins-32-caracteres"
+dotnet user-secrets set "PremierAdministrateur:Identifiant" "admin"
+dotnet user-secrets set "PremierAdministrateur:MotDePasse" "UnMotDePasse8"
+```
+
+En production, les mêmes valeurs vont dans des variables d'environnement (`Jetons__CleSignature`...).
+Au démarrage, le serveur applique les migrations, crée le rôle **Administrateur** (toutes les permissions, et
+celles ajoutées plus tard au catalogue) et, si la base n'a **aucun** compte, le premier administrateur.
+
+---
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :
 
 ```csharp
 // Eupfass.Web/Program.cs
-builder.Services.AddEupfassServeur(chaineConnexion);
+builder.Services.AddEupfassServeur(builder.Configuration);
+await app.Services.InitialiserEupfassAsync(app.Configuration);
 app.MapEupfassApi();
 
 // Eupfass.App/MauiProgram.cs
@@ -242,9 +302,9 @@ deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
 
 | Sujet | Dans le squelette | À faire ensuite |
 | --- | --- | --- |
-| Connexion et permissions | L'API accepte tout (`aLaPermission = _ => true`) | Lot 1 : JWT + permissions, comme la Suite, avant toute mise en ligne |
-| Base locale | Créée par `EnsureCreated()`, non chiffrée | Migrations EF Core et chiffrement SQLCipher (comme la Suite) |
-| Base serveur | Pas encore de migration | `dotnet ef migrations add Initiale --project src/Eupfass.Serveur --startup-project src/Eupfass.Web` |
+| Base locale | Migrations EF Core, non chiffrée | Chiffrement SQLCipher (suite du lot 1) |
+| Migrations | `Initiale` pour le serveur et le poste | Nouvelle migration à chaque changement de table : `dotnet ef migrations add Nom --project src/Eupfass.Serveur --output-dir Donnees/Migrations` (idem avec `src/Eupfass.Poste`) |
+| Permissions sur le poste | Celles de la connexion ; mises à jour dans le profil à chaque renouvellement | Rafraîchir aussi la session ouverte |
 | Ce que reçoit chaque poste | Tout | Filtrer par périmètre (ex. un vérificateur ne reçoit que ses factures) |
 | Versions | Horloge du serveur | Séquence SQL Server si plusieurs serveurs |
 | Écrans | Vérification (exemple) + pages d'attente des autres rubriques, de Présence et d'Administration | Reprendre et revoir les écrans de la Suite, module par module |

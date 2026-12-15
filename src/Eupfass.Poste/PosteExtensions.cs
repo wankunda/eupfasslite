@@ -21,16 +21,25 @@ public static class PosteExtensions
     {
         services.AddDbContext<BaseLocale>(options => options.UseSqlite($"Data Source={cheminBase}"));
         services.AddHttpClient<ClientSynchro>(http => http.BaseAddress = adresseServeur);
+        services.AddHttpClient<ClientConnexion>(http =>
+        {
+            http.BaseAddress = adresseServeur;
+            http.Timeout = TimeSpan.FromSeconds(15); // ne pas faire attendre l'écran de connexion trop longtemps
+        });
         return services.AddEupfassPosteSansBase();
     }
 
     /// <summary>Tout sauf la base et le réseau : utile aux tests.</summary>
     public static IServiceCollection AddEupfassPosteSansBase(this IServiceCollection services)
     {
-        // Une seule session pour toute l'application
+        services.AddSingleton(TimeProvider.System);
+
+        // Connexion : une seule session et un seul badge pour toute l'application
         services.AddSingleton<SessionPoste>();
-        // Remplacée par AuthentificationDeveloppement en mode DEBUG (MauiProgram.cs)
-        services.AddSingleton<IAuthentification, AuthentificationNonBranchee>();
+        services.AddSingleton<JetonsSession>();
+        services.AddScoped<IdentitePoste>();
+        services.AddScoped<FournisseurBadge>();
+        services.AddScoped<IAuthentification, AuthentificationServeur>();
 
         services.AddScoped<MoteurSynchro>();
         services.AddScoped<ServiceFacturesPoste>();

@@ -5,32 +5,45 @@ using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
 using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
+using Eupfass.Domaine.Connexion;
 using Eupfass.Serveur.Api;
+using Eupfass.Serveur.Connexion;
 using Eupfass.Serveur.Donnees;
 using Eupfass.Serveur.Modules.Prestations;
 using Eupfass.Serveur.Synchro;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Eupfass.Serveur;
 
 /// <summary>
-/// Le « branchement » du serveur. Eupfass.Web n'appelle que ces deux méthodes :
-/// <c>builder.Services.AddEupfassServeur(...)</c> puis <c>app.MapEupfassApi()</c>.
+/// Le « branchement » du serveur. Eupfass.Web n'appelle que ces trois méthodes :
+/// <c>builder.Services.AddEupfassServeur(...)</c>, <c>app.Services.InitialiserEupfassAsync(...)</c>
+/// puis <c>app.MapEupfassApi()</c>.
 /// Remplace Fass.Extensions de la Suite.
 /// </summary>
 public static class ServeurExtensions
 {
-    public static IServiceCollection AddEupfassServeur(this IServiceCollection services, string chaineConnexion)
+    /// <param name="configuration">appsettings.json (+ user secrets en développement) : on y lit
+    /// la chaîne de connexion « Eupfass » et la section « Jetons ».</param>
+    public static IServiceCollection AddEupfassServeur(this IServiceCollection services, IConfiguration configuration)
     {
+        var chaineConnexion = configuration.GetConnectionString("Eupfass")
+            ?? throw new InvalidOperationException("Chaîne de connexion « Eupfass » absente (appsettings.json).");
         services.AddDbContext<EupfassDbContext>(options => options.UseSqlServer(chaineConnexion));
+        services.Configure<OptionsJetons>(configuration.GetSection(OptionsJetons.Section));
         return services.AddEupfassServeurSansBase();
     }
 
     /// <summary>Tout sauf la base : utile aux tests, qui fournissent leur propre base en mémoire.</summary>
     public static IServiceCollection AddEupfassServeurSansBase(this IServiceCollection services)
     {
+        services.AddEupfassConnexion();
         services.AddScoped<ServiceSynchro>();
 
         // Opérations acceptées (une ligne par type d'action)
@@ -54,6 +67,69 @@ public static class ServeurExtensions
         return services;
     }
 
-    public static IEndpointRouteBuilder MapEupfassApi(this IEndpointRouteBuilder routes) =>
+    /// <summary>
+    /// Comptes (Identity), jetons et vérification des badges JWT sur l'API.
+    /// </summary>
+    private static IServiceCollection AddEupfassConnexion(this IServiceCollection services)
+    {
+        services.AddSingleton(TimeProvider.System); // l'heure « officielle » (remplaçable dans les tests)
+
+        // AddIdentityCore : juste les comptes et les rôles, sans les pages de connexion par cookie
+        // (le site public n'a pas de connexion ; seuls les postes se connectent, par jeton).
+        services.AddIdentityCore<Utilisateur>(options =>
+            {
+                options.Password.RequiredLength = 8;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+                options.User.RequireUniqueEmail = false;
+            })
+            .AddRoles<RoleUtilisateur>()
+            .AddEntityFrameworkStores<EupfassDbContext>();
+
+        services.AddScoped<ServiceJetons>();
+        services.AddScoped<ServiceConnexion>();
+        services.AddScoped<ServiceInitialisation>();
+
+        // Vérification des badges : mêmes émetteur, audience et clé que ServiceJetons.
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<OptionsJetons>>((jwt, jetons) =>
+            {
+                jwt.MapInboundClaims = false; // garder les noms courts (« sub », « permission »)
+                jwt.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = jetons.Value.Emetteur,
+                    ValidAudience = jetons.Value.Audience,
+                    IssuerSigningKey = ServiceJetons.CreerCle(jetons.Value),
+                    NameClaimType = "name",
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                };
+            });
+        services.AddAuthorization();
+        return services;
+    }
+
+    /// <summary>
+    /// À appeler une fois au démarrage : met la base à jour (migrations) puis crée le rôle Administrateur
+    /// et, si la base n'a aucun compte, le premier administrateur (section « PremierAdministrateur »).
+    /// </summary>
+    public static async Task InitialiserEupfassAsync(this IServiceProvider services, IConfiguration configuration)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EupfassDbContext>();
+        if (db.Database.IsRelational())
+            await db.Database.MigrateAsync();
+
+        await scope.ServiceProvider.GetRequiredService<ServiceInitialisation>().InitialiserAsync(
+            configuration["PremierAdministrateur:Identifiant"],
+            configuration["PremierAdministrateur:MotDePasse"]);
+    }
+
+    public static IEndpointRouteBuilder MapEupfassApi(this IEndpointRouteBuilder routes)
+    {
+        routes.MapEndpointsConnexion();
         routes.MapEndpointsSynchro();
+        return routes;
+    }
 }

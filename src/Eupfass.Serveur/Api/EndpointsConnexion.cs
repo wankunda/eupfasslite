@@ -1,0 +1,38 @@
+using Eupfass.Domaine.Connexion;
+using Eupfass.Serveur.Connexion;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Eupfass.Serveur.Api;
+
+/// <summary>
+/// Les deux adresses de connexion. Elles sont ouvertes à tous (pas de badge demandé),
+/// puisque c'est justement là qu'on obtient son badge.
+/// </summary>
+public static class EndpointsConnexion
+{
+    public static IEndpointRouteBuilder MapEndpointsConnexion(this IEndpointRouteBuilder routes)
+    {
+        var groupe = routes.MapGroup("/api/connexion").AllowAnonymous();
+
+        groupe.MapPost("/", async (DemandeConnexion demande, ServiceConnexion service, CancellationToken ct) =>
+            EnReponse(await service.ConnecterAsync(demande, ct)));
+
+        groupe.MapPost("/renouveler", async (DemandeRenouvellement demande, ServiceConnexion service, CancellationToken ct) =>
+            EnReponse(await service.RenouvelerAsync(demande, ct)));
+
+        return routes;
+    }
+
+    /// <summary>
+    /// 200 avec les jetons, sinon 401 (identifiants ou jeton refusés) ou 403 (poste non autorisé),
+    /// avec un message que le poste affiche tel quel.
+    /// </summary>
+    private static IResult EnReponse(ResultatConnexionServeur resultat) => resultat.Motif switch
+    {
+        null => Results.Ok(resultat.Reponse),
+        MotifRefus.PosteNonAutorise => Results.Json(new ErreurApi(resultat.Message!), statusCode: StatusCodes.Status403Forbidden),
+        _ => Results.Json(new ErreurApi(resultat.Message!), statusCode: StatusCodes.Status401Unauthorized),
+    };
+}

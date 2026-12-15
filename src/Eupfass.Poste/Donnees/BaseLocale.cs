@@ -5,6 +5,7 @@ using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
 using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
+using Eupfass.Poste.Session;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eupfass.Poste.Donnees;
@@ -12,7 +13,8 @@ namespace Eupfass.Poste.Donnees;
 /// <summary>
 /// La base SQLite du poste. Elle reprend les MÊMES classes que le serveur (Eupfass.Domaine) :
 /// une Facture est une Facture, sur le serveur comme sur le poste.
-/// En plus, deux tables propres au poste : la file des opérations et l'état de la synchro.
+/// En plus, des tables propres au poste : la file des opérations, l'état de la synchro,
+/// les profils gardés pour la connexion hors ligne et les paramètres du poste.
 /// </summary>
 public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(options)
 {
@@ -32,12 +34,20 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
 
     public DbSet<OperationEnAttente> OperationsEnAttente => Set<OperationEnAttente>();
     public DbSet<EtatSynchro> EtatSynchro => Set<EtatSynchro>();
+    public DbSet<ProfilLocal> ProfilsLocaux => Set<ProfilLocal>();
+    public DbSet<ParametrePoste> ParametresPoste => Set<ParametrePoste>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Facture>().HasMany(f => f.Dossiers).WithOne().HasForeignKey(d => d.IdFacture);
         modelBuilder.Entity<Mission>().HasMany(m => m.Participants).WithOne().HasForeignKey(p => p.IdMission);
         modelBuilder.Entity<OperationEnAttente>().HasKey(o => o.OperationId);
+        modelBuilder.Entity<ProfilLocal>(p =>
+        {
+            p.HasKey(x => x.IdUtilisateur);
+            p.HasIndex(x => x.Identifiant).IsUnique();
+        });
+        modelBuilder.Entity<ParametrePoste>().HasKey(x => x.Cle);
 
         // Remarque : SQLite range les decimal en texte. Les montants restent exacts, mais on ne fait pas
         // de Sum() ni de tri sur un montant dans une requête : on charge les lignes puis on calcule en C#
