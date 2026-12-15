@@ -124,3 +124,45 @@ public class ConnexionPosteTests
         private static T AllerRetour<T>(T valeur) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(valeur))!;
     }
 }
+
+/// <summary>La base locale est chiffrée : sans la clé, le fichier est illisible.</summary>
+public class BaseChiffreeTests
+{
+    [Fact]
+    public async Task Sans_la_cle_la_base_locale_est_illisible()
+    {
+        var chemin = Path.Combine(Path.GetTempPath(), $"eupfass-test-{Guid.NewGuid():N}.db");
+        try
+        {
+            var chaine = Eupfass.Poste.PosteExtensions.ChaineConnexionChiffree(chemin, "cle-secrete-de-test");
+            await using (var db = new BaseLocale(new DbContextOptionsBuilder<BaseLocale>().UseSqlite(chaine).Options))
+            {
+                await db.Database.MigrateAsync();
+                db.ParametresPoste.Add(new ParametrePoste { Cle = "IdPoste", Valeur = "texte-a-cacher" });
+                await db.SaveChangesAsync();
+            }
+            SqliteConnection.ClearAllPools(); // libère le fichier
+
+            // Un fichier SQLite normal commence par « SQLite format 3 » ; chiffré, non.
+            var octets = await File.ReadAllBytesAsync(chemin);
+            Assert.NotEqual("SQLite format 3", System.Text.Encoding.ASCII.GetString(octets, 0, 15));
+            Assert.DoesNotContain("texte-a-cacher", System.Text.Encoding.ASCII.GetString(octets));
+
+            // Mauvaise clé : impossible de lire
+            var mauvaise = Eupfass.Poste.PosteExtensions.ChaineConnexionChiffree(chemin, "mauvaise-cle");
+            await using var autre = new BaseLocale(new DbContextOptionsBuilder<BaseLocale>().UseSqlite(mauvaise).Options);
+            await Assert.ThrowsAsync<SqliteException>(() => autre.ParametresPoste.ToListAsync());
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public void Une_cle_vide_est_refusee()
+    {
+        Assert.Throws<ArgumentException>(() => Eupfass.Poste.PosteExtensions.ChaineConnexionChiffree("x.db", ""));
+    }
+}

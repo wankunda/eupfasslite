@@ -233,6 +233,9 @@ Poste                                      Serveur
   sur ce poste, et il y a moins de 30 jours. Si le serveur refuse un mot de passe, l'empreinte est effacée.
 - `FournisseurBadge` donne le badge à `ClientSynchro`, et le renouvelle quand il est périmé (ou absent après une
   connexion hors ligne). Le badge reste en mémoire (`JetonsSession`), jamais sur disque.
+- **Base locale chiffrée** (SQLCipher, comme la Suite) : tout le fichier SQLite est illisible sans sa clé.
+  La clé est tirée au hasard au premier lancement et rangée dans `SecureStorage` (protégé par le compte
+  Windows) : voir `MauiProgram.LireOuCreerCleBase`. Une clé vide est refusée.
 
 ### Les secrets
 
@@ -302,7 +305,6 @@ deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
 
 | Sujet | Dans le squelette | À faire ensuite |
 | --- | --- | --- |
-| Base locale | Migrations EF Core, non chiffrée | Chiffrement SQLCipher (suite du lot 1) |
 | Migrations | `Initiale` pour le serveur et le poste | Nouvelle migration à chaque changement de table : `dotnet ef migrations add Nom --project src/Eupfass.Serveur --output-dir Donnees/Migrations` (idem avec `src/Eupfass.Poste`) |
 | Permissions sur le poste | Celles de la connexion ; mises à jour dans le profil à chaque renouvellement | Rafraîchir aussi la session ouverte |
 | Ce que reçoit chaque poste | Tout | Filtrer par périmètre (ex. un vérificateur ne reçoit que ses factures) |

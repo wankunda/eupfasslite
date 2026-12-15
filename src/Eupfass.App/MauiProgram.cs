@@ -18,9 +18,9 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
 
         // Toute la logique du poste (base locale, synchro, services des modules) en une ligne.
-        // La base SQLite est rangée dans le dossier de l'application de l'utilisateur Windows.
-        var cheminBase = Path.Combine(FileSystem.AppDataDirectory, "eupfass-lite.db");
-        builder.Services.AddEupfassPoste(cheminBase, AdresseServeur);
+        // La base SQLite, chiffrée, est rangée dans le dossier de l'application de l'utilisateur Windows.
+        var cheminBase = Path.Combine(FileSystem.AppDataDirectory, "eupfass-lite-chiffree.db");
+        builder.Services.AddEupfassPoste(cheminBase, LireOuCreerCleBase(), AdresseServeur);
 
 #if DEBUG
         // Pour travailler sur les écrans sans serveur, décommenter la ligne suivante
@@ -38,5 +38,24 @@ public static class MauiProgram
             scope.ServiceProvider.GetRequiredService<BaseLocale>().Database.Migrate();
 
         return app;
+    }
+
+    /// <summary>
+    /// La clé de la base locale : 32 octets aléatoires créés au premier lancement, puis gardés dans
+    /// SecureStorage (sous Windows, protégé par le compte de l'utilisateur). Si on la perd, la base
+    /// est illisible : il suffit alors de la supprimer, elle se reremplit à la synchronisation suivante
+    /// (seules les opérations pas encore envoyées seraient perdues).
+    /// </summary>
+    private static string LireOuCreerCleBase()
+    {
+        const string nom = "eupfass-cle-base-locale";
+        // Appelé une seule fois au démarrage : attendre le résultat ici est acceptable
+        var cle = SecureStorage.Default.GetAsync(nom).GetAwaiter().GetResult();
+        if (cle is null)
+        {
+            cle = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            SecureStorage.Default.SetAsync(nom, cle).GetAwaiter().GetResult();
+        }
+        return cle;
     }
 }
