@@ -21,7 +21,7 @@ C'est exactement le principe de la Suite. Lite garde le principe et enlève tout
 | Module | Code | Rubriques (onglets) |
 | --- | --- | --- |
 | Achat de prestations | `ACHAT` | Vérification, Validation et paiement, Missions de vérification, Enquêtes, Suivi de contrats, Plaintes |
-| Présence | `PRES` | (refonte) |
+| Présence | `PRES` | Règles de la Suite reprises telles quelles ; seuls les écrans changent de style |
 | Administration | `ADMIN` | Comptes, rôles, postes, données du socle |
 
 Dans le code, chaque module a **le même nom de dossier** dans chaque projet : `Prestations/`, `Presence/`,

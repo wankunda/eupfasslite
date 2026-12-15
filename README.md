@@ -6,7 +6,7 @@ Version allégée d'EUPFASS Suite : le **site web public** et **3 modules**, ave
 | Module | Code | Contenu |
 | --- | --- | --- |
 | Achat de prestations | `ACHAT` | Fusion de Vérification, Validation (avec le paiement des factures), Missions de vérification, Enquête, Suivi de contrats et Registres (plaintes). Chaque ancien module devient une **rubrique** |
-| Présence | `PRES` | Refonte : pointages, absences, garde, registre d'accueil |
+| Présence | `PRES` | Même logique que la Suite (pointages, absences, garde, registre d'accueil), avec un **nouveau style** d'écrans |
 | Administration | `ADMIN` | Comptes, rôles, permissions, postes autorisés, données du socle (projets, zones, structures, agents) |
 
 Le site public garde Plaintes et Résultats d'enquête, et retire Offres et Transparence.
