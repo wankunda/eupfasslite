@@ -265,31 +265,67 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("DateDecision")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DateEntree")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DateSortie")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Etat")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("IdDecideur")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("IdFacture")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Indigence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MedecinCertificateur")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");
 
-                    b.Property<decimal>("MontantTp")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Motif")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Numero")
+                    b.Property<string>("NumDossier")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("Observation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provenance")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Reference")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Service")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TmContractuel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TmPaye")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Tp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Urgence")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("Version")
                         .HasColumnType("INTEGER");
@@ -310,7 +346,16 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.Property<decimal>("AvancePayee")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime>("DateDeclaration")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("DatePaiement")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DateValidation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DateVerification")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("EstSupprime")
@@ -318,6 +363,9 @@ namespace Eupfass.Poste.Donnees.Migrations
 
                     b.Property<int>("Etat")
                         .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("FondsEquiteFige")
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid?>("IdContrat")
                         .HasColumnType("TEXT");
@@ -328,10 +376,16 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.Property<Guid?>("IdVerificateur")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Mdh")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("MontantPaye")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomVerificateur")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("NumFacture")
@@ -340,6 +394,15 @@ namespace Eupfass.Poste.Donnees.Migrations
 
                     b.Property<string>("Periode")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferencePaiement")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("TauxFondsEquiteFige")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("TotalValideFige")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("Version")

@@ -289,32 +289,70 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("DateDecision")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DateEntree")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DateSortie")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
 
                     b.Property<int>("Etat")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("IdDecideur")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("IdFacture")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Indigence")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("MedecinCertificateur")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
 
-                    b.Property<decimal>("MontantTp")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<string>("Motif")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Numero")
+                    b.Property<string>("NumDossier")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Observation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Provenance")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Reference")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Service")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("TmContractuel")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TmPaye")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Tp")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("Urgence")
+                        .HasColumnType("bit");
 
                     b.Property<long>("Version")
                         .HasColumnType("bigint");
@@ -338,14 +376,27 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime>("DateDeclaration")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly?>("DatePaiement")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("DateValidation")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DateVerification")
+                        .HasColumnType("datetime2");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
 
                     b.Property<int>("Etat")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("FondsEquiteFige")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<Guid?>("IdContrat")
                         .HasColumnType("uniqueidentifier");
@@ -356,12 +407,18 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.Property<Guid?>("IdVerificateur")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Mdh")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("MontantPaye")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("NomVerificateur")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("NumFacture")
                         .IsRequired()
@@ -370,6 +427,17 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.Property<string>("Periode")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReferencePaiement")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("TauxFondsEquiteFige")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("TotalValideFige")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<long>("Version")
                         .HasColumnType("bigint");

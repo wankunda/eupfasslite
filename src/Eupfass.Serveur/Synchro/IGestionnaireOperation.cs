@@ -1,3 +1,4 @@
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Serveur.Donnees;
 
@@ -12,9 +13,15 @@ public interface IGestionnaireOperation
 {
     string TypeOperation { get; }
 
-    /// <summary>Permission demandée, ex. « ACHAT.Verification.Decider ».</summary>
+    /// <summary>
+    /// Permission demandée pour entrer, ex. « ACHAT.Verification.Decider ». Quand la permission dépend du
+    /// contenu (ex. changer l'état d'une facture), on met celle du module et le gestionnaire vérifie le reste.
+    /// </summary>
     string Permission { get; }
 
-    /// <summary>Applique l'opération dans le DbContext (sans SaveChanges) ; renvoie null si tout va bien, sinon la raison du refus.</summary>
-    Task<string?> AppliquerAsync(OperationSynchro operation, EupfassDbContext db, CancellationToken ct);
+    /// <summary>
+    /// Applique l'opération dans le DbContext (sans SaveChanges) ; renvoie null si tout va bien, sinon la raison du refus.
+    /// </summary>
+    /// <param name="acteur">Qui envoie l'opération (son compte et ses permissions, lus dans le badge).</param>
+    Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct);
 }

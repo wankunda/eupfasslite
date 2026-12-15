@@ -129,16 +129,16 @@ Ensuite, ouvrez `Prestations/Factures/ReglesFactures.cs`. Les règles sont des *
 des objets et renvoient un résultat, sans base de données :
 
 ```csharp
-public static string? RaisonRefusDecision(Facture facture, EtatDossier decision, string? motif)
+public static string? RaisonRefusOuverture(Facture facture, Acteur acteur)
 {
-    if (facture.Etat != EtatFacture.Ouverte) return "La facture n'est plus en vérification.";
-    ...
-    return null; // null = c'est permis
+    if (facture.Etat != EtatFacture.Affectee) return "Seule une facture affectée, pas encore ouverte, peut être ouverte.";
+    return facture.IdVerificateur == acteur.Id ? null : "Cette facture est confiée à un autre vérificateur.";
 }
 ```
 
 Convention utilisée partout dans Lite : une méthode `RaisonRefus...` renvoie **`null` si c'est permis**, sinon
-**le texte à afficher** à l'utilisateur. C'est plus simple qu'une exception pour un cas normal (« ce n'est pas permis »).
+**le texte à afficher** à l'utilisateur. `Acteur` dit **qui** agit (son Id et ses permissions) : le serveur le
+fabrique à partir du badge, le poste à partir de la session ; la règle, elle, ne sait pas d'où il vient. C'est plus simple qu'une exception pour un cas normal (« ce n'est pas permis »).
 
 ---
 
@@ -148,7 +148,7 @@ Ouvrez `src/Eupfass.Poste/Modules/Prestations/ServiceFacturesPoste.cs`, méthode
 C'est **le modèle à recopier pour toute action** de tous les modules :
 
 1. **Vérifier** avec la règle partagée : `ReglesFactures.RaisonRefusDecision(...)`.
-2. **Modifier la base locale** tout de suite : `dossier.Etat = decision;`. L'utilisateur voit le résultat
+2. **Modifier la base locale** tout de suite : `dossier.Etat = ReglesFactures.EtatApres(decision);`. L'utilisateur voit le résultat
    sans attendre le réseau.
 3. **Ajouter une opération** dans la file `OperationsEnAttente`, avec le détail en JSON
    (`OperationsFactures.DonneesDeciderDossier`).
@@ -171,7 +171,8 @@ Côté serveur, `ServiceSynchro.EnvoyerAsync` traite chaque opération :
    C'est l'**idempotence** : si le réseau coupe juste après l'envoi, le poste renverra la même opération,
    et elle ne sera pas appliquée deux fois.
 2. **Permission ?** Chaque gestionnaire déclare la sienne (ex. `CatalogueDroits.Achat.DeciderDossier`).
-3. **Appliquer** : le gestionnaire (`GestionnaireDeciderDossier`) **refait la vérification** avec la même règle.
+3. **Appliquer** : le gestionnaire (ex. `GestionnaireDeciderDossier`, dans `Modules/Prestations/GestionnairesFactures.cs`)
+   **refait la vérification** avec la même règle.
    On ne fait jamais confiance aveuglément à un poste.
 4. **Enregistrer** le changement et la trace de l'opération ensemble.
 
@@ -297,6 +298,39 @@ concernés : le poste perd l'accès au serveur au plus tard 15 minutes après (f
 
 ---
 
+## 5 quater. Les factures (lot 3, étape « bureau »)
+
+Le cycle, repris de la Suite (étape 1) avec le paiement en plus :
+
+```
+Normal ──affecter──▶ Affectée ──ouvrir──▶ Ouverte ──passer vérifiée──▶ Vérifiée ──valider──▶ Validée ──payer──▶ Payée
+                        ▲  (réaffecter tant que pas vérifiée)   ◀──renvoyer──┘          ◀──annuler validation──┘
+```
+
+| Qui | Écran | Ce qu'il fait | Permission |
+| --- | --- | --- | --- |
+| Chef de cellule | Affectation des factures | Confie la facture à un vérificateur | `ACHAT.Verification.Affecter` |
+| Vérificateur | Mes factures à vérifier → page de la facture | Ouvre, valide / ajourne / écarte chaque dossier, passe « Vérifiée » | `DeciderDossier`, `PasserVerifiee` |
+| Data manager | Validation et paiement → page de la facture | Corrige une décision, saisit l'avance, valide, renvoie, annule | `ModifierFactureVerifiee`, `SaisirAvance`, `ValiderFacture`... |
+| Comptable / data manager | Idem | Saisit le paiement (montant ≤ solde, date, référence) | `PayerFacture` |
+
+Points à retenir :
+
+- **Une seule page par facture** (`Pages/Prestations/Factures/DetailFacture.razor`) : les boutons affichés
+  dépendent de l'état et des permissions. Vérification et Validation ne sont que deux listes différentes.
+- **Les montants** : total validé (dossiers validés + ajournés, TP × épisodes de 21 jours) + fonds d'équité
+  (taux du projet) − avance = solde. À la validation ils sont **figés** : si le taux du projet change ensuite,
+  la facture validée ne bouge plus. C'est le **serveur** qui fige avec son taux, qui fait foi.
+- **La liste des vérificateurs** est la seule chose qui demande le réseau (`GET /api/prestations/verificateurs`) :
+  les comptes ne descendent pas sur les postes. Le nom du vérificateur est recopié dans la facture
+  (`NomVerificateur`) pour être affiché partout, même hors ligne.
+- **Les 6 opérations** (`OperationsFactures`) passent toutes par la synchro : affecter, ouvrir, décider,
+  changer d'état, saisir l'avance, payer. Elles ont une classe de base commune côté serveur
+  (`GestionnaireFacture<TDonnees>`) qui lit le contenu et charge la facture avec ses dossiers.
+- **Pas encore là** (prochaines PR du lot 3) : l'import Excel des factures, les PDF et l'export Excel.
+
+---
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :
@@ -352,6 +386,6 @@ deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
 | Permissions sur le poste | Celles de la connexion ; mises à jour dans le profil à chaque renouvellement | Rafraîchir aussi la session ouverte |
 | Ce que reçoit chaque poste | Tout (décision du 15/12/2026 : chaque poste reçoit toute la base) | Rien, sauf si le volume devient trop lourd |
 | Versions | Horloge du serveur | Séquence SQL Server si plusieurs serveurs |
-| Écrans | Administration complète ; Vérification (exemple) ; pages d'attente des autres rubriques et de Présence | Reprendre et revoir les écrans de la Suite, module par module |
+| Écrans | Administration complète ; Vérification, Validation et paiement (lot 3) ; pages d'attente des autres rubriques et de Présence | Reprendre et revoir les écrans de la Suite, module par module |
 | Enquête et plaintes | Entités `Enquete` et `Plainte` synchronisées | Écrans, pages du site et opérations |
-| Paiement des factures | État `Payee`, règle `RaisonRefusPaiement` | Opération « PayerFacture » et écran dans Validation |
+| Factures | Cycle complet de l'étape « bureau » | Import Excel des factures, PDF, export Excel ; étapes 2 et 3 de la Suite si besoin |

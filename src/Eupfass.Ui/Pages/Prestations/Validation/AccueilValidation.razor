@@ -1,4 +1,66 @@
 @page "/prestations/validation"
+@inject ServiceFacturesPoste Factures
+
+@*
+    Rubrique Validation et paiement : les factures vérifiées (à valider), validées (à payer) et payées.
+    Le travail se fait sur la page de chaque facture.
+*@
 
 <h1>Validation et paiement</h1>
-<p>Rubrique à construire (voir docs/ARCHITECTURE.md, « Ajouter une action »).</p>
+
+<div class="actions">
+    @foreach (var etat in new[] { EtatFacture.Verifiee, EtatFacture.Validee, EtatFacture.Payee })
+    {
+        <button class="@(_filtre == etat ? "" : "secondaire")" @onclick="() => _filtre = etat">
+            @ReglesFactures.Libelle(etat) (@(_factures?.Count(f => f.Etat == etat) ?? 0))
+        </button>
+    }
+</div>
+
+@if (_factures is null)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    var lignes = _factures.Where(f => f.Etat == _filtre).ToList();
+    if (lignes.Count == 0)
+    {
+        <p>Aucune facture « @ReglesFactures.Libelle(_filtre) » sur ce poste.</p>
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>Facture</th><th>Période</th><th>Structure</th><th>Vérificateur</th><th>Dossiers</th><th>Solde à payer</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var f in lignes)
+                {
+                    <tr>
+                        <td>@f.NumFacture</td>
+                        <td>@f.Periode</td>
+                        <td>@_structures.GetValueOrDefault(f.IdStructure)</td>
+                        <td>@f.NomVerificateur</td>
+                        <td>@f.Dossiers.Count</td>
+                        <td>@_soldes.GetValueOrDefault(f.Id).ToString("N2")</td>
+                        <td><a href="prestations/factures/@f.Id">Ouvrir</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private List<Facture>? _factures;
+    private Dictionary<Guid, string> _structures = [];
+    private Dictionary<Guid, decimal> _soldes = [];
+    private EtatFacture _filtre = EtatFacture.Verifiee;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structures = await Factures.NomsStructuresAsync();
+        _factures = await Factures.FacturesValidationAsync();
+        foreach (var f in _factures)
+            _soldes[f.Id] = (await Factures.MontantsAsync(f)).Solde;
+    }
+}

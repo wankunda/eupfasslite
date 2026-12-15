@@ -2,15 +2,15 @@
 @inject ServiceFacturesPoste Factures
 
 @*
-    Écran d'exemple : la liste des factures ouvertes et la décision sur un dossier.
-    Tout se passe dans la base locale : le bouton répond tout de suite, même sans réseau.
+    Les factures confiées à l'utilisateur connecté. Tout se lit dans la base locale :
+    l'écran fonctionne sans réseau. Le détail (et les décisions) est sur la page de la facture.
 *@
 
-<h1>Vérification</h1>
+<h1>Mes factures à vérifier</h1>
 
 @if (_message is not null)
 {
-    <p class="alerte">@_message</p>
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
 }
 
 @if (_factures is null)
@@ -19,45 +19,55 @@
 }
 else if (_factures.Count == 0)
 {
-    <p>Aucune facture ouverte sur ce poste. Lancez une synchronisation pour recevoir vos factures.</p>
+    <p>Aucune facture ne vous est confiée sur ce poste. Lancez une synchronisation pour recevoir les nouvelles affectations.</p>
 }
 else
 {
-    @foreach (var facture in _factures)
-    {
-        <h2>@facture.NumFacture (@facture.Periode)</h2>
-        <table>
-            <thead><tr><th>Dossier</th><th>Service</th><th>TP</th><th>État</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var dossier in facture.Dossiers)
-                {
-                    <tr>
-                        <td>@dossier.Numero</td>
-                        <td>@dossier.Service</td>
-                        <td>@dossier.MontantTp.ToString("N2")</td>
-                        <td>@dossier.Etat</td>
-                        <td>
-                            <button @onclick="() => ValiderAsync(dossier.Id)" disabled="@(dossier.Etat != EtatDossier.Declare)">Valider</button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    }
+    <table>
+        <thead><tr><th>Facture</th><th>Période</th><th>Structure</th><th>Dossiers</th><th>Restant à examiner</th><th>État</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var f in _factures)
+            {
+                <tr>
+                    <td>@f.NumFacture</td>
+                    <td>@f.Periode</td>
+                    <td>@_structures.GetValueOrDefault(f.IdStructure)</td>
+                    <td>@f.Dossiers.Count</td>
+                    <td>@f.Dossiers.Count(d => d.Etat == EtatDossier.Declare)</td>
+                    <td><span class="badge">@ReglesFactures.Libelle(f.Etat)</span></td>
+                    <td class="actions">
+                        @if (f.Etat == EtatFacture.Affectee)
+                        {
+                            <button @onclick="() => OuvrirAsync(f)">Ouvrir</button>
+                        }
+                        <a href="prestations/factures/@f.Id">Voir les dossiers</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 }
 
 @code {
     private List<Facture>? _factures;
+    private Dictionary<Guid, string> _structures = [];
     private string? _message;
+    private bool _succes;
 
     // OnInitializedAsync est appelé une fois, à l'ouverture de l'écran
-    protected override async Task OnInitializedAsync() => _factures = await Factures.FacturesOuvertesAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _structures = await Factures.NomsStructuresAsync();
+        await ChargerAsync();
+    }
 
-    private async Task ValiderAsync(Guid idDossier)
+    private async Task ChargerAsync() => _factures = await Factures.MesFacturesAsync();
+
+    private async Task OuvrirAsync(Facture f)
     {
         // Le service renvoie null si c'est fait, ou la raison du refus
-        _message = await Factures.DeciderDossierAsync(idDossier, EtatDossier.Valide, motif: null)
-                   ?? "Dossier validé. Il partira au serveur à la prochaine synchronisation.";
-        _factures = await Factures.FacturesOuvertesAsync();
+        var refus = await Factures.OuvrirAsync(f.Id);
+        (_message, _succes) = (refus ?? $"Facture {f.NumFacture} ouverte : vous pouvez décider ses dossiers.", refus is null);
+        await ChargerAsync();
     }
 }
