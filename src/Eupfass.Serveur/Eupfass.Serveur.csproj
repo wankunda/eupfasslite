@@ -5,6 +5,7 @@
     - Donnees : la base SQL Server (Entity Framework Core)
     - Synchro : recevoir les opérations des postes, leur envoyer les changements
     - Modules : un dossier par module (Factures, Presence, Missions, Contrats)
+    - Connexion : comptes, rôles, postes autorisés, jetons JWT
     - Api     : les adresses /api/... (Minimal API)
   -->
   <PropertyGroup>
@@ -17,9 +18,23 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <!-- Comptes, rôles, mots de passe hachés, blocage après trop d'essais -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- Lecture et vérification des badges JWT envoyés par les postes -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Version plus récente que celle tirée par SqlServer : corrige des failles connues (comme dans la Suite) -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <!-- Même raison : la version tirée par les jetons JWT a une faille connue -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Outil de conception : sert à « dotnet ef migrations add », n'est pas livré avec l'application -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>

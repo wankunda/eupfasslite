@@ -5,6 +5,8 @@ using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
 using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
+using Eupfass.Serveur.Connexion;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eupfass.Serveur.Donnees;
@@ -12,8 +14,11 @@ namespace Eupfass.Serveur.Donnees;
 /// <summary>
 /// La base du serveur. Un seul DbContext pour tout Lite : avec 3 modules, inutile de le découper.
 /// Il remplace Fass.Data + Fass.Repositories (le DbContext EST déjà un « repository »).
+/// Il hérite d'IdentityDbContext : les tables des comptes et des rôles (AspNetUsers, AspNetRoles,
+/// AspNetUserRoles, AspNetRoleClaims...) sont ajoutées toutes seules.
 /// </summary>
-public class EupfassDbContext(DbContextOptions<EupfassDbContext> options) : DbContext(options)
+public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
+    : IdentityDbContext<Utilisateur, RoleUtilisateur, Guid>(options)
 {
     // Socle
     public DbSet<Projet> Projets => Set<Projet>();
@@ -35,8 +40,15 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options) : DbCo
     // Synchronisation
     public DbSet<OperationTraitee> OperationsTraitees => Set<OperationTraitee>();
 
+    // Connexion (les comptes et rôles viennent d'IdentityDbContext)
+    public DbSet<PosteTravail> Postes => Set<PosteTravail>();
+    public DbSet<JetonRenouvellement> JetonsRenouvellement => Set<JetonRenouvellement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // D'abord la configuration des tables d'Identity (obligatoire avec IdentityDbContext)
+        base.OnModelCreating(modelBuilder);
+
         // Tous les montants en decimal(18,2) d'un coup, au lieu de le répéter sur chaque propriété
         foreach (var propriete in modelBuilder.Model.GetEntityTypes()
                      .SelectMany(t => t.GetProperties())
@@ -53,6 +65,14 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options) : DbCo
         modelBuilder.Entity<Facture>().HasMany(f => f.Dossiers).WithOne().HasForeignKey(d => d.IdFacture);
         modelBuilder.Entity<Mission>().HasMany(m => m.Participants).WithOne().HasForeignKey(p => p.IdMission);
         modelBuilder.Entity<OperationTraitee>().HasKey(o => o.OperationId);
+
+        modelBuilder.Entity<PosteTravail>().Property(p => p.Nom).HasMaxLength(200);
+        modelBuilder.Entity<JetonRenouvellement>(j =>
+        {
+            j.Property(x => x.Empreinte).HasMaxLength(64); // SHA-256 en hexadécimal = 64 caractères
+            j.HasIndex(x => x.Empreinte).IsUnique();
+        });
+        modelBuilder.Entity<Utilisateur>().Property(u => u.NomComplet).HasMaxLength(200);
     }
 
     /// <summary>

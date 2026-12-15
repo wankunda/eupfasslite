@@ -17,20 +17,43 @@ namespace Eupfass.Poste;
 /// <summary>Le « branchement » du poste. L'application MAUI n'appelle que <c>AddEupfassPoste(...)</c>.</summary>
 public static class PosteExtensions
 {
-    public static IServiceCollection AddEupfassPoste(this IServiceCollection services, string cheminBase, Uri adresseServeur)
+    /// <param name="cleBase">La clé qui chiffre la base locale (SQLCipher). Tirée au hasard une seule fois
+    /// et rangée dans le coffre de Windows par l'application (voir MauiProgram.cs), jamais dans le code.</param>
+    public static IServiceCollection AddEupfassPoste(this IServiceCollection services, string cheminBase, string cleBase, Uri adresseServeur)
     {
-        services.AddDbContext<BaseLocale>(options => options.UseSqlite($"Data Source={cheminBase}"));
+        var chaine = ChaineConnexionChiffree(cheminBase, cleBase);
+        services.AddDbContext<BaseLocale>(options => options.UseSqlite(chaine));
         services.AddHttpClient<ClientSynchro>(http => http.BaseAddress = adresseServeur);
+        services.AddHttpClient<ClientConnexion>(http =>
+        {
+            http.BaseAddress = adresseServeur;
+            http.Timeout = TimeSpan.FromSeconds(15); // ne pas faire attendre l'écran de connexion trop longtemps
+        });
         return services.AddEupfassPosteSansBase();
+    }
+
+    /// <summary>
+    /// « Password » : avec SQLCipher, Microsoft.Data.Sqlite s'en sert comme clé de chiffrement.
+    /// Sans la clé, le fichier n'est qu'une suite d'octets illisibles.
+    /// </summary>
+    public static string ChaineConnexionChiffree(string cheminBase, string cleBase)
+    {
+        if (string.IsNullOrWhiteSpace(cleBase))
+            throw new ArgumentException("La base locale doit être chiffrée : clé absente.", nameof(cleBase));
+        return new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = cheminBase, Password = cleBase }.ToString();
     }
 
     /// <summary>Tout sauf la base et le réseau : utile aux tests.</summary>
     public static IServiceCollection AddEupfassPosteSansBase(this IServiceCollection services)
     {
-        // Une seule session pour toute l'application
+        services.AddSingleton(TimeProvider.System);
+
+        // Connexion : une seule session et un seul badge pour toute l'application
         services.AddSingleton<SessionPoste>();
-        // Remplacée par AuthentificationDeveloppement en mode DEBUG (MauiProgram.cs)
-        services.AddSingleton<IAuthentification, AuthentificationNonBranchee>();
+        services.AddSingleton<JetonsSession>();
+        services.AddScoped<IdentitePoste>();
+        services.AddScoped<FournisseurBadge>();
+        services.AddScoped<IAuthentification, AuthentificationServeur>();
 
         services.AddScoped<MoteurSynchro>();
         services.AddScoped<ServiceFacturesPoste>();

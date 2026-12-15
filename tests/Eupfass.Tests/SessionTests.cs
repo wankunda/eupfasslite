@@ -14,14 +14,6 @@ public class SessionTests
     }
 
     [Fact]
-    public async Task Sans_serveur_branche_la_connexion_est_refusee()
-    {
-        var resultat = await new AuthentificationNonBranchee().ConnecterAsync("dev", "x");
-        Assert.Null(resultat.Utilisateur);
-        Assert.NotNull(resultat.Erreur);
-    }
-
-    [Fact]
     public void La_session_previent_les_ecrans_et_oublie_tout_a_la_deconnexion()
     {
         var session = new SessionPoste();

@@ -19,19 +19,9 @@ public interface IAuthentification
 }
 
 /// <summary>
-/// Version actuelle : la connexion au serveur (jeton JWT + copie des droits pour le hors ligne) n'est pas
-/// encore écrite, donc tout est refusé. C'est le « lot 1 » du guide d'architecture.
-/// </summary>
-public sealed class AuthentificationNonBranchee : IAuthentification
-{
-    public Task<ResultatConnexion> ConnecterAsync(string identifiant, string motDePasse, CancellationToken ct = default) =>
-        Task.FromResult(ResultatConnexion.Echouee("La connexion au serveur n'est pas encore disponible."));
-}
-
-/// <summary>
-/// Pour développer les écrans en attendant le lot 1 : seul l'identifiant « dev » est accepté (mot de passe
-/// libre) et il reçoit toutes les permissions. N'est enregistrée qu'en mode DEBUG (voir MauiProgram.cs) :
-/// elle n'existe pas dans une version publiée.
+/// Pour travailler sur les écrans SANS serveur : seul l'identifiant « dev » est accepté (mot de passe
+/// libre) et il reçoit toutes les permissions. Elle n'est pas branchée par défaut : voir le commentaire
+/// dans MauiProgram.cs pour l'activer, en mode DEBUG seulement. La synchronisation ne marche pas avec elle.
 /// </summary>
 public sealed class AuthentificationDeveloppement : IAuthentification
 {

@@ -1,3 +1,4 @@
+using Eupfass.Domaine.Connexion;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Serveur.Synchro;
 using Microsoft.AspNetCore.Builder;
@@ -15,14 +16,14 @@ public static class EndpointsSynchro
 {
     public static IEndpointRouteBuilder MapEndpointsSynchro(this IEndpointRouteBuilder routes)
     {
-        var groupe = routes.MapGroup("/api/synchro");
-        // Lot 1 (connexion) : ajouter ici .RequireAuthorization() et lire les permissions du jeton JWT.
+        // RequireAuthorization : sans badge JWT valide, ASP.NET Core répond 401 avant même d'arriver ici.
+        var groupe = routes.MapGroup("/api/synchro").RequireAuthorization();
 
         groupe.MapPost("/envoyer", async (DemandeEnvoi demande, ServiceSynchro synchro, HttpContext http, CancellationToken ct) =>
         {
-            // Provisoire : en attendant la connexion, on accepte tout. À remplacer par la lecture des permissions.
-            Func<string, bool> aLaPermission = _ => true;
-            return Results.Ok(await synchro.EnvoyerAsync(demande, aLaPermission, ct));
+            // Les permissions sont écrites dans le badge (une « claim » par permission)
+            bool ALaPermission(string code) => http.User.HasClaim(ConstantesConnexion.TypePermission, code);
+            return Results.Ok(await synchro.EnvoyerAsync(demande, ALaPermission, ct));
         });
 
         groupe.MapGet("/recevoir", async (long depuis, ServiceSynchro synchro, CancellationToken ct) =>

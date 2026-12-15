@@ -19,8 +19,8 @@ Le site public garde Plaintes et Résultats d'enquête, et retire Offres et Tran
 | Je veux... | Commande  |
 | --- | --- |
 | Lancer les tests | `dotnet test tests/Eupfass.Tests` |
-| Lancer le site + l'API | `dotnet run --project src/Eupfass.Web` |
-| Lancer l'application de bureau (Windows) | ouvrir `EupfassLite.slnx` dans Visual Studio, projet de démarrage `Eupfass.App`, puis se connecter avec l'identifiant `dev` (mode Debug seulement) |
+| Lancer le site + l'API | d'abord les secrets (clé des jetons, premier administrateur : voir le guide, section 5 bis), puis `dotnet run --project src/Eupfass.Web` |
+| Lancer l'application de bureau (Windows) | ouvrir `EupfassLite.slnx` dans Visual Studio, projet de démarrage `Eupfass.App`, puis se connecter avec le compte administrateur |
 
 L'application MAUI ne se compile que sous Windows, avec `dotnet workload install maui-windows`.
 Sous Linux ou macOS, compilez les autres projets un par un (comme le fait `.github/workflows/ci.yml`).
@@ -29,4 +29,5 @@ Sous Linux ou macOS, compilez les autres projets un par un (comme le fait `.gith
 
 Squelette : la structure, la synchronisation de bout en bout et UNE action complète
 (« décider un dossier » dans Vérification, du bouton jusqu'au serveur) avec ses tests.
+Lot 1 : connexion réelle (comptes, rôles, badge JWT, postes autorisés, connexion hors ligne) et migrations.
 Le reste des modules se construit en suivant ce même modèle (voir le guide, étape 8).

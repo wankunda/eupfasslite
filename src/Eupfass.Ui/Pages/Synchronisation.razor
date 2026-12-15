@@ -23,6 +23,11 @@
             var bilan = await Moteur.SynchroniserAsync();
             _resultat = $"{bilan.Envoyees} opération(s) envoyée(s), {bilan.Refusees} refusée(s), {bilan.Recues} changement(s) reçu(s).";
         }
+        catch (SessionExpireeException e)
+        {
+            // Le serveur ne reconnaît plus la session (compte désactivé, poste retiré, jeton trop ancien)
+            _resultat = e.Message;
+        }
         catch (HttpRequestException)
         {
             // Pas de réseau : ce n'est pas grave, le travail reste dans la file d'attente
