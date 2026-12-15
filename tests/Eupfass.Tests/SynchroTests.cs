@@ -1,9 +1,11 @@
 using System.Text.Json;
+using Eupfass.Domaine.Administration;
 using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Poste;
 using Eupfass.Poste.Donnees;
 using Eupfass.Poste.Modules.Prestations;
+using Eupfass.Poste.Session;
 using Eupfass.Poste.Synchro;
 using Eupfass.Serveur;
 using Eupfass.Serveur.Donnees;
@@ -23,10 +25,10 @@ public class SynchroTests
     [Fact]
     public async Task Une_decision_prise_hors_ligne_arrive_sur_le_serveur_une_seule_fois()
     {
-        // Préparer : un serveur avec une facture ouverte et un dossier « Déclaré »
+        // Préparer : un serveur avec une facture ouverte par notre vérificateur et un dossier « Déclaré »
         using var serveur = CreerServeur();
-        var facture = new Facture { NumFacture = "F202609-TEST01", Periode = "2026-09" };
-        var dossier = new Dossier { IdFacture = facture.Id, Numero = "D1", MontantTp = 100m };
+        var facture = new Facture { NumFacture = "F202609-TEST01", Periode = "2026-09", Etat = EtatFacture.Ouverte, IdVerificateur = IdVerificateur };
+        var dossier = new Dossier { IdFacture = facture.Id, NumDossier = "D1", Tp = 100m };
         facture.Dossiers.Add(dossier);
         var dbServeur = serveur.GetRequiredService<EupfassDbContext>();
         dbServeur.Factures.Add(facture);
@@ -40,8 +42,10 @@ public class SynchroTests
         var bilan1 = await moteur.SynchroniserAsync();
         Assert.Equal(2, bilan1.Recues); // la facture et son dossier
 
-        // Agir : le vérificateur valide le dossier hors ligne
-        var refus = await poste.GetRequiredService<ServiceFacturesPoste>().DeciderDossierAsync(dossier.Id, EtatDossier.Valide, null);
+        // Agir : le vérificateur, connecté sur le poste, valide le dossier hors ligne
+        poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(IdVerificateur, "Vérificateur",
+            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.DeciderDossier }));
+        var refus = await poste.GetRequiredService<ServiceFacturesPoste>().DeciderDossierAsync(dossier.Id, DecisionDossier.Valider, null);
         Assert.Null(refus);
         Assert.Equal(1, await poste.GetRequiredService<BaseLocale>().OperationsEnAttente.CountAsync());
 
@@ -60,20 +64,20 @@ public class SynchroTests
     {
         using var serveur = CreerServeur();
         var dbServeur = serveur.GetRequiredService<EupfassDbContext>();
-        var facture = new Facture();
+        var facture = new Facture { Etat = EtatFacture.Ouverte, IdVerificateur = IdVerificateur };
         var dossier = new Dossier { IdFacture = facture.Id };
         facture.Dossiers.Add(dossier);
         dbServeur.Factures.Add(facture);
         await dbServeur.SaveChangesAsync();
 
         var operation = new OperationSynchro(Guid.NewGuid(), "ACHAT", OperationsFactures.DeciderDossier, dossier.Id,
-            JsonSerializer.Serialize(new OperationsFactures.DonneesDeciderDossier(dossier.Id, EtatDossier.Valide, null)),
+            JsonSerializer.Serialize(new OperationsFactures.DonneesDeciderDossier(dossier.Id, DecisionDossier.Valider, null)),
             DateTime.UtcNow);
         var synchro = serveur.GetRequiredService<ServiceSynchro>();
 
-        var premier = await synchro.EnvoyerAsync(new DemandeEnvoi([operation]), _ => true);
+        var premier = await synchro.EnvoyerAsync(new DemandeEnvoi([operation]), ToutPermis);
         var versionApres1 = (await dbServeur.Dossiers.AsNoTracking().SingleAsync()).Version;
-        var second = await synchro.EnvoyerAsync(new DemandeEnvoi([operation]), _ => true); // le poste renvoie
+        var second = await synchro.EnvoyerAsync(new DemandeEnvoi([operation]), ToutPermis); // le poste renvoie
 
         Assert.True(premier.Resultats[0].Acceptee);
         Assert.True(second.Resultats[0].Acceptee);
@@ -86,12 +90,75 @@ public class SynchroTests
         using var serveur = CreerServeur();
         var operation = new OperationSynchro(Guid.NewGuid(), "ACHAT", OperationsFactures.DeciderDossier, Guid.NewGuid(), "{}", DateTime.UtcNow);
 
-        var reponse = await serveur.GetRequiredService<ServiceSynchro>().EnvoyerAsync(new DemandeEnvoi([operation]), _ => false);
+        var reponse = await serveur.GetRequiredService<ServiceSynchro>().EnvoyerAsync(new DemandeEnvoi([operation]), new Acteur(IdVerificateur, _ => false));
+
+        Assert.False(reponse.Resultats[0].Acceptee);
+    }
+
+    [Fact]
+    public async Task Le_serveur_suit_tout_le_cycle_d_une_facture_jusqu_a_payee()
+    {
+        // Préparer : un projet à 10 % de fonds d'équité, sa structure, une facture importée et le compte du vérificateur
+        using var serveur = CreerServeur();
+        var db = serveur.GetRequiredService<EupfassDbContext>();
+        var projet = new Eupfass.Domaine.Commun.Projet { Nom = "P", TauxFondsEquite = 10m };
+        var structure = new Eupfass.Domaine.Commun.Structure { Nom = "Hôpital", IdProjet = projet.Id };
+        var facture = new Facture { IdStructure = structure.Id };
+        var dossier = new Dossier { IdFacture = facture.Id, Tp = 200m, DateEntree = new DateTime(2026, 9, 1), DateSortie = new DateTime(2026, 9, 3) };
+        facture.Dossiers.Add(dossier);
+        db.AddRange(projet, structure, facture);
+        db.Users.Add(new Eupfass.Serveur.Connexion.Utilisateur { Id = IdVerificateur, UserName = "verif", NomComplet = "Awa Verif" });
+        await db.SaveChangesAsync();
+        var synchro = serveur.GetRequiredService<ServiceSynchro>();
+
+        // Agir : chaque étape envoyée comme par un poste
+        async Task Envoyer(string type, object donnees, Acteur acteur)
+        {
+            var operation = new OperationSynchro(Guid.NewGuid(), "ACHAT", type, facture.Id, JsonSerializer.Serialize(donnees, donnees.GetType()), DateTime.UtcNow);
+            var reponse = await synchro.EnvoyerAsync(new DemandeEnvoi([operation]), acteur);
+            Assert.True(reponse.Resultats[0].Acceptee, reponse.Resultats[0].Message);
+        }
+        var dataManager = new Acteur(Guid.NewGuid(), _ => true);
+        await Envoyer(OperationsFactures.AffecterFacture, new OperationsFactures.DonneesAffecterFacture(facture.Id, IdVerificateur), dataManager);
+        await Envoyer(OperationsFactures.OuvrirFacture, new OperationsFactures.DonneesOuvrirFacture(facture.Id), ToutPermis);
+        await Envoyer(OperationsFactures.DeciderDossier, new OperationsFactures.DonneesDeciderDossier(dossier.Id, DecisionDossier.Valider, null), ToutPermis);
+        await Envoyer(OperationsFactures.ChangerEtatFacture, new OperationsFactures.DonneesChangerEtatFacture(facture.Id, EtatFacture.Verifiee), ToutPermis);
+        await Envoyer(OperationsFactures.SaisirAvance, new OperationsFactures.DonneesSaisirAvance(facture.Id, 20m), dataManager);
+        await Envoyer(OperationsFactures.ChangerEtatFacture, new OperationsFactures.DonneesChangerEtatFacture(facture.Id, EtatFacture.Validee), dataManager);
+        await Envoyer(OperationsFactures.PayerFacture, new OperationsFactures.DonneesPayerFacture(facture.Id, 200m, new DateOnly(2026, 12, 15), "VIR-1"), dataManager);
+
+        // Vérifier : 200 + 20 (10 %) − 20 = 200 payés ; le nom du vérificateur vient du serveur
+        db.ChangeTracker.Clear();
+        var finale = await db.Factures.SingleAsync();
+        Assert.Equal(EtatFacture.Payee, finale.Etat);
+        Assert.Equal("Awa Verif", finale.NomVerificateur);
+        Assert.Equal(200m, finale.TotalValideFige);
+        Assert.Equal(20m, finale.FondsEquiteFige);
+        Assert.Equal(200m, finale.MontantPaye);
+    }
+
+    [Fact]
+    public async Task Le_serveur_refuse_qu_un_autre_verificateur_ouvre_la_facture()
+    {
+        using var serveur = CreerServeur();
+        var db = serveur.GetRequiredService<EupfassDbContext>();
+        var facture = new Facture { Etat = EtatFacture.Affectee, IdVerificateur = IdVerificateur };
+        db.Factures.Add(facture);
+        await db.SaveChangesAsync();
+
+        var operation = new OperationSynchro(Guid.NewGuid(), "ACHAT", OperationsFactures.OuvrirFacture, facture.Id,
+            JsonSerializer.Serialize(new OperationsFactures.DonneesOuvrirFacture(facture.Id)), DateTime.UtcNow);
+        var reponse = await serveur.GetRequiredService<ServiceSynchro>().EnvoyerAsync(new DemandeEnvoi([operation]), new Acteur(Guid.NewGuid(), _ => true));
 
         Assert.False(reponse.Resultats[0].Acceptee);
     }
 
     // ---- Fabrication du serveur et du poste de test ----
+
+    private static readonly Guid IdVerificateur = Guid.NewGuid();
+
+    /// <summary>Le vérificateur du test, avec toutes les permissions (le contrôle des permissions a son propre test).</summary>
+    private static readonly Acteur ToutPermis = new(IdVerificateur, _ => true);
 
     private static ServiceProvider CreerServeur()
     {
@@ -119,7 +186,7 @@ public class SynchroTests
     internal sealed class FauxClient(ServiceSynchro serveur) : ClientSynchro(new HttpClient())
     {
         public override async Task<ReponseEnvoi> EnvoyerAsync(DemandeEnvoi demande, CancellationToken ct) =>
-            AllerRetour(await serveur.EnvoyerAsync(AllerRetour(demande), _ => true, ct));
+            AllerRetour(await serveur.EnvoyerAsync(AllerRetour(demande), ToutPermis, ct));
 
         public override async Task<ReponseReception> RecevoirAsync(long depuis, CancellationToken ct) =>
             AllerRetour(await serveur.RecevoirAsync(depuis, ct: ct));

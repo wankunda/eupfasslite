@@ -48,7 +48,12 @@ public static class ServeurExtensions
         services.AddScoped<ServiceSynchro>();
 
         // Opérations acceptées (une ligne par type d'action)
+        services.AddScoped<IGestionnaireOperation, GestionnaireAffecterFacture>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireOuvrirFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireDeciderDossier>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerEtatFacture>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSaisirAvance>();
+        services.AddScoped<IGestionnaireOperation, GestionnairePayerFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
 
         // Tables envoyées aux postes (une ligne par table)
@@ -134,6 +139,7 @@ public static class ServeurExtensions
         routes.MapEndpointsConnexion();
         routes.MapEndpointsSynchro();
         routes.MapEndpointsAdministration();
+        routes.MapEndpointsPrestations();
         return routes;
     }
 }

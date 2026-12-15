@@ -26,9 +26,15 @@ public static class CatalogueDroits
     {
         public const string Acceder = "ACHAT.Acceder";
         public const string DeciderDossier = "ACHAT.Verification.Decider";
+        public const string PasserVerifiee = "ACHAT.Verification.PasserVerifiee";
         public const string AffecterFacture = "ACHAT.Verification.Affecter";
         public const string ImporterFactures = "ACHAT.Validation.Importer";
+        public const string ConsulterFactures = "ACHAT.Validation.Consulter";
+        public const string ModifierFactureVerifiee = "ACHAT.Validation.ModifierVerifiee";
+        public const string SaisirAvance = "ACHAT.Validation.SaisirAvance";
+        public const string RenvoyerVerification = "ACHAT.Validation.Renvoyer";
         public const string ValiderFacture = "ACHAT.Validation.Valider";
+        public const string AnnulerValidation = "ACHAT.Validation.AnnulerValidation";
         public const string PayerFacture = "ACHAT.Validation.Payer";
         public const string GererMissions = "ACHAT.Missions.Gerer";
         public const string ApprouverMission = "ACHAT.Missions.Approuver";
@@ -59,10 +65,16 @@ public static class CatalogueDroits
     public static readonly IReadOnlyList<DefinitionPermission> Permissions =
     [
         new(Achat.Acceder, "Ouvrir le module Achat de prestations"),
-        new(Achat.DeciderDossier, "Valider, ajourner ou écarter un dossier"),
-        new(Achat.AffecterFacture, "Confier une facture à un vérificateur"),
+        new(Achat.DeciderDossier, "Ouvrir ses factures et valider, ajourner ou écarter un dossier"),
+        new(Achat.PasserVerifiee, "Passer sa facture « Vérifiée »"),
+        new(Achat.AffecterFacture, "Confier une facture à un vérificateur (chef de cellule)"),
         new(Achat.ImporterFactures, "Générer le modèle Excel et importer les factures"),
+        new(Achat.ConsulterFactures, "Consulter toutes les factures"),
+        new(Achat.ModifierFactureVerifiee, "Changer une décision sur une facture vérifiée (data manager)"),
+        new(Achat.SaisirAvance, "Saisir l'avance déjà payée"),
+        new(Achat.RenvoyerVerification, "Renvoyer une facture vérifiée en vérification"),
         new(Achat.ValiderFacture, "Valider une facture vérifiée"),
+        new(Achat.AnnulerValidation, "Annuler la validation d'une facture (non payée)"),
         new(Achat.PayerFacture, "Saisir le paiement d'une facture validée"),
         new(Achat.GererMissions, "Créer et soumettre une mission de vérification"),
         new(Achat.ApprouverMission, "Approuver ou refuser une mission"),

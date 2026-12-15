@@ -1,3 +1,4 @@
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Serveur.Donnees;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,7 @@ public sealed class ServiceSynchro(
     IEnumerable<IGestionnaireOperation> gestionnaires,
     IEnumerable<ISourceSynchro> sources)
 {
-    public async Task<ReponseEnvoi> EnvoyerAsync(DemandeEnvoi demande, Func<string, bool> aLaPermission, CancellationToken ct = default)
+    public async Task<ReponseEnvoi> EnvoyerAsync(DemandeEnvoi demande, Acteur acteur, CancellationToken ct = default)
     {
         var resultats = new List<ResultatOperation>();
 
@@ -36,8 +37,8 @@ public sealed class ServiceSynchro(
             string? refus = gestionnaire switch
             {
                 null => $"Opération inconnue : {operation.TypeOperation}.",
-                _ when !aLaPermission(gestionnaire.Permission) => "Vous n'avez pas la permission de faire cette action.",
-                _ => await gestionnaire.AppliquerAsync(operation, db, ct),
+                _ when !acteur.APermission(gestionnaire.Permission) => "Vous n'avez pas la permission de faire cette action.",
+                _ => await gestionnaire.AppliquerAsync(operation, acteur, db, ct),
             };
 
             // 3. Si l'opération est refusée, on annule ce qu'elle a pu changer en mémoire

@@ -1,0 +1,93 @@
+@page "/prestations/verification/affectation"
+@inject ServiceFacturesPoste Factures
+@inject ClientAdministration Serveur
+@inject SessionPoste Session
+
+@*
+    Le chef de cellule confie chaque facture à un vérificateur.
+    La LISTE des vérificateurs vient du serveur (les comptes ne descendent pas sur les postes) :
+    il faut donc le réseau pour l'obtenir. L'affectation elle-même, une fois choisie, part par la synchro.
+*@
+
+<h1>Affectation des factures</h1>
+
+@if (!Session.APermission(CatalogueDroits.Achat.AffecterFacture))
+{
+    <p class="alerte">Vous n'avez pas la permission d'affecter des factures.</p>
+    return;
+}
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+@if (_verificateurs.Count == 0)
+{
+    <p class="alerte">@(_erreurListe ?? "Aucun vérificateur : donnez la permission « décider un dossier » à un rôle, puis ce rôle à des comptes.")</p>
+}
+
+@if (_factures is null)
+{
+    <p>Chargement...</p>
+}
+else if (_factures.Count == 0)
+{
+    <p>Aucune facture en attente de vérification sur ce poste.</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Facture</th><th>Période</th><th>Structure</th><th>Dossiers</th><th>État</th><th>Vérificateur</th></tr></thead>
+        <tbody>
+            @foreach (var f in _factures)
+            {
+                <tr>
+                    <td><a href="prestations/factures/@f.Id">@f.NumFacture</a></td>
+                    <td>@f.Periode</td>
+                    <td>@_structures.GetValueOrDefault(f.IdStructure)</td>
+                    <td>@f.Dossiers.Count</td>
+                    <td><span class="badge">@ReglesFactures.Libelle(f.Etat)</span></td>
+                    <td>
+                        @* Un changement dans la liste déroulante affecte tout de suite *@
+                        <select value="@f.IdVerificateur" disabled="@(_verificateurs.Count == 0)"
+                                @onchange="e => AffecterAsync(f, e.Value?.ToString())">
+                            <option value="">@(f.NomVerificateur ?? "(choisir)")</option>
+                            @foreach (var v in _verificateurs)
+                            {
+                                <option value="@v.Id" selected="@(v.Id == f.IdVerificateur)">@v.NomComplet</option>
+                            }
+                        </select>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Facture>? _factures;
+    private List<VerificateurResume> _verificateurs = [];
+    private Dictionary<Guid, string> _structures = [];
+    private string? _erreurListe;
+    private string? _message;
+    private bool _succes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var liste = await Serveur.ListerVerificateursAsync();
+        (_verificateurs, _erreurListe) = (liste.Valeur ?? [], liste.Erreur);
+        _structures = await Factures.NomsStructuresAsync();
+        _factures = await Factures.FacturesEnVerificationAsync();
+    }
+
+    private async Task AffecterAsync(Facture f, string? valeur)
+    {
+        var verificateur = _verificateurs.FirstOrDefault(v => v.Id.ToString() == valeur);
+        if (verificateur is null) return;
+
+        var refus = await Factures.AffecterAsync(f.Id, verificateur);
+        (_message, _succes) = (refus ?? $"{f.NumFacture} confiée à {verificateur.NomComplet}.", refus is null);
+        _factures = await Factures.FacturesEnVerificationAsync();
+    }
+}

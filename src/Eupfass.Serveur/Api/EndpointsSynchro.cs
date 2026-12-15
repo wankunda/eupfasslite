@@ -1,4 +1,5 @@
 using Eupfass.Domaine.Connexion;
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Serveur.Synchro;
 using Microsoft.AspNetCore.Builder;
@@ -21,9 +22,10 @@ public static class EndpointsSynchro
 
         groupe.MapPost("/envoyer", async (DemandeEnvoi demande, ServiceSynchro synchro, HttpContext http, CancellationToken ct) =>
         {
-            // Les permissions sont écrites dans le badge (une « claim » par permission)
-            bool ALaPermission(string code) => http.User.HasClaim(ConstantesConnexion.TypePermission, code);
-            return Results.Ok(await synchro.EnvoyerAsync(demande, ALaPermission, ct));
+            // Qui envoie ? Son compte (« sub ») et ses permissions (une « claim » par permission) sont dans le badge
+            var acteur = new Acteur(Guid.Parse(http.User.FindFirst("sub")!.Value),
+                code => http.User.HasClaim(ConstantesConnexion.TypePermission, code));
+            return Results.Ok(await synchro.EnvoyerAsync(demande, acteur, ct));
         });
 
         groupe.MapGet("/recevoir", async (long depuis, ServiceSynchro synchro, CancellationToken ct) =>

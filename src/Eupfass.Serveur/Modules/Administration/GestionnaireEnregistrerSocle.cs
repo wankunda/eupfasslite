@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Eupfass.Domaine.Administration;
 using Eupfass.Domaine.Commun;
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Serveur.Donnees;
 using Eupfass.Serveur.Synchro;
@@ -16,7 +17,7 @@ public sealed class GestionnaireEnregistrerSocle : IGestionnaireOperation
     public string TypeOperation => OperationsSocle.EnregistrerSocle;
     public string Permission => CatalogueDroits.Admin.GererDonneesSocle;
 
-    public async Task<string?> AppliquerAsync(OperationSynchro operation, EupfassDbContext db, CancellationToken ct)
+    public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         var donnees = JsonSerializer.Deserialize<OperationsSocle.DonneesEnregistrerSocle>(operation.DonneesJson);
         if (donnees is null || !ReglesSocle.Types.TryGetValue(donnees.TypeEntite, out var type))

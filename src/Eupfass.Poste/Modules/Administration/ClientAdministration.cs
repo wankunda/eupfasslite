@@ -14,7 +14,7 @@ public sealed record ResultatApi<T>(T? Valeur, string? Erreur)
 }
 
 /// <summary>
-/// Les appels à l'API d'administration (comptes, rôles, postes). Contrairement au reste du poste,
+/// Les appels en ligne au serveur (comptes, rôles, postes, et la liste des vérificateurs). Contrairement au reste du poste,
 /// ces actions demandent le réseau : elles touchent à la sécurité, le serveur doit répondre tout de suite.
 /// </summary>
 public class ClientAdministration(HttpClient http, FournisseurBadge badge)
@@ -35,6 +35,10 @@ public class ClientAdministration(HttpClient http, FournisseurBadge badge)
     public Task<ResultatApi<List<PosteResume>>> ListerPostesAsync() => LireAsync<List<PosteResume>>("api/admin/postes");
     public Task<ResultatApi<bool>> AutoriserPosteAsync(Guid id, bool autorise) =>
         EcrireAsync(HttpMethod.Put, $"api/admin/postes/{id}", new DemandeAutorisationPoste(autorise));
+
+    /// <summary>Les vérificateurs (comptes actifs pouvant décider un dossier), pour l'écran d'affectation.</summary>
+    public Task<ResultatApi<List<Domaine.Synchro.VerificateurResume>>> ListerVerificateursAsync() =>
+        LireAsync<List<Domaine.Synchro.VerificateurResume>>("api/prestations/verificateurs");
 
     // ---- La mécanique commune ----
 
