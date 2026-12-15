@@ -346,6 +346,35 @@ Points à retenir :
 
 ---
 
+## 5 quinquies. Suivi de contrats et missions (lot 4)
+
+**Suivi de contrats** (Achat → Suivi de contrats) : tout se calcule sur le poste à partir des factures
+(`ReglesContrats.Calculer`), donc hors ligne.
+
+| Montant | Ce qu'il compte |
+| --- | --- |
+| Déclaré | TP de tous les dossiers déclarés |
+| Validé | Total validé (figé) des factures validées ou payées |
+| En cours | Déclaré des factures pas encore validées |
+| Payé | Avances + paiements saisis |
+
+Les alertes portent sur le **payé** (80 % et 100 % de la valeur), comme dans la Suite depuis le 26/11/2026,
+plus la fin dans 30 jours et les factures d'un mois après la fin du contrat.
+
+**Avenant** (page d'un contrat) : nouvelle valeur, nouvelle fin et/ou tarifs, à partir d'une date d'effet.
+`ValeurContrat` et `DateFin` du contrat deviennent celles en vigueur ; l'ancien tarif est fermé la veille de
+l'effet et le nouveau commence ce jour-là, donc les factures des mois précédents gardent l'ancien prix.
+Un avenant ne se supprime pas et ne peut pas ramener la valeur sous l'engagé (validé + en cours).
+Le serveur donne le numéro définitif de l'avenant. Après un avenant, changez la valeur et la fin par un
+nouvel avenant plutôt que dans Administration, pour garder l'historique.
+
+**Missions de vérification** (Achat → Missions) : objet, zone de santé, dates et vérificateurs (agents du socle).
+Circuit `Brouillon → Soumise → Approuvée / Refusée → Clôturée` (`ReglesMissions`) ; approuver et refuser
+demandent `ACHAT.Missions.Approuver`, le reste `ACHAT.Missions.Gerer`. Un refus exige un motif ; la clôture
+accepte un compte rendu.
+
+---
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :

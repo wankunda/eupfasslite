@@ -55,6 +55,9 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerEtatFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireSaisirAvance>();
         services.AddScoped<IGestionnaireOperation, GestionnairePayerFacture>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerAvenant>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerMission>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutMission>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
 
         // Tables envoyées aux postes (une ligne par table)
@@ -70,6 +73,7 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<ParticipantMission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Contrat>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Tarif>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Avenant>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Enquete>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Plainte>>();
 

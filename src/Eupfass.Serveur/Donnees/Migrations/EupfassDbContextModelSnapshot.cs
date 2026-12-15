@@ -208,6 +208,67 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("Pointages");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Avenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("DateEffet")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DateSignature")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("FinAvant")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("IdContrat")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdEnregistrePar")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("NouvelleFin")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("NouvelleValeur")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reference")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TarifsModifies")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ValeurAvant")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Avenants");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Contrat", b =>
                 {
                     b.Property<Guid>("Id")
@@ -498,14 +559,23 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CompteRendu")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateOnly>("DateDebut")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("DateDecision")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateOnly>("DateFin")
                         .HasColumnType("date");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("IdDecideur")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("IdDemandeur")
                         .HasColumnType("uniqueidentifier");
@@ -521,6 +591,9 @@ namespace Eupfass.Serveur.Donnees.Migrations
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("MotifDecision")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Objet")
                         .IsRequired()
