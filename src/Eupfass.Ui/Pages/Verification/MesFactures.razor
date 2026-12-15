@@ -1,0 +1,63 @@
+@page "/verification"
+@inject ServiceFacturesPoste Factures
+
+@*
+    Écran d'exemple : la liste des factures ouvertes et la décision sur un dossier.
+    Tout se passe dans la base locale : le bouton répond tout de suite, même sans réseau.
+*@
+
+<h1>Vérification : factures ouvertes</h1>
+
+@if (_message is not null)
+{
+    <p class="alerte">@_message</p>
+}
+
+@if (_factures is null)
+{
+    <p>Chargement...</p>
+}
+else if (_factures.Count == 0)
+{
+    <p>Aucune facture ouverte sur ce poste. Lancez une synchronisation pour recevoir vos factures.</p>
+}
+else
+{
+    @foreach (var facture in _factures)
+    {
+        <h2>@facture.NumFacture (@facture.Periode)</h2>
+        <table>
+            <thead><tr><th>Dossier</th><th>Service</th><th>TP</th><th>État</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var dossier in facture.Dossiers)
+                {
+                    <tr>
+                        <td>@dossier.Numero</td>
+                        <td>@dossier.Service</td>
+                        <td>@dossier.MontantTp.ToString("N2")</td>
+                        <td>@dossier.Etat</td>
+                        <td>
+                            <button @onclick="() => ValiderAsync(dossier.Id)" disabled="@(dossier.Etat != EtatDossier.Declare)">Valider</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private List<Facture>? _factures;
+    private string? _message;
+
+    // OnInitializedAsync est appelé une fois, à l'ouverture de l'écran
+    protected override async Task OnInitializedAsync() => _factures = await Factures.FacturesOuvertesAsync();
+
+    private async Task ValiderAsync(Guid idDossier)
+    {
+        // Le service renvoie null si c'est fait, ou la raison du refus
+        _message = await Factures.DeciderDossierAsync(idDossier, EtatDossier.Valide, motif: null)
+                   ?? "Dossier validé. Il partira au serveur à la prochaine synchronisation.";
+        _factures = await Factures.FacturesOuvertesAsync();
+    }
+}

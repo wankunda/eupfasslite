@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Eupfass.Domaine/Eupfass.Domaine.csproj" />
+    <Project Path="src/Eupfass.Serveur/Eupfass.Serveur.csproj" />
+    <Project Path="src/Eupfass.Web/Eupfass.Web.csproj" />
+    <Project Path="src/Eupfass.Poste/Eupfass.Poste.csproj" />
+    <Project Path="src/Eupfass.Ui/Eupfass.Ui.csproj" />
+    <Project Path="src/Eupfass.App/Eupfass.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Eupfass.Tests/Eupfass.Tests.csproj" />
+  </Folder>
+</Solution>

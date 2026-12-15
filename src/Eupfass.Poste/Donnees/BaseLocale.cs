@@ -1,0 +1,67 @@
+using Eupfass.Domaine.Commun;
+using Eupfass.Domaine.Contrats;
+using Eupfass.Domaine.Factures;
+using Eupfass.Domaine.Missions;
+using Eupfass.Domaine.Presence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Eupfass.Poste.Donnees;
+
+/// <summary>
+/// La base SQLite du poste. Elle reprend les MÊMES classes que le serveur (Eupfass.Domaine) :
+/// une Facture est une Facture, sur le serveur comme sur le poste.
+/// En plus, deux tables propres au poste : la file des opérations et l'état de la synchro.
+/// </summary>
+public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(options)
+{
+    public DbSet<Projet> Projets => Set<Projet>();
+    public DbSet<ZoneSante> ZonesSante => Set<ZoneSante>();
+    public DbSet<Structure> Structures => Set<Structure>();
+    public DbSet<Succursale> Succursales => Set<Succursale>();
+    public DbSet<Agent> Agents => Set<Agent>();
+    public DbSet<Facture> Factures => Set<Facture>();
+    public DbSet<Dossier> Dossiers => Set<Dossier>();
+    public DbSet<Pointage> Pointages => Set<Pointage>();
+    public DbSet<Mission> Missions => Set<Mission>();
+    public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
+    public DbSet<Contrat> Contrats => Set<Contrat>();
+
+    public DbSet<OperationEnAttente> OperationsEnAttente => Set<OperationEnAttente>();
+    public DbSet<EtatSynchro> EtatSynchro => Set<EtatSynchro>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Facture>().HasMany(f => f.Dossiers).WithOne().HasForeignKey(d => d.IdFacture);
+        modelBuilder.Entity<Mission>().HasMany(m => m.Participants).WithOne().HasForeignKey(p => p.IdMission);
+        modelBuilder.Entity<OperationEnAttente>().HasKey(o => o.OperationId);
+
+        // Remarque : SQLite range les decimal en texte. Les montants restent exacts, mais on ne fait pas
+        // de Sum() ni de tri sur un montant dans une requête : on charge les lignes puis on calcule en C#
+        // (c'est ce que fait ReglesFactures.CalculerMontants).
+    }
+}
+
+/// <summary>
+/// Une action faite sur le poste et pas encore acceptée par le serveur.
+/// C'est la « boîte d'envoi » : elle se vide à chaque synchronisation réussie.
+/// </summary>
+public class OperationEnAttente
+{
+    public Guid OperationId { get; set; } = Guid.CreateVersion7();
+    public string Module { get; set; } = string.Empty;
+    public string TypeOperation { get; set; } = string.Empty;
+    public Guid EntiteId { get; set; }
+    public string DonneesJson { get; set; } = "{}";
+    public DateTime CreeLe { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Rempli si le serveur a refusé l'opération : l'écran Synchronisation l'affiche.</summary>
+    public string? Refus { get; set; }
+}
+
+/// <summary>Une seule ligne : la dernière version reçue du serveur.</summary>
+public class EtatSynchro
+{
+    public int Id { get; set; } = 1;
+    public long DerniereVersion { get; set; }
+    public DateTime? DerniereSynchro { get; set; }
+}

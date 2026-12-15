@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+
+@* Mise en page commune : le menu des 5 modules à gauche, l'écran en cours à droite. *@
+<div class="lite-page">
+    <nav class="lite-menu">
+        <h2>EUPFASS Lite</h2>
+        <NavLink href="" Match="NavLinkMatch.All">Accueil</NavLink>
+        <NavLink href="verification">Vérification</NavLink>
+        <NavLink href="validation">Validation</NavLink>
+        <NavLink href="presence">Présence</NavLink>
+        <NavLink href="missions">Missions</NavLink>
+        <NavLink href="contrats">Suivi de contrats</NavLink>
+        <hr />
+        <NavLink href="synchronisation">Synchronisation</NavLink>
+    </nav>
+    <main class="lite-contenu">
+        @Body
+    </main>
+</div>

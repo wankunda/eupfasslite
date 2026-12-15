@@ -1,0 +1,11 @@
+<!--
+  Réglages communs à TOUS les projets du dossier Lite (MSBuild lit ce fichier automatiquement).
+  Ainsi chaque .csproj reste court et on ne répète pas la même chose 7 fois.
+-->
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

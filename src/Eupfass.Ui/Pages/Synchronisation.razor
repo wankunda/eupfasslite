@@ -1,0 +1,36 @@
+@page "/synchronisation"
+@inject MoteurSynchro Moteur
+
+<h1>Synchronisation</h1>
+<p>Envoie votre travail au serveur, puis reçoit les nouveautés.</p>
+
+<button @onclick="SynchroniserAsync" disabled="@_enCours">Synchroniser maintenant</button>
+
+@if (_resultat is not null)
+{
+    <p>@_resultat</p>
+}
+
+@code {
+    private bool _enCours;
+    private string? _resultat;
+
+    private async Task SynchroniserAsync()
+    {
+        _enCours = true;
+        try
+        {
+            var bilan = await Moteur.SynchroniserAsync();
+            _resultat = $"{bilan.Envoyees} opération(s) envoyée(s), {bilan.Refusees} refusée(s), {bilan.Recues} changement(s) reçu(s).";
+        }
+        catch (HttpRequestException)
+        {
+            // Pas de réseau : ce n'est pas grave, le travail reste dans la file d'attente
+            _resultat = "Serveur injoignable. Votre travail est gardé sur ce poste ; réessayez plus tard.";
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

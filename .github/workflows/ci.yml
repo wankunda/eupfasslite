@@ -1,0 +1,49 @@
+# Intégration continue d'EUPFASS Lite.
+# - « tests » (Linux)  : compile le serveur, le site, le poste et les écrans, puis lance les tests.
+# - « application » (Windows) : compile la coquille MAUI, qui ne se compile que sous Windows.
+name: CI Lite
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: lite-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  tests:
+    name: Tests Lite (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compiler le site et les écrans
+        run: |
+          dotnet build src/Eupfass.Web/Eupfass.Web.csproj
+          dotnet build src/Eupfass.Ui/Eupfass.Ui.csproj
+      - name: Tests
+        run: dotnet test tests/Eupfass.Tests/Eupfass.Tests.csproj
+
+  application:
+    name: Application MAUI Lite (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Installer MAUI pour Windows
+        run: dotnet workload install maui-windows
+      - name: Compiler Eupfass.App
+        run: dotnet build src/Eupfass.App/Eupfass.App.csproj

@@ -1,0 +1,203 @@
+# Architecture d'EUPFASS Lite, expliquée pas à pas
+
+Ce guide explique **pourquoi** la solution est découpée ainsi et **comment** le code circule,
+du bouton de l'écran jusqu'au serveur. Il suppose que vous connaissez C#, Blazor et MAUI,
+sans forcément connaître l'architecture d'une application hors ligne.
+
+---
+
+## 1. L'idée en une phrase
+
+> Chaque poste travaille **dans sa propre base SQLite**, même sans réseau. Chaque action de l'utilisateur
+> est **appliquée tout de suite sur le poste** et **mise dans une file d'attente**. À la synchronisation,
+> le poste **envoie la file** au serveur, puis **reçoit** tout ce qui a changé depuis sa dernière visite.
+
+C'est exactement le principe de la Suite. Lite garde le principe et enlève tout le reste.
+
+---
+
+## 2. Les 7 projets (au lieu de 19)
+
+```mermaid
+flowchart LR
+    App[Eupfass.App<br/>coquille MAUI Windows] --> Ui[Eupfass.Ui<br/>écrans des 5 modules]
+    Ui --> Poste[Eupfass.Poste<br/>base SQLite, file, synchro]
+    Poste --> Domaine[Eupfass.Domaine<br/>entités + règles métier]
+    Web[Eupfass.Web<br/>site public + API] --> Serveur[Eupfass.Serveur<br/>SQL Server, synchro, modules]
+    Serveur --> Domaine
+    Poste -. HTTP /api/synchro .-> Web
+    Tests[Eupfass.Tests] --> Serveur
+    Tests --> Poste
+```
+
+| Projet | Type | Rôle | Remplace dans la Suite |
+| --- | --- | --- | --- |
+| `Eupfass.Domaine` | Bibliothèque | Les entités (Facture, Dossier, Pointage, Mission, Contrat...) et les **règles métier pures** | Fass.Core + Fass.CoreDTO |
+| `Eupfass.Serveur` | Bibliothèque | Base SQL Server (EF Core), synchronisation côté serveur, API | Fass.Data, Fass.Services, Fass.Repositories, Fass.Api, Fass.Extensions, Fass.Seeder |
+| `Eupfass.Web` | Site ASP.NET Core | Héberge le site vitrine et l'API | Fass.Site |
+| `Eupfass.Poste` | Bibliothèque | Base locale SQLite, file d'attente, moteur de synchro, services des écrans | Fass.Client.Core |
+| `Eupfass.Ui` | Razor Class Library | Les écrans des modules | Écrans de Fass.App + Fass.Components |
+| `Eupfass.App` | MAUI (Windows) | La fenêtre et la BlazorWebView, rien d'autre | Fass.App, Fass.Client.Windows, Fass.SyncAgent |
+| `Eupfass.Tests` | xUnit | Règles, synchro, architecture | Les 4 projets de tests |
+
+### La règle d'or des flèches
+
+Une flèche veut dire « connaît ». **Les flèches ne vont que dans un sens**, vers `Eupfass.Domaine` :
+
+- le **Domaine** ne connaît personne (ni EF Core, ni le réseau, ni l'écran) ;
+- le **Poste** ne connaît pas le **Serveur** (ils se parlent seulement par HTTP, en JSON) ;
+- les **écrans** ne connaissent que le **Poste**.
+
+Un test (`ArchitectureTests.cs`) vérifie les deux premières règles : si quelqu'un les casse, le test échoue.
+
+**Pourquoi c'est important ?** Parce que la même règle métier (par exemple « on ne peut pas écarter un dossier
+sans motif ») est écrite **une seule fois**, dans le Domaine, et utilisée à la fois par le poste et par le
+serveur. Dans la Suite, beaucoup de règles existaient en deux ou trois exemplaires.
+
+---
+
+## 3. Le Domaine : des classes simples et des règles pures
+
+Ouvrez `src/Eupfass.Domaine/Commun/Entite.cs`. Toutes les tables héritent de cette classe :
+
+```csharp
+public abstract class Entite
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7(); // inventé sur le poste, même hors ligne
+    public long Version { get; set; }                      // donné par le serveur à chaque modification
+    public DateTime ModifieLe { get; set; }
+    public bool EstSupprime { get; set; }                  // suppression « logique »
+}
+```
+
+- **Pourquoi un `Guid` ?** Un poste hors ligne ne peut pas demander au serveur « quel est le prochain numéro ? ».
+  Avec un Guid, il crée l'identifiant lui-même, sans risque de doublon. `CreateVersion7` donne des Guid
+  qui se suivent dans le temps, ce qui est plus efficace pour les index SQL Server.
+- **Pourquoi `Version` ?** C'est la mémoire de la synchronisation (étape 5).
+- **Pourquoi `EstSupprime` ?** Si on effaçait vraiment la ligne, les postes ne sauraient jamais qu'elle a disparu.
+
+Ensuite, ouvrez `Factures/ReglesFactures.cs`. Les règles sont des **méthodes `static`** qui reçoivent
+des objets et renvoient un résultat, sans base de données :
+
+```csharp
+public static string? RaisonRefusDecision(Facture facture, EtatDossier decision, string? motif)
+{
+    if (facture.Etat != EtatFacture.Ouverte) return "La facture n'est plus en vérification.";
+    ...
+    return null; // null = c'est permis
+}
+```
+
+Convention utilisée partout dans Lite : une méthode `RaisonRefus...` renvoie **`null` si c'est permis**, sinon
+**le texte à afficher** à l'utilisateur. C'est plus simple qu'une exception pour un cas normal (« ce n'est pas permis »).
+
+---
+
+## 4. Le poste : agir hors ligne
+
+Ouvrez `src/Eupfass.Poste/Modules/Factures/ServiceFacturesPoste.cs`, méthode `DeciderDossierAsync`.
+C'est **le modèle à recopier pour toute action** de tous les modules :
+
+1. **Vérifier** avec la règle partagée : `ReglesFactures.RaisonRefusDecision(...)`.
+2. **Modifier la base locale** tout de suite : `dossier.Etat = decision;`. L'utilisateur voit le résultat
+   sans attendre le réseau.
+3. **Ajouter une opération** dans la file `OperationsEnAttente`, avec le détail en JSON
+   (`OperationsFactures.DonneesDeciderDossier`).
+4. **Un seul `SaveChangesAsync()`** pour les deux : soit tout est enregistré, soit rien. On ne peut pas avoir
+   un dossier modifié sans opération à envoyer, ni l'inverse.
+
+L'écran (`Eupfass.Ui/Pages/Verification/MesFactures.razor`) ne fait qu'appeler ce service et afficher
+la réponse.
+
+---
+
+## 5. La synchronisation, en deux temps
+
+### 5.1 Envoyer (poste → serveur)
+
+`MoteurSynchro.EnvoyerAsync` lit la file et l'envoie à `POST /api/synchro/envoyer`.
+Côté serveur, `ServiceSynchro.EnvoyerAsync` traite chaque opération :
+
+1. **Déjà reçue ?** (table `OperationsTraitees`). Si oui, il renvoie la même réponse **sans rien refaire**.
+   C'est l'**idempotence** : si le réseau coupe juste après l'envoi, le poste renverra la même opération,
+   et elle ne sera pas appliquée deux fois.
+2. **Permission ?** Chaque gestionnaire déclare la sienne (ex. `VERIF.Valider`).
+3. **Appliquer** : le gestionnaire (`GestionnaireDeciderDossier`) **refait la vérification** avec la même règle.
+   On ne fait jamais confiance aveuglément à un poste.
+4. **Enregistrer** le changement et la trace de l'opération ensemble.
+
+Le poste retire de sa file les opérations acceptées, et garde les refusées avec leur raison (à afficher
+dans l'écran Synchronisation).
+
+### 5.2 Recevoir (serveur → poste)
+
+Le poste demande `GET /api/synchro/recevoir?depuis=1234`, c'est-à-dire « tout ce qui a une version
+supérieure à 1234 ». Le serveur répond par page (500 changements au plus) et donne la `VersionSuivante`.
+Le poste recopie chaque ligne (`AppliqueurChangement<T>` : ajoute, met à jour ou supprime) et
+**enregistre la nouvelle version en même temps que la page**. Si le réseau coupe, il reprendra au bon endroit.
+
+### 5.3 Qui donne les versions ?
+
+`EupfassDbContext.SaveChangesAsync` : avant chaque enregistrement, il donne une nouvelle version à toute
+ligne ajoutée ou modifiée. Vous n'avez donc **jamais** à vous en occuper dans le code des modules.
+
+---
+
+## 6. L'injection de dépendances : un branchement par projet
+
+Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :
+
+```csharp
+// Eupfass.Web/Program.cs
+builder.Services.AddEupfassServeur(chaineConnexion);
+app.MapEupfassApi();
+
+// Eupfass.App/MauiProgram.cs
+builder.Services.AddEupfassPoste(cheminBase, adresseServeur);
+```
+
+Ouvrez `ServeurExtensions.cs` : une ligne par opération acceptée, une ligne par table envoyée aux postes.
+`ServiceSynchro` reçoit **toutes** les opérations et sources par injection (`IEnumerable<IGestionnaireOperation>`) :
+il ne connaît aucun module en particulier. Ajouter un module ne demande donc **aucune modification** de la synchro.
+
+---
+
+## 7. Le site web public
+
+`Eupfass.Web` sert le site en **rendu statique** (comme Fass.Site aujourd'hui : chaque page est du HTML simple,
+sans connexion SignalR permanente) et l'API `/api/...` des postes. Les pages de la Suite seront reprises une par
+une dans `Components/Pages`. Les pages qui lisaient des modules abandonnés (Transparence, Plaintes, Résultats
+d'enquête) attendent une décision : voir la cartographie.
+
+---
+
+## 8. Ajouter une action à un module : la recette
+
+Exemple : « soumettre une mission de vérification ».
+
+1. **Domaine** : la règle existe déjà (`ReglesMissions.RaisonRefusSoumission`). Ajoutez dans `Synchro/` un fichier
+   `OperationsMissions.cs` avec la constante `SoumettreMission` et le record `DonneesSoumettreMission(Guid IdMission)`.
+2. **Poste** : `Modules/Missions/ServiceMissionsPoste.cs`, méthode `SoumettreAsync`, sur le modèle de
+   `DeciderDossierAsync` (vérifier, modifier, mettre en file, enregistrer). Enregistrez le service dans `PosteExtensions`.
+3. **Serveur** : `Modules/Missions/GestionnaireSoumettreMission.cs` qui implémente `IGestionnaireOperation`.
+   Enregistrez-le dans `ServeurExtensions`.
+4. **Écran** : dans `Eupfass.Ui/Pages/Missions/`, un bouton qui appelle `SoumettreAsync` et affiche la réponse.
+5. **Tests** : un test de la règle, et un test « hors ligne → serveur » sur le modèle de `SynchroTests`.
+
+Pour une nouvelle **table**, ajoutez aussi son `DbSet` dans les deux DbContext et une ligne dans chacune des
+deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
+
+---
+
+## 9. Ce qui reste volontairement simple dans le squelette
+
+| Sujet | Dans le squelette | À faire ensuite |
+| --- | --- | --- |
+| Connexion et permissions | L'API accepte tout (`aLaPermission = _ => true`) | Lot 1 : JWT + permissions, comme la Suite, avant toute mise en ligne |
+| Base locale | Créée par `EnsureCreated()`, non chiffrée | Migrations EF Core et chiffrement SQLCipher (comme la Suite) |
+| Base serveur | Pas encore de migration | `dotnet ef migrations add Initiale --project src/Eupfass.Serveur --startup-project src/Eupfass.Web` |
+| Ce que reçoit chaque poste | Tout | Filtrer par périmètre (ex. un vérificateur ne reçoit que ses factures) |
+| Versions | Horloge du serveur | Séquence SQL Server si plusieurs serveurs |
+| Écrans | Vérification (exemple) + 4 pages d'attente | Reprendre et revoir les écrans de la Suite, module par module |
+| Enquête et plaintes | Pas encore de classes | Gardés le 15/12 : à ajouter sur le même modèle (Domaine, Serveur, Poste, écrans, pages du site) |
+| Paiement des factures | État `Payee`, règle `RaisonRefusPaiement` | Opération « PayerFacture » et écran dans Validation |

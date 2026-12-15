@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Eupfass.Web : l'application hébergée sur le serveur. Elle fait deux choses :
+    1. le site vitrine public (pages Blazor en rendu statique, sans connexion SignalR) ;
+    2. l'API /api/... utilisée par les postes (fournie par Eupfass.Serveur).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Eupfass.Serveur\Eupfass.Serveur.csproj" />
+  </ItemGroup>
+
+</Project>
