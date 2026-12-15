@@ -34,6 +34,37 @@ ses factures, les missions qui la vérifient, ses enquêtes, ses plaintes). Les 
 synchroniser deux modules ensemble et à accepter deux permissions pour une même action. Un seul module
 supprime ces cas particuliers.
 
+## 2 ter. Les écrans : connexion, puis un layout par module
+
+L'application s'ouvre sur la **page de connexion** (`Pages/Connexion.razor`, layout `LayoutConnexion`).
+Une fois connecté, l'accueil montre une tuile par module auquel l'utilisateur a accès.
+
+Chaque module a **son propre layout** (dossier `Eupfass.Ui/Layout`) :
+
+| Layout | Pages | Menu de gauche |
+| --- | --- | --- |
+| `LayoutConnexion` | `/connexion` | aucun |
+| `LayoutAccueil` | `/`, `/synchronisation` | aucun |
+| `LayoutAchat` | `/prestations/...` | les 6 rubriques |
+| `LayoutPresence` | `/presence/...` | écrans de présence |
+| `LayoutAdministration` | `/administration/...` | écrans d'administration |
+
+Les quatre derniers s'appuient sur un composant commun, `CadreModule.razor`, qui dessine la barre du haut
+et **garde l'entrée** : pas connecté, retour à la connexion ; pas la permission `MODULE.Acceder`, message.
+
+**Comment une page choisit son layout ?** Par le fichier `_Imports.razor` de son dossier : par exemple
+`Pages/Prestations/_Imports.razor` contient `@layout LayoutAchat`, et toutes les pages de ce dossier l'utilisent.
+Une nouvelle page placée dans le bon dossier a donc le bon layout sans rien écrire.
+
+**Plus de thèmes.** La Suite laissait chaque utilisateur choisir un style (Ardoise, Clinique, Lavande...).
+Lite a un seul style, écrit dans les fichiers `.razor.css` (CSS « isolé » : chaque fichier ne s'applique
+qu'à son composant). Chaque module a seulement sa couleur d'accent (`module-achat`, `module-presence`, `module-admin`).
+
+**La connexion.** La page ne connaît que l'interface `IAuthentification` (`Eupfass.Poste/Session`).
+Tant que la connexion au serveur n'est pas écrite (lot 1), la version publiée refuse tout
+(`AuthentificationNonBranchee`). En mode DEBUG uniquement, `AuthentificationDeveloppement` accepte
+l'identifiant `dev` (mot de passe libre) avec toutes les permissions, pour développer les écrans.
+
 ## 2 bis. Les 7 projets (au lieu de 19)
 
 ```mermaid

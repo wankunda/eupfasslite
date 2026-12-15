@@ -20,7 +20,7 @@ Le site public garde Plaintes et Résultats d'enquête, et retire Offres et Tran
 | --- | --- |
 | Lancer les tests | `dotnet test tests/Eupfass.Tests` |
 | Lancer le site + l'API | `dotnet run --project src/Eupfass.Web` |
-| Lancer l'application de bureau (Windows) | ouvrir `EupfassLite.slnx` dans Visual Studio, projet de démarrage `Eupfass.App` |
+| Lancer l'application de bureau (Windows) | ouvrir `EupfassLite.slnx` dans Visual Studio, projet de démarrage `Eupfass.App`, puis se connecter avec l'identifiant `dev` (mode Debug seulement) |
 
 L'application MAUI ne se compile que sous Windows, avec `dotnet workload install maui-windows`.
 Sous Linux ou macOS, compilez les autres projets un par un (comme le fait `.github/workflows/ci.yml`).

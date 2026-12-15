@@ -1,0 +1,18 @@
+/* Style unique d'EUPFASS Lite (plus de thèmes au choix). Une couleur d'accent par module. */
+.cadre { --accent: #14213d; display: flex; flex-direction: column; min-height: 100vh; font-family: "Segoe UI", sans-serif; color: #1f2937; background: #f5f6f8; }
+.module-achat { --accent: #1d4ed8; }
+.module-presence { --accent: #047857; }
+.module-admin { --accent: #6b21a8; }
+
+.barre { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--accent); color: white; }
+.barre a, .barre .lien { color: white; text-decoration: none; background: none; border: none; cursor: pointer; font: inherit; }
+.marque { font-weight: 700; }
+.titre { font-weight: 600; opacity: 0.9; }
+.espace { flex: 1; }
+.utilisateur { opacity: 0.85; }
+
+.corps { display: flex; flex: 1; }
+.menu { width: 230px; padding: 16px; background: white; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 6px; }
+.menu ::deep a { color: #374151; text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+.menu ::deep a.active { background: color-mix(in srgb, var(--accent) 12%, white); color: var(--accent); font-weight: 600; }
+.contenu { flex: 1; padding: 24px; }

@@ -2,8 +2,8 @@
     Le routeur cherche les pages (@page "...") dans la bibliothèque Eupfass.Ui :
     c'est là que vivent tous les écrans des modules.
 *@
-<Router AppAssembly="typeof(Eupfass.Ui.Layout.MiseEnPage).Assembly">
+<Router AppAssembly="typeof(Eupfass.Ui.Layout.CadreModule).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Eupfass.Ui.Layout.MiseEnPage)" />
+        <RouteView RouteData="routeData" DefaultLayout="typeof(Eupfass.Ui.Layout.LayoutAccueil)" />
     </Found>
 </Router>

@@ -1,0 +1,3 @@
+.tuiles { display: flex; gap: 16px; flex-wrap: wrap; }
+.tuile { width: 200px; padding: 24px; background: white; border: 1px solid #e5e7eb; border-radius: 10px; text-decoration: none; color: #14213d; font-weight: 600; }
+.tuile:hover { border-color: #14213d; }

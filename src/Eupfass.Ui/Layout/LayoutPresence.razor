@@ -1,0 +1,9 @@
+@inherits LayoutComponentBase
+
+@* Layout du module Présence (nouveau style ; mêmes règles que la Suite). *@
+<CadreModule Titre="Présence" ClasseModule="module-presence" Permission="@CatalogueDroits.Presence.Acceder">
+    <Menu>
+        <NavLink href="presence" Match="NavLinkMatch.All">Présences du jour</NavLink>
+    </Menu>
+    <ChildContent>@Body</ChildContent>
+</CadreModule>

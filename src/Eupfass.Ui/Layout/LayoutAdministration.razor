@@ -1,0 +1,9 @@
+@inherits LayoutComponentBase
+
+@* Layout du module Administration. *@
+<CadreModule Titre="Administration" ClasseModule="module-admin" Permission="@CatalogueDroits.Admin.Acceder">
+    <Menu>
+        <NavLink href="administration" Match="NavLinkMatch.All">Permissions</NavLink>
+    </Menu>
+    <ChildContent>@Body</ChildContent>
+</CadreModule>
