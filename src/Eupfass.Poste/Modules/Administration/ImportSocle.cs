@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using Eupfass.Domaine.Commun;
+using Eupfass.Domaine.Prestations.Contrats;
 using Eupfass.Poste.Donnees;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,9 @@ public sealed class ImportSocle(BaseLocale db)
         [nameof(Structure)] = ["Nom", "Projet", "ZoneSante"],
         [nameof(Succursale)] = ["Nom"],
         [nameof(Agent)] = ["NomComplet", "Fonction", "Succursale", "Actif"],
+        [nameof(Contrat)] = ["Numero", "Structure", "Valeur", "DateDebut", "DateFin"],
+        // Un tarif est reconnu par son contrat, son service et sa date de début : réimporter le corrige
+        [nameof(Tarif)] = ["Contrat", "Service", "TP", "TM", "DateDebut", "DateFin"],
     };
 
     public async Task<ResultatImport> LireAsync(string typeEntite, Stream fichier, CancellationToken ct = default)
@@ -47,10 +51,15 @@ public sealed class ImportSocle(BaseLocale db)
         var projets = await ParNomAsync<Projet>(p => p.Nom, ct);
         var zones = await ParNomAsync<ZoneSante>(z => z.Nom, ct);
         var succursales = await ParNomAsync<Succursale>(s => s.Nom, ct);
+        var structures = await ParNomAsync<Structure>(s => s.Nom, ct);
+        var contrats = await ParNomAsync<Contrat>(c => c.Numero, ct);
 
         foreach (var rangee in feuille.RowsUsed().Skip(1))
         {
             string Lire(string colonne) => rangee.Cell(position[colonne]).GetString().Trim();
+            decimal Nombre(string colonne) => string.IsNullOrEmpty(Lire(colonne)) ? 0
+                : decimal.Parse(Lire(colonne).Replace(" ", "").Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+            DateOnly? Date(string colonne) => LireDate(rangee.Cell(position[colonne]));
             var numero = rangee.RowNumber();
             try
             {
@@ -74,6 +83,21 @@ public sealed class ImportSocle(BaseLocale db)
                         s.IdZoneSante = Reference(zones, Lire("ZoneSante"), "zone de santé");
                     }, ct),
                     nameof(Succursale) => await PreparerAsync<Succursale>(Lire("Nom"), s => s.Nom, s => s.Nom = Lire("Nom"), ct),
+                    nameof(Contrat) => await PreparerAsync<Contrat>(Lire("Numero"), c => c.Numero, c =>
+                    {
+                        c.Numero = Lire("Numero");
+                        c.IdStructure = Reference(structures, Lire("Structure"), "structure") ?? Guid.Empty;
+                        c.ValeurContrat = Nombre("Valeur");
+                        c.DateDebut = Date("DateDebut") ?? throw new FormatException();
+                        c.DateFin = Date("DateFin") ?? throw new FormatException();
+                    }, ct),
+                    nameof(Tarif) => await PreparerTarifAsync(
+                        Reference(contrats, Lire("Contrat"), "contrat") ?? Guid.Empty, Lire("Service"), Date("DateDebut"), t =>
+                    {
+                        t.Tp = Nombre("TP");
+                        t.TmContractuel = Nombre("TM");
+                        t.DateFin = Date("DateFin");
+                    }, ct),
                     _ => await PreparerAsync<Agent>(Lire("NomComplet"), a => a.NomComplet, a =>
                     {
                         a.NomComplet = Lire("NomComplet");
@@ -89,7 +113,7 @@ public sealed class ImportSocle(BaseLocale db)
             }
             catch (FormatException)
             {
-                erreurs.Add($"Ligne {numero} : nombre illisible.");
+                erreurs.Add($"Ligne {numero} : nombre ou date illisible.");
             }
             catch (ReferenceInconnueException e)
             {
@@ -107,6 +131,24 @@ public sealed class ImportSocle(BaseLocale db)
         var entite = existantes.FirstOrDefault(e => string.Equals(lireNom(e), nom, StringComparison.OrdinalIgnoreCase)) ?? new T();
         remplir(entite);
         return entite;
+    }
+
+    /// <summary>Un tarif n'a pas de « nom » : on le retrouve par contrat + service + date de début.</summary>
+    private async Task<Tarif> PreparerTarifAsync(Guid idContrat, string service, DateOnly? debut, Action<Tarif> remplir, CancellationToken ct)
+    {
+        var existants = await db.Tarifs.AsNoTracking().Where(t => !t.EstSupprime && t.IdContrat == idContrat).ToListAsync(ct);
+        var tarif = existants.FirstOrDefault(t => t.DateDebut == debut && string.Equals(t.Service, service, StringComparison.OrdinalIgnoreCase))
+                    ?? new Tarif { IdContrat = idContrat, Service = service, DateDebut = debut };
+        remplir(tarif);
+        return tarif;
+    }
+
+    /// <summary>Une date Excel (vraie date, ou texte « jj/mm/aaaa ») ; null si vide ; FormatException si illisible.</summary>
+    private static DateOnly? LireDate(IXLCell cellule)
+    {
+        if (cellule.IsEmpty()) return null;
+        if (cellule.DataType == XLDataType.DateTime) return DateOnly.FromDateTime(cellule.GetDateTime());
+        return DateOnly.TryParseExact(cellule.GetString().Trim(), ["dd/MM/yyyy", "yyyy-MM-dd"], out var d) ? d : throw new FormatException();
     }
 
     private async Task<Dictionary<string, Guid>> ParNomAsync<T>(Func<T, string> lireNom, CancellationToken ct) where T : Entite =>

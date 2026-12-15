@@ -226,6 +226,45 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("Contrats");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Tarif", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("DateDebut")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("DateFin")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdContrat")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TmContractuel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Tp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tarifs");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Enquete", b =>
                 {
                     b.Property<Guid>("Id")

@@ -48,6 +48,7 @@ public static class ServeurExtensions
         services.AddScoped<ServiceSynchro>();
 
         // Opérations acceptées (une ligne par type d'action)
+        services.AddScoped<IGestionnaireOperation, GestionnaireImporterFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireAffecterFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireOuvrirFacture>();
         services.AddScoped<IGestionnaireOperation, GestionnaireDeciderDossier>();
@@ -68,6 +69,7 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<Mission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ParticipantMission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Contrat>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Tarif>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Enquete>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Plainte>>();
 

@@ -160,7 +160,7 @@ public class SynchroTests
     /// <summary>Le vérificateur du test, avec toutes les permissions (le contrôle des permissions a son propre test).</summary>
     private static readonly Acteur ToutPermis = new(IdVerificateur, _ => true);
 
-    private static ServiceProvider CreerServeur()
+    internal static ServiceProvider CreerServeur()
     {
         var services = new ServiceCollection();
         var nomBase = Guid.NewGuid().ToString(); // une base neuve par test
@@ -171,7 +171,7 @@ public class SynchroTests
         return services.BuildServiceProvider();
     }
 
-    private static ServiceProvider CreerPoste(SqliteConnection connexion, ServiceSynchro serveur)
+    internal static ServiceProvider CreerPoste(SqliteConnection connexion, ServiceSynchro serveur)
     {
         var services = new ServiceCollection();
         services.AddDbContext<BaseLocale>(o => o.UseSqlite(connexion));

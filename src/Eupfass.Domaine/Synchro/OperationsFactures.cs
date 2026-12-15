@@ -8,6 +8,7 @@ namespace Eupfass.Domaine.Synchro;
 /// </summary>
 public static class OperationsFactures
 {
+    public const string ImporterFacture = "ImporterFacture"; // contenu : DonneesImporterFacture (Prestations.Factures)
     public const string AffecterFacture = "AffecterFacture";
     public const string OuvrirFacture = "OuvrirFacture";
     public const string DeciderDossier = "DeciderDossier";

@@ -327,7 +327,18 @@ Points à retenir :
 - **Les 6 opérations** (`OperationsFactures`) passent toutes par la synchro : affecter, ouvrir, décider,
   changer d'état, saisir l'avance, payer. Elles ont une classe de base commune côté serveur
   (`GestionnaireFacture<TDonnees>`) qui lit le contenu et charge la facture avec ses dossiers.
-- **Pas encore là** (prochaines PR du lot 3) : l'import Excel des factures, les PDF et l'export Excel.
+- **Contrats et tarifs** (Administration → Contrats et tarifs, ou Import Excel) : un tarif = un service, son TP
+  et son TM pour un épisode, avec une période facultative. Ils font partie du socle (même synchro générique).
+- **L'import Excel des factures** (Achat → Import des factures), repris de la Suite :
+  1. le poste **fabrique le modèle** d'une structure pour un mois (`FichierFactureExcel.FabriquerModele`) :
+     3 feuilles, liste déroulante des services du contrat, TP et TM remplis par formule ; il est rangé dans
+     « Documents\EUPFASS Lite » ;
+  2. la structure remplit la « Liste des patients » ;
+  3. le poste **lit et contrôle** (`ImportFacturesPoste.LireAsync`) puis, sur confirmation, crée la facture et
+     met l'opération `ImporterFacture` en file. **Tout ou rien** : une ligne en erreur et rien n'est importé.
+  Le TP de chaque dossier vient **toujours des tarifs**, jamais du fichier (un fichier Excel se modifie
+  facilement). La règle est partagée (`ReglesImportFactures.Preparer`) : le serveur la refait avec SES tarifs.
+- **Pas encore là** : les PDF et l'export Excel.
 
 ---
 

@@ -47,6 +47,38 @@ public abstract class GestionnaireFacture<TDonnees> : IGestionnaireOperation whe
                select (decimal?)p.TauxFondsEquite).FirstOrDefaultAsync(ct) ?? 0m;
 }
 
+/// <summary>
+/// Import d'une facture préparée sur un poste. Le serveur refait TOUT le contrôle avec ses propres tarifs :
+/// c'est lui qui décide du TP de chaque dossier.
+/// </summary>
+public sealed class GestionnaireImporterFacture : IGestionnaireOperation
+{
+    public string TypeOperation => OperationsFactures.ImporterFacture;
+    public string Permission => CatalogueDroits.Achat.ImporterFactures;
+
+    public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
+    {
+        DonneesImporterFacture? d;
+        try { d = JsonSerializer.Deserialize<DonneesImporterFacture>(operation.DonneesJson); }
+        catch (JsonException) { d = null; }
+        if (d is null) return "Contenu de l'opération illisible.";
+
+        var doublon = await db.Factures.AnyAsync(f => f.Id == d.IdFacture
+            || (f.IdStructure == d.IdStructure && f.Periode == d.Periode && !f.EstSupprime), ct);
+        var refus = ReglesImportFactures.RaisonRefusDoublon(doublon, d.Periode);
+        if (refus is not null) return refus;
+
+        var contrat = await db.Contrats.FirstOrDefaultAsync(c => c.Id == d.IdContrat, ct);
+        var tarifs = await db.Tarifs.Where(t => t.IdContrat == d.IdContrat && !t.EstSupprime).ToListAsync(ct);
+        var preparee = ReglesImportFactures.Preparer(d, contrat, tarifs, DateTime.UtcNow);
+        if (!preparee.EstValide)
+            return string.Join(" ", preparee.Erreurs.Concat(preparee.Rejets.Select(r => $"Ligne {r.NumeroLigne} : {r.Raison}")));
+
+        db.Factures.Add(preparee.Facture!);
+        return null;
+    }
+}
+
 /// <summary>Le chef de cellule confie la facture à un vérificateur (Normal ou Affectée → Affectée).</summary>
 public sealed class GestionnaireAffecterFacture : GestionnaireFacture<OperationsFactures.DonneesAffecterFacture>
 {

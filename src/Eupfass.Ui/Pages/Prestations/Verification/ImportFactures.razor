@@ -1,0 +1,122 @@
+@page "/prestations/verification/import"
+@inject ImportFacturesPoste Import
+@inject DossierFichiers Fichiers
+@inject SessionPoste Session
+@inject ServiceSoclePoste Socle
+
+@*
+    1) Fabriquer le modèle Excel d'une structure pour un mois (la liste des services vient de ses tarifs).
+    2) Importer le fichier rempli : lecture et contrôle d'abord, puis confirmation.
+    Tout fonctionne hors ligne ; le serveur refait le contrôle à la synchronisation.
+*@
+
+<h1>Import des factures</h1>
+
+@if (!Session.APermission(CatalogueDroits.Achat.ImporterFactures))
+{
+    <p class="alerte">Vous n'avez pas la permission d'importer des factures.</p>
+    return;
+}
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<h2>1. Préparer le modèle à envoyer à la structure</h2>
+<div class="formulaire">
+    <label>Structure
+        <select value="@_idStructure" @onchange="ChoisirStructureAsync">
+            <option value="">(choisir)</option>
+            @foreach (var s in _structures) { <option value="@s.Id">@s.Nom</option> }
+        </select>
+    </label>
+    <label>Contrat
+        <select @bind="_idContrat">
+            <option value="@Guid.Empty">(choisir)</option>
+            @foreach (var c in _contrats) { <option value="@c.Id">@c.Numero</option> }
+        </select>
+    </label>
+    <label>Mois déclaré <input type="month" @bind="_mois" /></label>
+    <div class="actions"><button @onclick="FabriquerAsync" disabled="@(_idContrat == Guid.Empty)">Fabriquer le modèle Excel</button></div>
+</div>
+
+<h2>2. Importer un fichier rempli</h2>
+<div class="formulaire">
+    @* InputFile : le sélecteur de fichier de Blazor. On lit le fichier dans OnChange. *@
+    <InputFile OnChange="LireAsync" accept=".xlsx" />
+</div>
+
+@if (_rapport is not null)
+{
+    <p>
+        @(_rapport.Structure ?? "Structure inconnue") · @(_rapport.Periode ?? "mois inconnu") ·
+        @_rapport.LignesLues ligne(s) lue(s)
+        @if (_rapport.Enregistrable) { <span> · total TP @_rapport.TotalTp.ToString("N2")</span> }
+    </p>
+
+    @foreach (var erreur in _rapport.Erreurs) { <p class="alerte">@erreur</p> }
+
+    @if (_rapport.Rejets.Count > 0)
+    {
+        <table>
+            <thead><tr><th>Ligne Excel</th><th>Dossier</th><th>Problème</th></tr></thead>
+            <tbody>
+                @foreach (var r in _rapport.Rejets)
+                {
+                    <tr><td>@r.NumeroLigne</td><td>@r.NumDossier</td><td>@r.Raison</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (_rapport.Enregistrable)
+    {
+        <button @onclick="ConfirmerAsync">Importer cette facture (@_rapport.LignesLues dossiers)</button>
+    }
+}
+
+@code {
+    private List<Structure> _structures = [];
+    private List<Eupfass.Domaine.Prestations.Contrats.Contrat> _contrats = [];
+    private Guid? _idStructure;
+    private Guid _idContrat;
+    private DateTime _mois = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private RapportImportFacture? _rapport;
+    private string? _message;
+    private bool _succes;
+
+    protected override async Task OnInitializedAsync() => _structures = await Socle.ListerAsync<Structure>();
+
+    private async Task ChoisirStructureAsync(ChangeEventArgs e)
+    {
+        _idStructure = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        _contrats = _idStructure is { } s ? await Import.ContratsAsync(s) : [];
+        _idContrat = _contrats.Count == 1 ? _contrats[0].Id : Guid.Empty; // un seul contrat : choisi d'office
+    }
+
+    private async Task FabriquerAsync()
+    {
+        var (nom, contenu, refus) = await Import.FabriquerModeleAsync(_idContrat, _mois.ToString("yyyy-MM"));
+        if (refus is not null) { (_message, _succes) = (refus, false); return; }
+        var chemin = await Fichiers.EnregistrerAsync(nom!, contenu!);
+        (_message, _succes) = ($"Modèle enregistré : {chemin}", true);
+    }
+
+    private async Task LireAsync(InputFileChangeEventArgs e)
+    {
+        _message = null;
+        // ClosedXML a besoin d'un flux « rembobinable » : on copie le fichier en mémoire (20 Mo maximum)
+        using var memoire = new MemoryStream();
+        await e.File.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024).CopyToAsync(memoire);
+        memoire.Position = 0;
+        _rapport = await Import.LireAsync(memoire);
+    }
+
+    private async Task ConfirmerAsync()
+    {
+        var refus = await Import.EnregistrerAsync(_rapport!.Donnees!);
+        (_message, _succes) = (refus ?? "Facture importée sur ce poste. Le chef de cellule peut maintenant l'affecter.", refus is null);
+        if (refus is null) _rapport = null;
+    }
+}
