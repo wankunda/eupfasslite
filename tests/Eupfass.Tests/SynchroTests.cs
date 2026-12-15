@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Eupfass.Domaine.Factures;
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Poste;
 using Eupfass.Poste.Donnees;
-using Eupfass.Poste.Modules.Factures;
+using Eupfass.Poste.Modules.Prestations;
 using Eupfass.Poste.Synchro;
 using Eupfass.Serveur;
 using Eupfass.Serveur.Donnees;
@@ -66,7 +66,7 @@ public class SynchroTests
         dbServeur.Factures.Add(facture);
         await dbServeur.SaveChangesAsync();
 
-        var operation = new OperationSynchro(Guid.NewGuid(), "VERIF", OperationsFactures.DeciderDossier, dossier.Id,
+        var operation = new OperationSynchro(Guid.NewGuid(), "ACHAT", OperationsFactures.DeciderDossier, dossier.Id,
             JsonSerializer.Serialize(new OperationsFactures.DonneesDeciderDossier(dossier.Id, EtatDossier.Valide, null)),
             DateTime.UtcNow);
         var synchro = serveur.GetRequiredService<ServiceSynchro>();
@@ -84,7 +84,7 @@ public class SynchroTests
     public async Task Le_serveur_refuse_une_operation_sans_permission()
     {
         using var serveur = CreerServeur();
-        var operation = new OperationSynchro(Guid.NewGuid(), "VERIF", OperationsFactures.DeciderDossier, Guid.NewGuid(), "{}", DateTime.UtcNow);
+        var operation = new OperationSynchro(Guid.NewGuid(), "ACHAT", OperationsFactures.DeciderDossier, Guid.NewGuid(), "{}", DateTime.UtcNow);
 
         var reponse = await serveur.GetRequiredService<ServiceSynchro>().EnvoyerAsync(new DemandeEnvoi([operation]), _ => false);
 

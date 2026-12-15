@@ -1,12 +1,15 @@
 # EUPFASS Lite
 
-Version allégée d'EUPFASS Suite : le **site web public** et **6 modules** (Vérification, Validation,
-Présence, Missions de vérification, Suivi de contrats, Enquête), plus les plaintes du site,
-avec le **mode hors ligne** (application MAUI + synchronisation).
+Version allégée d'EUPFASS Suite : le **site web public** et **3 modules**, avec le **mode hors ligne**
+(application MAUI + synchronisation).
 
-Décisions du 15/12/2026 : Validation saisit aussi les paiements (une facture passe de Validée à Payée) ;
-Missions ne garde que les missions de vérification (vérificateur, zone de santé, dates) ;
-le site garde Plaintes et Résultats d'enquête, et retire Offres et Transparence.
+| Module | Code | Contenu |
+| --- | --- | --- |
+| Achat de prestations | `ACHAT` | Fusion de Vérification, Validation (avec le paiement des factures), Missions de vérification, Enquête, Suivi de contrats et Registres (plaintes). Chaque ancien module devient une **rubrique** |
+| Présence | `PRES` | Refonte : pointages, absences, garde, registre d'accueil |
+| Administration | `ADMIN` | Comptes, rôles, permissions, postes autorisés, données du socle (projets, zones, structures, agents) |
+
+Le site public garde Plaintes et Résultats d'enquête, et retire Offres et Transparence.
 
 - 19 projets dans la Suite, **7** ici.
 - Le guide expliqué pas à pas : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

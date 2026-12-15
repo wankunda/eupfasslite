@@ -1,6 +1,6 @@
 using Eupfass.Domaine.Commun;
 
-namespace Eupfass.Domaine.Missions;
+namespace Eupfass.Domaine.Prestations.Missions;
 
 /// <summary>
 /// Mission de vérification (décision du 15/12/2026 : Lite ne garde que celles-ci).

@@ -1,4 +1,4 @@
-namespace Eupfass.Domaine.Factures;
+namespace Eupfass.Domaine.Prestations.Factures;
 
 /// <summary>Les montants d'une facture, tels qu'ils apparaissent sur le PDF.</summary>
 public sealed record MontantsFacture(decimal TotalValide, decimal FondsEquite, decimal Avance, decimal SoldeAPayer);

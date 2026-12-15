@@ -1,10 +1,12 @@
 using Eupfass.Domaine.Commun;
-using Eupfass.Domaine.Contrats;
-using Eupfass.Domaine.Factures;
-using Eupfass.Domaine.Missions;
+using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Enquetes;
+using Eupfass.Domaine.Prestations.Factures;
+using Eupfass.Domaine.Prestations.Missions;
+using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
 using Eupfass.Poste.Donnees;
-using Eupfass.Poste.Modules.Factures;
+using Eupfass.Poste.Modules.Prestations;
 using Eupfass.Poste.Synchro;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +41,8 @@ public static class PosteExtensions
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Mission>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ParticipantMission>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Contrat>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Enquete>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Plainte>>();
         return services;
     }
 }

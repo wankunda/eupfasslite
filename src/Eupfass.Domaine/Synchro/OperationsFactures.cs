@@ -1,8 +1,8 @@
-using Eupfass.Domaine.Factures;
+using Eupfass.Domaine.Prestations.Factures;
 
 namespace Eupfass.Domaine.Synchro;
 
-/// <summary>Les opérations du module Vérification. Une constante par type, un record par contenu.</summary>
+/// <summary>Les opérations de la rubrique Vérification (module Achat de prestations). Une constante par type, un record par contenu.</summary>
 public static class OperationsFactures
 {
     public const string DeciderDossier = "DeciderDossier";

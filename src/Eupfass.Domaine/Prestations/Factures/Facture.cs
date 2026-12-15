@@ -1,6 +1,6 @@
 using Eupfass.Domaine.Commun;
 
-namespace Eupfass.Domaine.Factures;
+namespace Eupfass.Domaine.Prestations.Factures;
 
 /// <summary>
 /// Facture mensuelle d'une structure. Les modules Vérification et Validation travaillent sur

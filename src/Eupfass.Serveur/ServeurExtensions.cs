@@ -1,11 +1,13 @@
 using Eupfass.Domaine.Commun;
-using Eupfass.Domaine.Contrats;
-using Eupfass.Domaine.Factures;
-using Eupfass.Domaine.Missions;
+using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Enquetes;
+using Eupfass.Domaine.Prestations.Factures;
+using Eupfass.Domaine.Prestations.Missions;
+using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
 using Eupfass.Serveur.Api;
 using Eupfass.Serveur.Donnees;
-using Eupfass.Serveur.Modules.Factures;
+using Eupfass.Serveur.Modules.Prestations;
 using Eupfass.Serveur.Synchro;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +48,8 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<Mission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ParticipantMission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Contrat>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Enquete>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Plainte>>();
 
         return services;
     }

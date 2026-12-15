@@ -1,7 +1,9 @@
 using Eupfass.Domaine.Commun;
-using Eupfass.Domaine.Contrats;
-using Eupfass.Domaine.Factures;
-using Eupfass.Domaine.Missions;
+using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Enquetes;
+using Eupfass.Domaine.Prestations.Factures;
+using Eupfass.Domaine.Prestations.Missions;
+using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +27,8 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
     public DbSet<Mission> Missions => Set<Mission>();
     public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
     public DbSet<Contrat> Contrats => Set<Contrat>();
+    public DbSet<Enquete> Enquetes => Set<Enquete>();
+    public DbSet<Plainte> Plaintes => Set<Plainte>();
 
     public DbSet<OperationEnAttente> OperationsEnAttente => Set<OperationEnAttente>();
     public DbSet<EtatSynchro> EtatSynchro => Set<EtatSynchro>();

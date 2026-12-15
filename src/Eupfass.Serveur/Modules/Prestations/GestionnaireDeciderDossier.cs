@@ -1,11 +1,12 @@
 using System.Text.Json;
-using Eupfass.Domaine.Factures;
+using Eupfass.Domaine.Administration;
+using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Synchro;
 using Eupfass.Serveur.Donnees;
 using Eupfass.Serveur.Synchro;
 using Microsoft.EntityFrameworkCore;
 
-namespace Eupfass.Serveur.Modules.Factures;
+namespace Eupfass.Serveur.Modules.Prestations;
 
 /// <summary>
 /// Exemple complet d'opération : un vérificateur valide, ajourne ou écarte un dossier.
@@ -15,7 +16,7 @@ namespace Eupfass.Serveur.Modules.Factures;
 public sealed class GestionnaireDeciderDossier : IGestionnaireOperation
 {
     public string TypeOperation => OperationsFactures.DeciderDossier;
-    public string Permission => "VERIF.Valider";
+    public string Permission => CatalogueDroits.Achat.DeciderDossier;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, EupfassDbContext db, CancellationToken ct)
     {

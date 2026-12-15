@@ -1,5 +1,5 @@
-using Eupfass.Domaine.Contrats;
-using Eupfass.Domaine.Missions;
+using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Missions;
 using Eupfass.Domaine.Presence;
 
 namespace Eupfass.Tests;
