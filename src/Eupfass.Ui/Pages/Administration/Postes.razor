@@ -1,0 +1,69 @@
+@page "/administration/postes"
+@inject ClientAdministration Api
+
+@*
+    Les ordinateurs qui ont essayé de se connecter. Un nouveau poste attend ici qu'on l'autorise.
+    Bloquer un poste lui retire l'accès au plus tard 15 minutes après (fin de son badge).
+*@
+
+<h1>Postes</h1>
+<p>Un poste apparaît ici la première fois que quelqu'un s'y connecte. Il ne peut pas travailler tant qu'il n'est pas autorisé.</p>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<button class="secondaire" @onclick="ChargerAsync">Actualiser</button>
+
+@if (_postes is null)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Nom du poste</th><th>État</th><th>Déclaré le</th><th>Dernière connexion</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var poste in _postes)
+            {
+                <tr>
+                    <td>@poste.Nom</td>
+                    <td>
+                        @if (poste.EstAutorise) { <span class="badge vert">Autorisé</span> }
+                        else { <span class="badge rouge">En attente ou bloqué</span> }
+                    </td>
+                    <td>@poste.DeclareLe.ToLocalTime().ToString("g")</td>
+                    <td>@(poste.DerniereConnexion?.ToLocalTime().ToString("g") ?? "jamais")</td>
+                    <td>
+                        <button class="@(poste.EstAutorise ? "secondaire" : "")" @onclick="() => BasculerAsync(poste)">
+                            @(poste.EstAutorise ? "Bloquer" : "Autoriser")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<PosteResume>? _postes;
+    private string? _message;
+    private bool _succes;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        var resultat = await Api.ListerPostesAsync();
+        _postes = resultat.Valeur ?? [];
+        if (resultat.Erreur is not null) (_message, _succes) = (resultat.Erreur, false);
+    }
+
+    private async Task BasculerAsync(PosteResume poste)
+    {
+        var resultat = await Api.AutoriserPosteAsync(poste.Id, !poste.EstAutorise);
+        (_message, _succes) = (resultat.Erreur ?? $"Poste « {poste.Nom} » {(poste.EstAutorise ? "bloqué" : "autorisé")}.", resultat.EstReussi);
+        await ChargerAsync();
+    }
+}

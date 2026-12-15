@@ -1,0 +1,80 @@
+@page "/administration/projets"
+@inject ServiceSoclePoste Socle
+
+@*
+    Projets (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
+    puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
+*@
+
+<h1>Projets</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<button @onclick="() => _saisie = new Projet()">Nouveau projet</button>
+
+@if (_saisie is not null)
+{
+    <div class="formulaire">
+        <label>Nom <input @bind="_saisie.Nom" /></label>
+        <label>Taux du fonds d'équité (en %) <input type="number" step="0.01" @bind="_saisie.TauxFondsEquite" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Nom</th><th>Fonds d'équité</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var e in _lignes)
+        {
+            <tr>
+                <td>@e.Nom</td><td>@e.TauxFondsEquite.ToString("0.##") %</td>
+                <td class="actions">
+                    <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
+                    <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<Projet> _lignes = [];
+    private Projet? _saisie;
+    private string? _message;
+    private bool _succes;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
+        // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
+        _lignes = await Socle.ListerAsync<Projet>();
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var refus = await Socle.EnregistrerAsync(_saisie!);
+        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { _saisie = null; await ChargerAsync(); }
+    }
+
+    private async Task AnnulerAsync()
+    {
+        _saisie = null;
+        await ChargerAsync(); // oublie les changements faits dans le formulaire
+    }
+
+    private async Task SupprimerAsync(Projet e)
+    {
+        var refus = await Socle.SupprimerAsync<Projet>(e.Id);
+        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
+        await ChargerAsync();
+    }
+}

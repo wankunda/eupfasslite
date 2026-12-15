@@ -1,12 +1,16 @@
 @page "/administration"
-@using Eupfass.Domaine.Administration
 
 <h1>Administration</h1>
-<p>Comptes, rôles, postes autorisés et données du socle. Voici le catalogue des permissions de Lite :</p>
+<p>
+    Comptes, rôles, postes autorisés et données du socle. Les comptes, rôles et postes se gèrent
+    <strong>en ligne</strong> (le serveur répond tout de suite). Les données du socle se saisissent même
+    hors ligne : elles partent au serveur à la prochaine synchronisation.
+</p>
 
+<h2>Catalogue des permissions</h2>
 @foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre))
 {
-    <h2>@module.Nom</h2>
+    <h3>@module.Nom</h3>
     <ul>
         @foreach (var permission in CatalogueDroits.Permissions.Where(p => p.Code.StartsWith(module.Code + ".")))
         {

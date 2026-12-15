@@ -30,4 +30,5 @@ Sous Linux ou macOS, compilez les autres projets un par un (comme le fait `.gith
 Squelette : la structure, la synchronisation de bout en bout et UNE action complète
 (« décider un dossier » dans Vérification, du bouton jusqu'au serveur) avec ses tests.
 Lot 1 : connexion réelle (comptes, rôles, badge JWT, postes autorisés, connexion hors ligne) et migrations.
+Lot 2 : module Administration (comptes, rôles, postes, données du socle, import Excel).
 Le reste des modules se construit en suivant ce même modèle (voir le guide, étape 8).

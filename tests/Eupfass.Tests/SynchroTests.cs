@@ -116,7 +116,7 @@ public class SynchroTests
     }
 
     /// <summary>Remplace le réseau : appelle le serveur directement, en passant par du JSON comme en vrai.</summary>
-    private sealed class FauxClient(ServiceSynchro serveur) : ClientSynchro(new HttpClient())
+    internal sealed class FauxClient(ServiceSynchro serveur) : ClientSynchro(new HttpClient())
     {
         public override async Task<ReponseEnvoi> EnvoyerAsync(DemandeEnvoi demande, CancellationToken ct) =>
             AllerRetour(await serveur.EnvoyerAsync(AllerRetour(demande), _ => true, ct));

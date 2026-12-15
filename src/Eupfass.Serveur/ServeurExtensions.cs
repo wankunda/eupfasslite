@@ -9,6 +9,7 @@ using Eupfass.Domaine.Connexion;
 using Eupfass.Serveur.Api;
 using Eupfass.Serveur.Connexion;
 using Eupfass.Serveur.Donnees;
+using Eupfass.Serveur.Modules.Administration;
 using Eupfass.Serveur.Modules.Prestations;
 using Eupfass.Serveur.Synchro;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -48,6 +49,7 @@ public static class ServeurExtensions
 
         // Opérations acceptées (une ligne par type d'action)
         services.AddScoped<IGestionnaireOperation, GestionnaireDeciderDossier>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
 
         // Tables envoyées aux postes (une ligne par table)
         services.AddScoped<ISourceSynchro, SourceSynchro<Projet>>();
@@ -90,6 +92,7 @@ public static class ServeurExtensions
         services.AddScoped<ServiceJetons>();
         services.AddScoped<ServiceConnexion>();
         services.AddScoped<ServiceInitialisation>();
+        services.AddScoped<ServiceAdministration>();
 
         // Vérification des badges : mêmes émetteur, audience et clé que ServiceJetons.
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -130,6 +133,7 @@ public static class ServeurExtensions
     {
         routes.MapEndpointsConnexion();
         routes.MapEndpointsSynchro();
+        routes.MapEndpointsAdministration();
         return routes;
     }
 }
