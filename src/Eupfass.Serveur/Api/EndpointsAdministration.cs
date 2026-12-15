@@ -28,8 +28,7 @@ public static class EndpointsAdministration
 
         // La liste des rôles sert aussi à l'écran des comptes (cases à cocher) : GererComptes OU GererRoles
         admin.MapGet("/roles", (ServiceAdministration s, CancellationToken ct) => s.ListerRolesAsync(ct))
-            .RequireAuthorization(p => p.RequireClaim(ConstantesConnexion.TypePermission,
-                CatalogueDroits.Admin.GererRoles, CatalogueDroits.Admin.GererComptes));
+            .RequireAuthorization(Politiques.Exiger(CatalogueDroits.Admin.GererRoles, CatalogueDroits.Admin.GererComptes));
         var roles = admin.MapGroup("/roles").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererRoles));
         roles.MapPost("/", async (DemandeRole d, ServiceAdministration s) => Reponse(await s.CreerRoleAsync(d)));
         roles.MapPut("/{id:guid}", async (Guid id, DemandeRole d, ServiceAdministration s) => Reponse(await s.ModifierRoleAsync(id, d)));
@@ -44,7 +43,7 @@ public static class EndpointsAdministration
     }
 
     private static Action<Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder> Exiger(string permission) =>
-        p => p.RequireClaim(ConstantesConnexion.TypePermission, permission);
+        Politiques.Exiger(permission);
 
     /// <summary>204 si c'est fait, 400 avec le message sinon.</summary>
     private static IResult Reponse(string? refus) =>

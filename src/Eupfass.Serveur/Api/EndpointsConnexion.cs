@@ -22,6 +22,20 @@ public static class EndpointsConnexion
         groupe.MapPost("/renouveler", async (DemandeRenouvellement demande, ServiceConnexion service, CancellationToken ct) =>
             EnReponse(await service.RenouvelerAsync(demande, ct)));
 
+        // Changer son propre mot de passe : il faut un badge, même « provisoire » (c'est justement son usage)
+        routes.MapPost("/api/connexion/mot-de-passe", async (DemandeChangementMotDePasse demande, ServiceConnexion service,
+                HttpContext http, CancellationToken ct) =>
+            {
+                var idUtilisateur = Guid.Parse(http.User.FindFirst("sub")!.Value);
+                var idPoste = Guid.Parse(http.User.FindFirst(ConstantesConnexion.TypePoste)!.Value);
+                var resultat = await service.ChangerMotDePasseAsync(idUtilisateur, idPoste, demande, ct);
+                // Ici un refus est une erreur de saisie (400), pas un problème de connexion (401)
+                return resultat.Reponse is not null
+                    ? Results.Ok(resultat.Reponse)
+                    : Results.BadRequest(new ErreurApi(resultat.Message!));
+            })
+            .RequireAuthorization();
+
         return routes;
     }
 

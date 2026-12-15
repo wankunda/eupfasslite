@@ -10,7 +10,7 @@
     sa couleur et son menu. Plus de thèmes au choix : un seul style, défini dans CadreModule.razor.css.
 *@
 
-@if (Session.EstConnecte)
+@if (Session.EstConnecte && !Session.Utilisateur!.DoitChangerMotDePasse)
 {
     <div class="cadre @ClasseModule">
         <header class="barre">
@@ -18,7 +18,7 @@
             <span class="titre">@Titre</span>
             <span class="espace"></span>
             <a href="synchronisation">Synchroniser</a>
-            <span class="utilisateur">@Session.Utilisateur!.NomComplet</span>
+            <a class="utilisateur" href="mot-de-passe" title="Changer mon mot de passe">@Session.Utilisateur!.NomComplet</a>
             <button class="lien" @onclick="SeDeconnecter">Se déconnecter</button>
         </header>
 
@@ -61,6 +61,8 @@
         Session.AChange += Redessiner;
         if (!Session.EstConnecte)
             Navigation.NavigateTo("connexion");
+        else if (Session.Utilisateur!.DoitChangerMotDePasse)
+            Navigation.NavigateTo("mot-de-passe"); // mot de passe provisoire : à changer avant tout
     }
 
     private void SeDeconnecter()

@@ -51,7 +51,8 @@
         }
 
         Session.Ouvrir(resultat.Utilisateur);
-        Navigation.NavigateTo("");
+        // Mot de passe provisoire (donné par l'administrateur) : on le fait changer tout de suite
+        Navigation.NavigateTo(resultat.Utilisateur.DoitChangerMotDePasse ? "mot-de-passe" : "");
     }
 
     /// <summary>Les champs du formulaire. [Required] affiche un message si la case est vide.</summary>

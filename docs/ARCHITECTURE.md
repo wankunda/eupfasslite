@@ -237,6 +237,21 @@ Poste                                      Serveur
   La clé est tirée au hasard au premier lancement et rangée dans `SecureStorage` (protégé par le compte
   Windows) : voir `MauiProgram.LireOuCreerCleBase`. Une clé vide est refusée.
 
+### Le mot de passe provisoire
+
+Quand un administrateur crée un compte ou redonne un mot de passe (oubli), ce mot de passe est **provisoire**
+(`Utilisateur.DoitChangerMotDePasse`). À la connexion :
+
+- le badge porte la claim `mdp_provisoire` : la synchro et l'administration répondent 403 (`Politiques.Exiger`) ;
+- le poste ouvre directement la page **Mot de passe** (`Pages/MotDePasse.razor`), et les layouts y renvoient
+  tant que ce n'est pas fait ;
+- la connexion **hors ligne** est refusée tant que le mot de passe est provisoire ;
+- `POST /api/connexion/mot-de-passe` vérifie l'ancien mot de passe, enlève le drapeau, annule les anciens
+  jetons de renouvellement et donne un nouveau badge. Le profil local prend la nouvelle empreinte.
+
+Chacun peut aussi changer son mot de passe à tout moment en cliquant sur son nom dans la barre du haut.
+Le premier administrateur (créé depuis la configuration) n'est pas concerné.
+
 ### Les secrets
 
 La clé qui signe les badges et le mot de passe du premier administrateur ne sont **jamais** dans le dépôt.
@@ -338,6 +353,5 @@ deux listes (`SourceSynchro<T>` et `AppliqueurChangement<T>`).
 | Ce que reçoit chaque poste | Tout (décision du 15/12/2026 : chaque poste reçoit toute la base) | Rien, sauf si le volume devient trop lourd |
 | Versions | Horloge du serveur | Séquence SQL Server si plusieurs serveurs |
 | Écrans | Administration complète ; Vérification (exemple) ; pages d'attente des autres rubriques et de Présence | Reprendre et revoir les écrans de la Suite, module par module |
-| Mot de passe provisoire | L'administrateur le donne ; rien n'oblige à le changer | Écran « Changer mon mot de passe » et changement obligatoire à la première connexion |
 | Enquête et plaintes | Entités `Enquete` et `Plainte` synchronisées | Écrans, pages du site et opérations |
 | Paiement des factures | État `Payee`, règle `RaisonRefusPaiement` | Opération « PayerFacture » et écran dans Validation |

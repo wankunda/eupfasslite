@@ -77,6 +77,39 @@ public class ConnexionPosteTests
     }
 
     [Fact]
+    public async Task Un_mot_de_passe_provisoire_doit_etre_change_en_ligne_avant_le_hors_ligne()
+    {
+        var (serveur, reseau, poste, connexion) = await PreparerAsync();
+        using (serveur) using (poste) using (connexion)
+        {
+            using (var scope = serveur.CreateScope())
+                await scope.ServiceProvider.GetRequiredService<Eupfass.Serveur.Modules.Administration.ServiceAdministration>()
+                    .CreerCompteAsync(new Eupfass.Domaine.Administration.DemandeCreationCompte("jean", "Jean", "Provisoire1", []));
+
+            var premiere = await Auth(poste).ConnecterAsync("jean", "Provisoire1");
+            Assert.True(premiere.Utilisateur!.DoitChangerMotDePasse);
+            var session = poste.GetRequiredService<SessionPoste>();
+            session.Ouvrir(premiere.Utilisateur);
+
+            // Hors ligne avec le mot de passe provisoire : refusé
+            reseau.Coupe = true;
+            Assert.Contains("provisoire", (await Auth(poste).ConnecterAsync("jean", "Provisoire1")).Erreur);
+            Assert.NotNull(await poste.GetRequiredService<ServiceMotDePasse>().ChangerAsync("Provisoire1", "Nouveau123", "Nouveau123"));
+
+            // En ligne : la confirmation doit correspondre, puis le changement réussit
+            reseau.Coupe = false;
+            Assert.NotNull(await poste.GetRequiredService<ServiceMotDePasse>().ChangerAsync("Provisoire1", "Nouveau123", "Autre"));
+            Assert.Null(await poste.GetRequiredService<ServiceMotDePasse>().ChangerAsync("Provisoire1", "Nouveau123", "Nouveau123"));
+            Assert.False(session.Utilisateur!.DoitChangerMotDePasse);
+
+            // Le hors ligne marche maintenant avec le NOUVEAU mot de passe seulement
+            reseau.Coupe = true;
+            Assert.NotNull((await Auth(poste).ConnecterAsync("jean", "Nouveau123")).Utilisateur);
+            Assert.Null((await Auth(poste).ConnecterAsync("jean", "Provisoire1")).Utilisateur);
+        }
+    }
+
+    [Fact]
     public void L_empreinte_du_mot_de_passe_depend_du_sel()
     {
         var sel1 = EmpreinteMotDePasse.NouveauSel();
@@ -110,6 +143,15 @@ public class ConnexionPosteTests
 
         public override Task<ReponseServeurConnexion> RenouvelerAsync(DemandeRenouvellement demande, CancellationToken ct = default) =>
             AppelerAsync(s => s.RenouvelerAsync(AllerRetour(demande), ct));
+
+        public override Task<ReponseServeurConnexion> ChangerMotDePasseAsync(DemandeChangementMotDePasse demande, string badge, CancellationToken ct = default)
+        {
+            // Comme le vrai serveur : l'utilisateur et le poste sont lus dans le badge
+            var jeton = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(badge);
+            var idUtilisateur = Guid.Parse(jeton.GetClaim("sub").Value);
+            var idPoste = Guid.Parse(jeton.GetClaim(ConstantesConnexion.TypePoste).Value);
+            return AppelerAsync(s => s.ChangerMotDePasseAsync(idUtilisateur, idPoste, AllerRetour(demande), ct));
+        }
 
         private async Task<ReponseServeurConnexion> AppelerAsync(Func<ServiceConnexion, Task<ResultatConnexionServeur>> appel)
         {

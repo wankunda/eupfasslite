@@ -24,17 +24,27 @@ public class ClientConnexion(HttpClient http)
     public virtual Task<ReponseServeurConnexion> RenouvelerAsync(DemandeRenouvellement demande, CancellationToken ct = default) =>
         EnvoyerAsync("api/connexion/renouveler", demande, ct);
 
-    private async Task<ReponseServeurConnexion> EnvoyerAsync<T>(string adresse, T demande, CancellationToken ct)
+    /// <summary>Changer son mot de passe : demande le badge (même provisoire) de la session.</summary>
+    public virtual Task<ReponseServeurConnexion> ChangerMotDePasseAsync(DemandeChangementMotDePasse demande, string badge, CancellationToken ct = default) =>
+        EnvoyerAsync("api/connexion/mot-de-passe", demande, ct, badge);
+
+    private async Task<ReponseServeurConnexion> EnvoyerAsync<T>(string adresse, T demande, CancellationToken ct, string? badge = null)
     {
         try
         {
-            using var reponse = await http.PostAsJsonAsync(adresse, demande, ct);
+            using var requete = new HttpRequestMessage(HttpMethod.Post, adresse) { Content = JsonContent.Create(demande) };
+            if (badge is not null)
+                requete.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", badge);
+            using var reponse = await http.SendAsync(requete, ct);
             if (reponse.IsSuccessStatusCode)
                 return ReponseServeurConnexion.Acceptee((await reponse.Content.ReadFromJsonAsync<ReponseConnexion>(ct))!);
 
-            if (reponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            if (reponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)
             {
-                var erreur = await reponse.Content.ReadFromJsonAsync<ErreurApi>(ct);
+                // Un 401 « nu » (badge refusé par ASP.NET Core) n'a pas de corps JSON
+                var texte = await reponse.Content.ReadAsStringAsync(ct);
+                var erreur = string.IsNullOrWhiteSpace(texte) ? null : System.Text.Json.JsonSerializer.Deserialize<ErreurApi>(texte,
+                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
                 return ReponseServeurConnexion.Refusee(erreur?.Message ?? "Connexion refusée.");
             }
 

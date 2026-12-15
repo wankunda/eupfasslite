@@ -33,7 +33,8 @@ public sealed class AuthentificationServeur(
         {
             await EnregistrerProfilAsync(cle, motDePasse, ok, ct);
             jetons.Definir(ok.Jeton, ok.JetonExpireLe);
-            return ResultatConnexion.Reussie(new UtilisateurConnecte(ok.IdUtilisateur, ok.NomComplet, ok.Permissions.ToHashSet()));
+            return ResultatConnexion.Reussie(new UtilisateurConnecte(ok.IdUtilisateur, ok.NomComplet, ok.Permissions.ToHashSet(),
+                ok.DoitChangerMotDePasse));
         }
 
         if (reponse.Refus is { } refus)
@@ -62,6 +63,10 @@ public sealed class AuthentificationServeur(
         if (!EmpreinteMotDePasse.Verifier(motDePasse, profil.Sel, profil.EmpreinteMotDePasse))
             return ResultatConnexion.Echouee("Identifiant ou mot de passe incorrect.");
 
+        if (profil.DoitChangerMotDePasse)
+            return ResultatConnexion.Echouee(
+                "Votre mot de passe est provisoire : connectez-vous avec le réseau pour en choisir un nouveau.");
+
         if (horloge.GetUtcNow().UtcDateTime - profil.DerniereConnexionEnLigne > DureeMaxHorsLigne)
             return ResultatConnexion.Echouee(
                 $"Pas de connexion en ligne depuis plus de {DureeMaxHorsLigne.Days} jours. Connectez-vous avec le réseau.");
@@ -86,6 +91,7 @@ public sealed class AuthentificationServeur(
         profil.EmpreinteMotDePasse = EmpreinteMotDePasse.Calculer(motDePasse, profil.Sel);
         profil.JetonRenouvellement = ok.JetonRenouvellement;
         profil.DerniereConnexionEnLigne = horloge.GetUtcNow().UtcDateTime;
+        profil.DoitChangerMotDePasse = ok.DoitChangerMotDePasse;
         await db.SaveChangesAsync(ct);
     }
 }

@@ -1,0 +1,87 @@
+@page "/mot-de-passe"
+@layout LayoutConnexion
+@inject ServiceMotDePasse MotsDePasse
+@inject SessionPoste Session
+@inject NavigationManager Navigation
+
+@*
+    Changer son mot de passe. Obligatoire après un mot de passe provisoire (création du compte ou oubli) ;
+    sinon, on y arrive en cliquant sur son nom dans la barre du haut. Demande le réseau.
+*@
+
+<div class="carte">
+    <h1>Mot de passe</h1>
+    @if (Session.Utilisateur?.DoitChangerMotDePasse == true)
+    {
+        <p class="sous-titre">Votre mot de passe est provisoire. Choisissez-en un nouveau pour continuer.</p>
+    }
+    else
+    {
+        <p class="sous-titre">Changer mon mot de passe</p>
+    }
+
+    <EditForm Model="_saisie" OnValidSubmit="ChangerAsync" FormName="mot-de-passe">
+        <DataAnnotationsValidator />
+
+        <label>Mot de passe actuel
+            <InputText type="password" @bind-Value="_saisie.Ancien" autocomplete="current-password" />
+        </label>
+        <ValidationMessage For="() => _saisie.Ancien" />
+
+        <label>Nouveau mot de passe (8 caractères au moins, avec un chiffre, une minuscule et une majuscule)
+            <InputText type="password" @bind-Value="_saisie.Nouveau" autocomplete="new-password" />
+        </label>
+        <ValidationMessage For="() => _saisie.Nouveau" />
+
+        <label>Confirmer le nouveau mot de passe
+            <InputText type="password" @bind-Value="_saisie.Confirmation" autocomplete="new-password" />
+        </label>
+
+        @if (_erreur is not null)
+        {
+            <p class="erreur">@_erreur</p>
+        }
+
+        <button type="submit" disabled="@_enCours">@(_enCours ? "Enregistrement..." : "Enregistrer")</button>
+    </EditForm>
+
+    @if (Session.Utilisateur?.DoitChangerMotDePasse == false)
+    {
+        <p><a href="">Retour à l'accueil</a></p>
+    }
+</div>
+
+@code {
+    private readonly SaisieMotDePasse _saisie = new();
+    private string? _erreur;
+    private bool _enCours;
+
+    protected override void OnInitialized()
+    {
+        if (!Session.EstConnecte) Navigation.NavigateTo("connexion");
+    }
+
+    private async Task ChangerAsync()
+    {
+        _enCours = true;
+        _erreur = await MotsDePasse.ChangerAsync(_saisie.Ancien, _saisie.Nouveau, _saisie.Confirmation);
+        _enCours = false;
+
+        if (_erreur is null)
+            Navigation.NavigateTo("");
+        else
+            (_saisie.Ancien, _saisie.Nouveau, _saisie.Confirmation) = ("", "", "");
+    }
+
+    private sealed class SaisieMotDePasse
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre mot de passe actuel.")]
+        public string Ancien { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez le nouveau mot de passe.")]
+        [System.ComponentModel.DataAnnotations.MinLength(8, ErrorMessage = "8 caractères au moins.")]
+        public string Nouveau { get; set; } = "";
+
+        public string Confirmation { get; set; } = "";
+    }
+}
