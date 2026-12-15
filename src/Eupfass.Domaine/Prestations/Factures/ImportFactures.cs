@@ -46,6 +46,8 @@ public static class ReglesImportFactures
         if (!DateOnly.TryParseExact(d.Periode + "-01", "yyyy-MM-dd", out var debut))
             erreurs.Add("Mois déclaré illisible.");
         if (contrat is null || contrat.EstSupprime) erreurs.Add("Contrat introuvable.");
+        else if (contrat.TypeContrat != TypeContrat.AchatPrestation)
+            erreurs.Add($"Le contrat {contrat.Numero} ({ReglesContrats.Libelle(contrat.TypeContrat)}) est payé par mensualités : il ne reçoit pas de factures.");
         else if (contrat.IdStructure != d.IdStructure) erreurs.Add("Ce contrat n'est pas celui de cette structure.");
         if (d.Lignes.Count == 0) erreurs.Add("La liste des patients est vide.");
         if (erreurs.Count > 0) return new(null, erreurs, []);

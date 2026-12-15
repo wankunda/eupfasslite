@@ -1,4 +1,5 @@
 using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Performances;
 
 namespace Eupfass.Domaine.Commun;
 
@@ -16,6 +17,9 @@ public static class ReglesSocle
         // Contrats et tarifs : saisis dans Administration (paramétrage), utilisés par l'import des factures
         [nameof(Contrat)] = typeof(Contrat),
         [nameof(Tarif)] = typeof(Tarif),
+        // Contrats de performance : catalogue d'indicateurs et paliers de paiement, par projet
+        [nameof(Indicateur)] = typeof(Indicateur),
+        [nameof(PalierPerformance)] = typeof(PalierPerformance),
     };
 
     public static string? RaisonRefus(Entite entite) => entite switch
@@ -30,11 +34,18 @@ public static class ReglesSocle
         Contrat c when c.IdStructure == Guid.Empty => "Choisissez la structure du contrat.",
         Contrat c when c.ValeurContrat < 0 => "La valeur du contrat ne peut pas être négative.",
         Contrat c when c.DateFin < c.DateDebut => "La fin du contrat est avant son début.",
+        Contrat c when !Enum.IsDefined(c.TypeContrat) => "Choisissez le type du contrat.",
+        Contrat c when c.TypeContrat == TypeContrat.Performance && !ReglesPerformance.PeriodesPossibles.Contains(c.PeriodeEvaluation)
+            => "La période d'évaluation d'un contrat de performance : 1 mois, 3 mois (trimestre) ou 6 mois (semestre).",
         Tarif t when t.IdContrat == Guid.Empty => "Choisissez le contrat du tarif.",
         Tarif t when string.IsNullOrWhiteSpace(t.Service) => "Saisissez le service du tarif.",
         Tarif t when t.Tp < 0 || t.TmContractuel < 0 => "Le TP et le TM ne peuvent pas être négatifs.",
         Tarif t when t.DateDebut is { } d && t.DateFin is { } f && f < d => "La fin du tarif est avant son début.",
-        Projet or ZoneSante or Structure or Succursale or Agent or Contrat or Tarif => null,
+        Indicateur i when i.IdProjet == Guid.Empty => "Choisissez le projet de l'indicateur.",
+        Indicateur i when string.IsNullOrWhiteSpace(i.Code) || string.IsNullOrWhiteSpace(i.Libelle) => "Saisissez le code et le libellé de l'indicateur.",
+        Indicateur i when i.Cible is <= 0 => "La cible doit être plus grande que 0 (laissez-la vide si l'indicateur n'en a pas).",
+        PalierPerformance p when ReglesPerformance.RaisonRefusPalier(p) is { } refus => refus,
+        Projet or ZoneSante or Structure or Succursale or Agent or Contrat or Tarif or Indicateur or PalierPerformance => null,
         _ => $"« {entite.GetType().Name} » ne fait pas partie du socle.",
     };
 }

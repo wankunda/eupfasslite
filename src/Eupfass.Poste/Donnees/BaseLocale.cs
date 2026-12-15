@@ -1,5 +1,6 @@
 using Eupfass.Domaine.Commun;
 using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Performances;
 using Eupfass.Domaine.Prestations.Enquetes;
 using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
@@ -31,6 +32,11 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
     public DbSet<Contrat> Contrats => Set<Contrat>();
     public DbSet<Tarif> Tarifs => Set<Tarif>();
     public DbSet<Avenant> Avenants => Set<Avenant>();
+    public DbSet<PaiementMensualite> PaiementsMensualites => Set<PaiementMensualite>();
+    public DbSet<Indicateur> Indicateurs => Set<Indicateur>();
+    public DbSet<PalierPerformance> PaliersPerformance => Set<PalierPerformance>();
+    public DbSet<ValeurIndicateur> ValeursIndicateurs => Set<ValeurIndicateur>();
+    public DbSet<EvaluationPerformance> EvaluationsPerformance => Set<EvaluationPerformance>();
     public DbSet<Enquete> Enquetes => Set<Enquete>();
     public DbSet<Plainte> Plaintes => Set<Plainte>();
 

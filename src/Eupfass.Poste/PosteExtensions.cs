@@ -1,5 +1,6 @@
 using Eupfass.Domaine.Commun;
 using Eupfass.Domaine.Prestations.Contrats;
+using Eupfass.Domaine.Prestations.Performances;
 using Eupfass.Domaine.Prestations.Enquetes;
 using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
@@ -64,6 +65,7 @@ public static class PosteExtensions
         services.AddScoped<DocumentsFacturesPoste>();
         services.AddScoped<ServiceContratsPoste>();
         services.AddScoped<ServiceMissionsPoste>();
+        services.AddScoped<ServicePerformancePoste>();
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();
@@ -82,6 +84,11 @@ public static class PosteExtensions
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Contrat>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Tarif>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Avenant>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<PaiementMensualite>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Indicateur>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<PalierPerformance>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ValeurIndicateur>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<EvaluationPerformance>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Enquete>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Plainte>>();
         return services;

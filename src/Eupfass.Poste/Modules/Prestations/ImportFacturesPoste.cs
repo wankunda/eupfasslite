@@ -27,7 +27,7 @@ public sealed class ImportFacturesPoste(BaseLocale db, SessionPoste session, Tim
 {
     /// <summary>Les contrats d'une structure (pour les listes de l'écran).</summary>
     public Task<List<Contrat>> ContratsAsync(Guid idStructure, CancellationToken ct = default) =>
-        db.Contrats.AsNoTracking().Where(c => c.IdStructure == idStructure && !c.EstSupprime).OrderBy(c => c.Numero).ToListAsync(ct);
+        db.Contrats.AsNoTracking().Where(c => c.IdStructure == idStructure && !c.EstSupprime && c.TypeContrat == TypeContrat.AchatPrestation).OrderBy(c => c.Numero).ToListAsync(ct);
 
     /// <summary>Fabrique le modèle vierge pour une structure, un contrat et un mois (« 2026-09 »).</summary>
     /// <returns>Le nom de fichier proposé et son contenu, ou la raison du refus.</returns>

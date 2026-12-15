@@ -217,6 +217,9 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("MoisApplication")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Motif")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -272,6 +275,12 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("PeriodeEvaluation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TypeContrat")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("ValeurContrat")
                         .HasColumnType("TEXT");
 
@@ -281,6 +290,45 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Contrats");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.PaiementMensualite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DatePaiement")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdContrat")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdSaisiPar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Montant")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Periode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reference")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PaiementsMensualites");
                 });
 
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Tarif", b =>
@@ -592,6 +640,172 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.HasIndex("IdMission");
 
                     b.ToTable("ParticipantsMission");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Performances.EvaluationPerformance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("ConfirmeLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdConfirmePar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdContrat")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Incomplete")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("MontantDu")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("MontantEcheances")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Observation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PeriodeDebut")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PeriodeFin")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("PourcentagePaye")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EvaluationsPerformance");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Performances.Indicateur", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("Cible")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ComptePerformance")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EstActif")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdProjet")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ModeSaisie")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Indicateurs");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Performances.PalierPerformance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DepuisPourcent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdProjet")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("PourcentagePaye")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PaliersPerformance");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Performances.ValeurIndicateur", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdIndicateur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdSaisiPar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdStructure")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Nature")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Periode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("Valeur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ValeursIndicateurs");
                 });
 
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Plaintes.Plainte", b =>

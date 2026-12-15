@@ -15,6 +15,26 @@ public class Contrat : Entite
     public decimal ValeurContrat { get; set; }
     public DateOnly DateDebut { get; set; }
     public DateOnly DateFin { get; set; }
+
+    /// <summary>Décide comment le contrat est payé : sur factures, au forfait mensuel ou à la performance.</summary>
+    public TypeContrat TypeContrat { get; set; } = TypeContrat.AchatPrestation;
+
+    /// <summary>Contrat de performance seulement : la période d'évaluation, en mois (1, 3 ou 6).</summary>
+    public int PeriodeEvaluation { get; set; } = 3;
+}
+
+/// <summary>
+/// Type d'un contrat (repris de la Suite, mêmes nombres). Seuls les contrats « Achat de prestation » reçoivent des factures ;
+/// les deux autres sont payés par MENSUALITÉS calculées par l'échéancier (voir <see cref="ReglesEcheancier"/>).
+/// </summary>
+public enum TypeContrat
+{
+    /// <summary>La structure déclare ses prestations chaque mois ; seules les factures validées sont payées.</summary>
+    AchatPrestation = 0,
+    /// <summary>Mensualités fixes : la valeur du contrat étalée sur ses mois, sans facture.</summary>
+    Forfaitaire = 1,
+    /// <summary>Mensualités payées selon le score de la structure sur chaque période d'évaluation (voir ReglesPerformance).</summary>
+    Performance = 2,
 }
 
 /// <summary>
@@ -37,6 +57,12 @@ public class Avenant : Entite
 
     /// <summary>Référence de l'avenant signé (n°, classement).</summary>
     public string? Reference { get; set; }
+
+    /// <summary>
+    /// Contrats au forfait et de performance : premier mois dont l'échéance est recalculée par cet avenant
+    /// (le mois de la date d'effet, ou le premier mois suivant qui n'a pas encore de paiement). Vide pour l'achat de prestation.
+    /// </summary>
+    public DateOnly? MoisApplication { get; set; }
 
     /// <summary>Nombre de tarifs changés ou retirés par cet avenant.</summary>
     public int TarifsModifies { get; set; }
@@ -70,9 +96,12 @@ public sealed record MoisContrat(string Periode, int Factures, decimal Declare, 
 /// <param name="Valide">Total validé (figé) des factures validées ou payées.</param>
 /// <param name="EnCours">Déclaré des factures pas encore validées.</param>
 /// <param name="Paye">Réellement versé : avances + paiements saisis.</param>
+/// <param name="Mensualites">Contrats au forfait et de performance : l'échéancier avec ce qui est dû et payé (null sinon).</param>
 public sealed record SuiviContrat(Contrat Contrat, int NombreFactures, decimal Declare, decimal Valide, decimal EnCours,
-    decimal Paye, int FacturesApresFin, List<MoisContrat> Mois)
+    decimal Paye, int FacturesApresFin, List<MoisContrat> Mois, List<LigneMensualite>? Mensualites = null)
 {
+    public bool EstMensualise => Contrat.TypeContrat != TypeContrat.AchatPrestation;
+
     /// <summary>Engagé : validé + en cours de vérification. Un avenant ne peut pas ramener la valeur en dessous.</summary>
     public decimal Engage => Valide + EnCours;
     public decimal Reste => Contrat.ValeurContrat - Paye;
@@ -110,6 +139,24 @@ public static class ReglesContrats
     }
 
     /// <summary>Toutes les alertes d'un contrat, de la plus grave à la moins grave.</summary>
+    /// <summary>
+    /// Suivi d'un contrat au forfait ou de performance, à partir de ses mensualités (pas de facture).
+    /// « Validé » = ce qui est DÛ aujourd'hui (forfait : échéances des mois commencés ; performance : montants des périodes confirmées).
+    /// </summary>
+    public static SuiviContrat CalculerMensualise(Contrat contrat, List<LigneMensualite> lignes)
+    {
+        var mois = lignes.Select(l => new MoisContrat(l.Echeance.Periode, 0, l.Echeance.Montant, l.Du ?? 0, l.Paye, l.Etat == EtatMensualite.Payee)).ToList();
+        return new(contrat, 0, lignes.Sum(l => l.Echeance.Montant), lignes.Where(l => l.EstEchue).Sum(l => l.Du ?? 0), 0,
+            lignes.Sum(l => l.Paye), 0, mois, lignes);
+    }
+
+    public static string Libelle(TypeContrat t) => t switch
+    {
+        TypeContrat.Forfaitaire => "Forfaitaire",
+        TypeContrat.Performance => "Performance",
+        _ => "Achat de prestation",
+    };
+
     public static List<AlerteContrat> Alertes(SuiviContrat s, DateOnly aujourdhui)
     {
         var alertes = new List<AlerteContrat>();
@@ -154,6 +201,8 @@ public static class ReglesContrats
 
         if (s.Tarifs.Count > 0)
         {
+            if (contrat.TypeContrat != TypeContrat.AchatPrestation)
+                return "Un contrat au forfait ou de performance n'a pas de tarifs : l'avenant change seulement sa valeur ou sa fin.";
             if (effet.Day != 1) return "Un avenant qui change des tarifs prend effet le 1er d'un mois (les factures sont mensuelles).";
             if (s.Tarifs.Any(t => string.IsNullOrWhiteSpace(t.Service))) return "Indiquez le service de chaque tarif.";
             if (s.Tarifs.GroupBy(t => t.Service.Trim(), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
@@ -172,8 +221,9 @@ public static class ReglesContrats
     /// est fermé la veille de la date d'effet, et le nouveau commence ce jour-là.
     /// </summary>
     /// <returns>L'avenant à enregistrer, les tarifs fermés (modifiés) et les tarifs créés.</returns>
+    /// <param name="moisApplication">Contrats au forfait et de performance : donné par <see cref="ReglesEcheancier.Apercu"/>.</param>
     public static (Avenant Avenant, List<Tarif> Fermes, List<Tarif> Crees) Appliquer(SaisieAvenant s, Contrat contrat, int numero,
-        IEnumerable<Tarif> tarifsActuels, Guid idActeur)
+        IEnumerable<Tarif> tarifsActuels, Guid idActeur, DateOnly? moisApplication = null)
     {
         var effet = s.DateEffet!.Value;
         var avenant = new Avenant
@@ -181,7 +231,7 @@ public static class ReglesContrats
             Id = s.IdAvenant, IdContrat = contrat.Id, Numero = numero, DateSignature = s.DateSignature!.Value, DateEffet = effet,
             ValeurAvant = contrat.ValeurContrat, NouvelleValeur = s.NouvelleValeur, FinAvant = contrat.DateFin, NouvelleFin = s.NouvelleFin,
             Motif = s.Motif.Trim(), Reference = string.IsNullOrWhiteSpace(s.Reference) ? null : s.Reference.Trim(),
-            TarifsModifies = s.Tarifs.Count, IdEnregistrePar = idActeur,
+            TarifsModifies = s.Tarifs.Count, IdEnregistrePar = idActeur, MoisApplication = moisApplication,
         };
         if (s.NouvelleValeur is { } v) contrat.ValeurContrat = v;
         if (s.NouvelleFin is { } f) contrat.DateFin = f;

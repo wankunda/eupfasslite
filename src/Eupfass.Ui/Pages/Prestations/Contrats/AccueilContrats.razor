@@ -6,6 +6,7 @@
 @*
     Suivi de contrats : pour chaque contrat, ce qui a été déclaré, validé et payé, calculé à partir des
     factures de ce poste (donc hors ligne). Les alertes portent sur le PAYÉ, comme dans la Suite.
+    Contrats au forfait et de performance : pas de factures ; « Validé ou dû » = mensualités dues à ce jour.
 *@
 
 <h1>Suivi de contrats</h1>
@@ -27,16 +28,17 @@ else if (_suivis.Count == 0)
 else
 {
     <table>
-        <thead><tr><th>Contrat</th><th>Structure</th><th>Fin</th><th>Valeur</th><th>Déclaré</th><th>Validé</th><th>Payé</th><th>Payé %</th><th>Alertes</th></tr></thead>
+        <thead><tr><th>Contrat</th><th>Structure</th><th>Type</th><th>Fin</th><th>Valeur</th><th>Déclaré</th><th>Validé ou dû</th><th>Payé</th><th>Payé %</th><th>Alertes</th></tr></thead>
         <tbody>
             @foreach (var s in _suivis)
             {
                 <tr>
                     <td><a href="prestations/contrats/@s.Contrat.Id">@s.Contrat.Numero</a></td>
                     <td>@_structures.GetValueOrDefault(s.Contrat.IdStructure)</td>
+                    <td>@ReglesContrats.Libelle(s.Contrat.TypeContrat)</td>
                     <td>@s.Contrat.DateFin.ToString("dd/MM/yyyy")</td>
                     <td>@s.Contrat.ValeurContrat.ToString("N2")</td>
-                    <td>@s.Declare.ToString("N2")</td>
+                    <td>@(s.EstMensualise ? "—" : s.Declare.ToString("N2"))</td>
                     <td>@s.Valide.ToString("N2")</td>
                     <td>@s.Paye.ToString("N2")</td>
                     <td>@s.TauxPaye.ToString("0.#") %</td>

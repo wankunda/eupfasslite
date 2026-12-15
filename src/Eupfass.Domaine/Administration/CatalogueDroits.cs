@@ -42,6 +42,9 @@ public static class CatalogueDroits
         public const string PublierEnquete = "ACHAT.Enquetes.Publier";
         public const string ConsulterContrats = "ACHAT.Contrats.Consulter";
         public const string GererAvenants = "ACHAT.Contrats.GererAvenants";
+        public const string PayerMensualite = "ACHAT.Contrats.PayerMensualite";
+        public const string SaisirIndicateurs = "ACHAT.Performance.Saisir";
+        public const string ConfirmerPerformance = "ACHAT.Performance.Confirmer";
         public const string TraiterPlainte = "ACHAT.Plaintes.Traiter";
     }
 
@@ -82,6 +85,9 @@ public static class CatalogueDroits
         new(Achat.PublierEnquete, "Publier les résultats d'enquête sur le site"),
         new(Achat.ConsulterContrats, "Consulter le suivi des contrats"),
         new(Achat.GererAvenants, "Enregistrer un avenant"),
+        new(Achat.PayerMensualite, "Saisir le paiement d'une mensualité (contrats au forfait et de performance)"),
+        new(Achat.SaisirIndicateurs, "Saisir les valeurs des indicateurs (déclaré et constaté)"),
+        new(Achat.ConfirmerPerformance, "Confirmer la performance d'une période (chef de cellule)"),
         new(Achat.TraiterPlainte, "Traiter les plaintes reçues par le site"),
         new(Presence.Acceder, "Ouvrir le module Présence"),
         new(Presence.Pointer, "Pointer les arrivées et départs"),
@@ -91,6 +97,6 @@ public static class CatalogueDroits
         new(Admin.GererComptes, "Créer et désactiver des comptes"),
         new(Admin.GererRoles, "Créer des rôles et choisir leurs permissions"),
         new(Admin.GererPostes, "Autoriser ou bloquer un poste"),
-        new(Admin.GererDonneesSocle, "Gérer projets, zones, structures, agents"),
+        new(Admin.GererDonneesSocle, "Gérer projets, zones, structures, agents, contrats, indicateurs"),
     ];
 }
