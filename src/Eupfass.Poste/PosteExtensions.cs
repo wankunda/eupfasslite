@@ -66,6 +66,7 @@ public static class PosteExtensions
         services.AddScoped<ServiceContratsPoste>();
         services.AddScoped<ServiceMissionsPoste>();
         services.AddScoped<ServicePerformancePoste>();
+        services.AddScoped<ServicePlaintesPoste>();
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();

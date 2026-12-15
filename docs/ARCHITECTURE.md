@@ -411,6 +411,28 @@ le paiement d'avance d'un forfait est permis. Le suivi utilise les mensualités 
 
 ---
 
+## 5 septies. Les plaintes (lot 5)
+
+Le registre de la Suite est réduit aux **plaintes**. Une plainte arrive de deux façons :
+
+- **Par le site public** (`/plaintes`) : n'importe qui la dépose, **sans compte**. Le serveur la numérote
+  (`PL-2026-001`), fixe la date limite de réponse (**15 jours**) et rend un **code de suivi** (`ABCDE-FGHJK`).
+  Le serveur ne garde que l'**empreinte** du code (SHA-256), comme pour un mot de passe : même avec la base,
+  on ne peut pas retrouver le code. Avec numéro + code, le plaignant suit sa plainte sur `/plaintes/suivi` ;
+  la réponse ne s'affiche qu'une fois donnée.
+- **Par le poste** (téléphone, courrier, boîte à suggestions...) : `ACHAT.Plaintes.Traiter` saisit la plainte
+  hors ligne ; le numéro définitif est donné par le serveur à la synchronisation.
+
+Le traitement suit `ReglesPlaintes.Transitions` : Reçue → En cours → Réponse donnée → Clôturée (ou Escaladée,
+Annulée). Un motif est obligatoire pour annuler, escalader ou rouvrir ; « Réponse donnée » exige le texte de la
+réponse au plaignant. Les plaintes **EAS/HS** (exploitation et abus sexuels, harcèlement) sont cachées à qui n'a
+pas `ACHAT.Plaintes.ConsulterSensibles`, sur le poste **et** au serveur.
+
+Protections du formulaire public : jeton antiforgery, champ piège invisible pour les robots, et au plus
+5 dépôts (ou 5 recherches de suivi) par heure et par adresse IP (`LimiteurDepots`).
+
+---
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :
@@ -433,10 +455,13 @@ il ne connaît aucun module en particulier. Ajouter un module ne demande donc **
 
 ## 7. Le site web public
 
-`Eupfass.Web` sert le site en **rendu statique** (comme Fass.Site aujourd'hui : chaque page est du HTML simple,
-sans connexion SignalR permanente) et l'API `/api/...` des postes. Les pages de la Suite seront reprises une par
-une dans `Components/Pages`. Les pages qui lisaient des modules abandonnés (Transparence, Plaintes, Résultats
-d'enquête) attendent une décision : voir la cartographie.
+`Eupfass.Web` sert le site en **rendu statique** (chaque page est du HTML simple, sans connexion SignalR
+permanente) et l'API `/api/...` des postes. La mise en page de la Suite est reprise (`Layout/MainLayout.razor`,
+`wwwroot/app.css`, menu mobile dans `wwwroot/site.js`). Les pages Offres et Transparence ne sont **pas** reprises.
+
+Un formulaire en rendu statique est un vrai `<form method="post">` : Blazor remplit la propriété marquée
+`[SupplyParameterFromForm(Name = "Saisie")]`. Le `Name` doit correspondre au préfixe des champs
+(`@bind-Value="Saisie.Description"` produit le champ `Saisie.Description`), sinon la propriété reste vide.
 
 ---
 

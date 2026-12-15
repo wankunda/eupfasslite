@@ -1,0 +1,97 @@
+@page "/plaintes/suivi"
+@using Eupfass.Domaine.Prestations.Plaintes
+@using Eupfass.Serveur.Modules.Prestations
+@inject ServicePlaintesPubliques Service
+@inject LimiteurDepots Limiteur
+
+@*
+    Suivi d'une plainte par son numéro et son code de suivi. On ne montre que le statut, les dates et la réponse écrite
+    pour le plaignant ; jamais la décision interne. Un numéro inconnu et un mauvais code donnent la même réponse, et les
+    essais sont limités (5 par heure et par adresse) pour qu'on ne puisse pas deviner un code.
+*@
+
+<PageTitle>Suivre ma plainte - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container site-narrow">
+        <p class="site-eyebrow">Plaintes</p>
+        <h1>Suivre ma plainte</h1>
+        <p>Entrez le numéro de votre plainte et le code de suivi reçu lors du dépôt. Pas encore de plainte ? <a href="plaintes">Déposer une plainte</a>.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container site-narrow">
+        <EditForm Model="Saisie" FormName="suivre-plainte" OnSubmit="ChercherAsync" method="post">
+            <div class="site-champ">
+                <label for="numero">Numéro de la plainte</label>
+                <InputText id="numero" @bind-Value="Saisie.Numero" placeholder="PL-2026-001" maxlength="20" required />
+            </div>
+            <div class="site-champ">
+                <label for="code">Code de suivi</label>
+                <InputText id="code" @bind-Value="Saisie.Code" placeholder="ABCDE-FGHJK" maxlength="20" required autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-primary">Voir l'avancement</button>
+        </EditForm>
+
+        @if (_message is not null)
+        {
+            <div class="alert alert-warning mt-md" role="alert">@_message</div>
+        }
+        @if (_suivi is { } s)
+        {
+            <div class="site-card mt-md">
+                <h2>Plainte @s.Numero</h2>
+                <ul class="site-list">
+                    <li>Reçue le <strong>@s.DateReception.ToString("dd/MM/yyyy")</strong></li>
+                    <li>Statut : <strong>@s.Statut</strong></li>
+                    <li>Réponse attendue avant le <strong>@s.DateLimiteReponse.ToString("dd/MM/yyyy")</strong></li>
+                    @if (s.DateReponse is { } d)
+                    {
+                        <li>Réponse donnée le <strong>@d.ToString("dd/MM/yyyy")</strong></li>
+                    }
+                </ul>
+                @if (!string.IsNullOrWhiteSpace(s.Reponse))
+                {
+                    <h3>Réponse</h3>
+                    <p style="white-space:pre-line">@s.Reponse</p>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+
+    public sealed class DemandeSuivi
+    {
+        public string Numero { get; set; } = "";
+        public string Code { get; set; } = "";
+    }
+
+    [SupplyParameterFromForm(Name = "Saisie")] private DemandeSuivi? Demande { get; set; }
+
+    /// <summary>
+    /// Les champs s'appellent « Saisie.xxx » (le nom vient de l'expression @bind-Value) : d'où Name = "Saisie" ci-dessus.
+    /// Premier affichage : formulaire vide ; après un envoi, Blazor remplit Demande avec ce qui a été posté.</summary>
+    private DemandeSuivi Saisie => Demande ??= new();
+
+
+    private SuiviPlaintePublique? _suivi;
+    private string? _message;
+
+    private async Task ChercherAsync()
+    {
+        if (!Limiteur.Autoriser("suivi:" + Http?.Connection.RemoteIpAddress, DateTime.UtcNow))
+        {
+            _message = "Trop d'essais depuis cette adresse. Réessayez dans une heure.";
+            return;
+        }
+        _suivi = await Service.SuivreAsync(Saisie.Numero, Saisie.Code);
+        if (_suivi is null) _message = "Aucune plainte ne correspond à ce numéro et à ce code. Vérifiez-les et réessayez.";
+    }
+}

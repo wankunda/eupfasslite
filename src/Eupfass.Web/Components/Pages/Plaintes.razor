@@ -1,0 +1,157 @@
+@page "/plaintes"
+@using Eupfass.Domaine.Commun
+@using Eupfass.Domaine.Prestations.Plaintes
+@using Eupfass.Serveur.Modules.Prestations
+@inject ServicePlaintesPubliques Service
+@inject LimiteurDepots Limiteur
+@inject ILogger<Plaintes> Journal
+
+@*
+    Dépôt d'une plainte, sans compte (repris de la Suite). La page est en rendu statique : le formulaire est envoyé au
+    serveur (POST), qui enregistre la plainte (canal « Site web ») ; elle arrive sur les postes à la synchronisation.
+    Le plaignant reçoit tout de suite un numéro et un code de suivi, montré une seule fois.
+    Contre le spam : 5 dépôts par heure et par adresse, et un champ piège caché.
+*@
+
+<PageTitle>Déposer une plainte - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Déposer une plainte auprès de l'EUP FASS KORLS. Vous recevez un numéro et un code pour suivre le traitement." />
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container site-narrow">
+        <p class="site-eyebrow">Plaintes</p>
+        <h1>Déposer une plainte</h1>
+        <p>Patients, structures de santé, prestataires, partenaires et communautés : signalez ici un problème lié à la vérification, aux paiements,
+            aux soins ou au comportement d'un agent. Votre plainte est enregistrée et traitée dans les délais. Vous pouvez rester anonyme.
+            Déjà une plainte ? <a href="plaintes/suivi">Suivre ma plainte</a>.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container site-narrow">
+        @if (_resultat is { } r)
+        {
+            <div class="alert alert-success" role="status">
+                <h2>Votre plainte est enregistrée</h2>
+                <p>Accusé de réception : votre plainte porte le numéro <strong>@r.Numero</strong>. Une réponse vous sera donnée avant le <strong>@r.DateLimiteReponse.ToString("dd/MM/yyyy")</strong>.</p>
+                <p>Votre <strong>code de suivi</strong> (il ne sera plus affiché, notez-le maintenant) : <strong class="site-code-suivi">@r.CodeSuivi</strong></p>
+                <p>Avec ce numéro et ce code, suivez l'avancement sur la page <a href="plaintes/suivi">Suivre ma plainte</a>.</p>
+            </div>
+        }
+        else
+        {
+            @if (_erreur is not null)
+            {
+                <div class="alert alert-danger" role="alert">@_erreur</div>
+            }
+            <EditForm Model="Saisie" FormName="deposer-plainte" OnSubmit="DeposerAsync" method="post">
+                <div class="site-champ">
+                    <label for="categorie">Sujet de la plainte</label>
+                    <InputSelect id="categorie" @bind-Value="Saisie.Categorie">
+                        @foreach (var c in Enum.GetValues<CategoriePlainte>())
+                        {
+                            <option value="@c">@ReglesPlaintes.Libelle(c)</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="site-champ">
+                    <label for="type">Vous êtes</label>
+                    <InputSelect id="type" @bind-Value="Saisie.TypePlaignant">
+                        @foreach (var t in ReglesPlaintes.TypesPublics)
+                        {
+                            <option value="@t">@ReglesPlaintes.Libelle(t)</option>
+                        }
+                    </InputSelect>
+                </div>
+                @* Selon « Vous êtes », une seule de ces zones est visible (site.js) ; sans script, les deux restent visibles *@
+                <div class="site-champ" data-pour="Structure">
+                    <label for="structure">Structure de santé concernée</label>
+                    <InputSelect id="structure" @bind-Value="Saisie.IdStructure">
+                        <option value="">— Choisir dans la liste —</option>
+                        @foreach (var s in _structures)
+                        {
+                            <option value="@s.Id">@s.Nom</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="site-champ" data-pour="Usager Communaute Prestataire Partenaire Autre">
+                    <label for="entite">Entité concernée (structure, service, personne...)</label>
+                    <InputText id="entite" @bind-Value="Saisie.Entite" maxlength="@ReglesPlaintes.LongueurEntite" />
+                </div>
+                <div class="site-champ">
+                    <label for="province">Province ou zone de santé (facultatif)</label>
+                    <InputText id="province" @bind-Value="Saisie.Province" maxlength="@ReglesPlaintes.LongueurProvince" />
+                </div>
+                <div class="site-champ">
+                    <label for="description">Décrivez les faits (qui, quoi, où, quand)</label>
+                    <InputTextArea id="description" @bind-Value="Saisie.Description" rows="7" maxlength="@ReglesPlaintes.LongueurDescription" required />
+                </div>
+                <div class="site-champ">
+                    <label class="site-case"><InputCheckbox @bind-Value="Saisie.Anonyme" /> Je souhaite rester anonyme (mon nom et mon contact ne seront pas gardés)</label>
+                </div>
+                <div class="site-champ">
+                    <label for="nom">Votre nom (facultatif)</label>
+                    <InputText id="nom" @bind-Value="Saisie.Nom" maxlength="@ReglesPlaintes.LongueurNom" />
+                </div>
+                <div class="site-champ">
+                    <label for="contact">Téléphone ou e-mail pour vous répondre (obligatoire sauf si vous restez anonyme)</label>
+                    <InputText id="contact" @bind-Value="Saisie.Contact" maxlength="@ReglesPlaintes.LongueurContact" />
+                </div>
+                @* Champ piège : invisible pour une personne, rempli par certains robots *@
+                <div style="position:absolute;left:-10000px" aria-hidden="true">
+                    <label for="telecopie">Ne pas remplir</label>
+                    <input id="telecopie" name="telecopie" type="text" tabindex="-1" autocomplete="off" />
+                </div>
+                <p class="text-muted">Plainte sensible (exploitation, abus ou harcèlement sexuels) ? Choisissez ce sujet : elle n'est vue que par les personnes habilitées.</p>
+                <button type="submit" class="btn btn-primary">Envoyer ma plainte</button>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+
+    [SupplyParameterFromForm(Name = "Saisie")] private DepotPlaintePublique? Depot { get; set; }
+
+    /// <summary>
+    /// Les champs s'appellent « Saisie.xxx » (le nom vient de l'expression @bind-Value) : d'où Name = "Saisie" ci-dessus.
+    /// Premier affichage : formulaire vide ; après un envoi, Blazor remplit Depot avec ce qui a été posté.</summary>
+    private DepotPlaintePublique Saisie => Depot ??= new();
+    [SupplyParameterFromForm(Name = "telecopie")] private string? Piege { get; set; }
+
+    private List<Structure> _structures = [];
+    private ResultatDepotPlainte? _resultat;
+    private string? _erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+                _structures = await Service.StructuresAsync();
+    }
+
+    private async Task DeposerAsync()
+    {
+        // Un robot a rempli le champ caché : on fait comme si tout allait bien, sans rien enregistrer
+        if (!string.IsNullOrWhiteSpace(Piege))
+        {
+            _resultat = new ResultatDepotPlainte("PL-0000-000", "XXXXX-XXXXX", DateOnly.FromDateTime(DateTime.Today));
+            return;
+        }
+        if (!Limiteur.Autoriser("depot:" + Http?.Connection.RemoteIpAddress, DateTime.UtcNow))
+        {
+            _erreur = $"Trop de plaintes envoyées depuis cette adresse : {LimiteurDepots.MaximumParHeure} par heure au maximum. Réessayez plus tard ou téléphonez-nous (page Contact).";
+            return;
+        }
+        try
+        {
+            (_resultat, _erreur) = await Service.DeposerAsync(Depot!);
+        }
+        catch (Exception ex)
+        {
+            Journal.LogError(ex, "Dépôt d'une plainte impossible");
+            _erreur = "La plainte n'a pas pu être enregistrée. Réessayez dans quelques minutes ou contactez-nous par téléphone.";
+        }
+    }
+}

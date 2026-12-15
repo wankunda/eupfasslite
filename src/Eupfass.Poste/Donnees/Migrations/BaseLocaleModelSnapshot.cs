@@ -814,11 +814,48 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("DeposeeLe")
+                    b.Property<bool>("Anonyme")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Canal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Categorie")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CodeSuiviEmpreinte")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactPlaignant")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DateLimiteReponse")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DateReception")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("DateReponse")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Decision")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntiteLibre")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("Gravite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("IdCreePar")
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid?>("IdStructure")
                         .HasColumnType("TEXT");
@@ -826,23 +863,33 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("NumeroSuivi")
+                    b.Property<string>("MotifStatut")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomPlaignant")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Numero")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Objet")
-                        .IsRequired()
+                    b.Property<string>("Observations")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("ReponsePublique")
+                    b.Property<bool?>("PlaignantSatisfait")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Province")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReponseAuPlaignant")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Statut")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Texte")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                    b.Property<int>("TypePlaignant")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("Version")
                         .HasColumnType("INTEGER");

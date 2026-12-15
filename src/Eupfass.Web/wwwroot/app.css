@@ -1,38 +1,132 @@
-h1:focus {
-    outline: none;
+/* =====================================================================================
+   Site public d'EUPFASS Lite. Mêmes couleurs que la Suite (marine et or), écrites une seule fois ici :
+   le site n'a plus besoin de la grande feuille de style partagée de la Suite (Fass.Components).
+   Toutes les classes du site commencent par « site- ».
+   ===================================================================================== */
+:root {
+    --marine: #14213D;
+    --marine-2: #22325A;
+    --accent: #1D3A6E;
+    --or: #F2C14E;
+    --fond: #F4F5F7;
+    --surface: #FFFFFF;
+    --surface-2: #EEF0F4;
+    --bordure: #D8DDE5;
+    --texte: #14213D;
+    --texte-2: #3D4A63;
+    --discret: #56627A;
+    --succes: #1E6B3A;
+    --succes-fond: #E4F1E8;
+    --danger: #A61B1B;
+    --danger-fond: #F8E5E5;
+    --alerte: #87570A;
+    --alerte-fond: #FAF0DA;
+    --site-max: 1180px;
+    --site-narrow: 820px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); line-height: 1.55; }
+a { color: var(--accent); }
+img { max-width: 100%; height: auto; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
+h1:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: -9999px; }
+.skip-link:focus { left: 1rem; top: 1rem; z-index: 100; background: var(--or); color: var(--marine); padding: .5rem 1rem; }
+.mt-md { margin-top: 1.25rem; }
+.text-muted { color: var(--discret); }
+
+/* ----- En-tête ----- */
+.site-header { background: var(--marine); color: #D3DAE6; position: sticky; top: 0; z-index: 10; }
+.site-header-inner { display: flex; align-items: center; gap: 1.5rem; min-height: 68px; }
+.site-brand { display: flex; align-items: center; gap: .75rem; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.15rem; }
+.site-brand img { width: 44px; height: 44px; border-radius: 50%; background: #fff; padding: 2px; }
+.site-brand small { display: block; font-weight: 400; font-size: .75rem; color: #94A0B6; }
+.site-nav { display: flex; gap: .25rem; margin-left: auto; flex-wrap: wrap; }
+.site-nav a { color: #D3DAE6; text-decoration: none; padding: .5rem .75rem; border-radius: 6px; }
+.site-nav a:hover { background: rgba(255,255,255,.06); }
+.site-nav a.active { color: var(--or); background: var(--marine-2); }
+.site-menu-toggle { display: none; margin-left: auto; background: none; border: 1px solid #94A0B6; color: #fff; border-radius: 6px; padding: .4rem .7rem; }
+
+@media (max-width: 860px) {
+    .site-menu-toggle { display: block; }
+    .site-nav { display: none; position: absolute; top: 68px; left: 0; right: 0; flex-direction: column; background: var(--marine); padding: .5rem 1rem 1rem; }
+    html[data-menu-open] .site-nav { display: flex; }
 }
 
-.invalid {
-    outline: 1px solid #e50000;
-}
+/* ----- Mise en page ----- */
+.site-container { max-width: var(--site-max); margin: 0 auto; padding: 0 1.25rem; }
+.site-narrow { max-width: var(--site-narrow); }
+.site-section { padding: 3.5rem 0; }
+.site-section-alt { background: var(--surface-2); }
+.site-section-head { max-width: 720px; margin-bottom: 2rem; }
+.site-eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; font-weight: 700; color: var(--alerte); margin: 0 0 .5rem; }
+.site-page-head { background: var(--marine); color: #fff; padding: 3rem 0 2.5rem; }
+.site-page-head p { color: #D3DAE6; max-width: 720px; }
+.site-page-head .site-eyebrow { color: var(--or); }
+.site-page-head a { color: var(--or); }
+.site-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.site-grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.site-split { display: grid; gap: 2rem; grid-template-columns: 1fr 1fr; align-items: center; }
+@media (max-width: 860px) { .site-split { grid-template-columns: 1fr; } }
 
-.validation-message {
-    color: #e50000;
-}
+.site-card { display: block; background: var(--surface); border: 1px solid var(--bordure); border-radius: 10px; padding: 1.5rem; color: inherit; text-decoration: none; }
+a.site-card:hover { border-color: var(--accent); }
+.site-step { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--accent); margin-bottom: .5rem; }
+.site-list { padding-left: 1.2rem; }
+.site-prose h2 { margin-top: 2rem; }
 
-.blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
-    padding: 1rem 1rem 1rem 3.7rem;
-    color: white;
-}
+/* ----- Accueil ----- */
+.site-hero { background: linear-gradient(135deg, var(--marine), var(--accent)); color: #fff; padding: 4rem 0; }
+.site-hero-split { display: grid; gap: 2rem; grid-template-columns: 1.1fr .9fr; align-items: center; }
+@media (max-width: 860px) { .site-hero-split { grid-template-columns: 1fr; } }
+.site-hero .site-eyebrow { color: var(--or); }
+.site-hero-title { font-size: clamp(2rem, 4vw, 3rem); }
+.site-hero-title em { color: var(--or); font-style: normal; }
+.site-hero-lead { color: #D3DAE6; font-size: 1.1rem; }
+.site-hero-photo { border-radius: 12px; }
+.site-hero-actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.5rem; }
+.site-trust { background: var(--surface); border-bottom: 1px solid var(--bordure); padding: 1.5rem 0; }
+.site-trust-inner { display: flex; align-items: center; gap: 2rem; flex-wrap: wrap; }
+.site-trust-label { margin: 0; color: var(--discret); font-weight: 600; }
+.site-trust-logos { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center; }
+.site-trust-logos img { height: 44px; width: auto; }
+.site-promise { text-align: center; padding: 3.5rem 0; }
+.site-promise-number { font-size: 4rem; font-weight: 800; color: var(--accent); margin: 0; }
+.site-bureaux { list-style: none; padding: 0; }
+.site-bureaux li { display: flex; justify-content: space-between; border-bottom: 1px solid var(--bordure); padding: .75rem 0; }
+.site-carte figcaption { color: var(--discret); font-size: .9rem; }
+.site-cta { background: var(--marine); color: #fff; padding: 3.5rem 0; text-align: center; }
+.site-cta p { color: #D3DAE6; }
+.site-cta .site-hero-actions { justify-content: center; }
 
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
-    }
-
-.darker-border-checkbox.form-check-input {
-    border-color: #929292;
+/* ----- Boutons, formulaires, messages ----- */
+.btn { display: inline-flex; align-items: center; gap: .4rem; padding: .65rem 1.2rem; border-radius: 8px; border: 1px solid transparent; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--marine); }
+.btn-or { background: var(--or); color: var(--marine); }
+.btn-contour { background: transparent; color: #fff; border-color: #fff; }
+.site-champ { margin-bottom: 1rem; }
+.site-champ label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.site-champ input[type=text], .site-champ input:not([type]), .site-champ select, .site-champ textarea {
+    width: 100%; padding: .6rem .75rem; border: 1px solid var(--bordure); border-radius: 8px; font: inherit; background: var(--surface);
 }
+.site-champ .site-case { font-weight: 400; display: flex; gap: .5rem; align-items: center; }
+.alert { padding: 1rem 1.25rem; border-radius: 8px; margin-bottom: 1rem; }
+.alert-success { background: var(--succes-fond); color: var(--succes); }
+.alert-danger { background: var(--danger-fond); color: var(--danger); }
+.alert-warning { background: var(--alerte-fond); color: var(--alerte); }
+.site-code-suivi { font-family: Consolas, monospace; font-size: 1.3rem; letter-spacing: .1em; }
+.validation-message { color: var(--danger); }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}
+/* ----- Pied de page ----- */
+.site-footer { background: var(--marine); color: #D3DAE6; padding: 3rem 0 1.5rem; margin-top: 0; }
+.site-footer a { color: #D3DAE6; }
+.site-footer h4 { color: #fff; margin: 0 0 .75rem; }
+.site-footer-grid { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.site-footer-muted { color: #94A0B6; }
+.site-footer-links { list-style: none; padding: 0; margin: 0; }
+.site-footer-links li { margin-bottom: .35rem; }
+.site-footer-bottom { border-top: 1px solid var(--marine-2); margin-top: 2rem; padding-top: 1rem; font-size: .9rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }

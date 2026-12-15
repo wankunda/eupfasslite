@@ -1,4 +1,292 @@
 @page "/prestations/plaintes"
+@inject ServicePlaintesPoste Plaintes
+@inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+
+@*
+    Registre des plaintes : celles déposées sur le site (reçues par la synchronisation) et celles saisies par un agent.
+    Circuit : Reçue → En cours / Escaladée → Réponse donnée → Clôturée (ou Annulée avec un motif). La réponse au plaignant
+    est visible sur le site avec son numéro et son code de suivi ; la décision interne ne l'est jamais.
+*@
 
 <h1>Plaintes</h1>
-<p>Rubrique à construire (voir docs/ARCHITECTURE.md, « Ajouter une action »).</p>
+
+@if (!Session.APermission(CatalogueDroits.Achat.TraiterPlainte))
+{
+    <p class="alerte">Vous n'avez pas la permission de traiter les plaintes.</p>
+    return;
+}
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <label>Afficher
+        <select @bind="_filtre">
+            <option value="ouvertes">Plaintes ouvertes</option>
+            <option value="hors-delai">Hors délai</option>
+            <option value="toutes">Toutes</option>
+        </select>
+    </label>
+    <button @onclick="NouvellePlainte">Saisir une plainte</button>
+</div>
+
+@if (_saisie is not null)
+{
+    <div class="formulaire">
+        <strong>@(_saisie.Existante is null ? "Nouvelle plainte" : $"Fiche de la plainte {NumeroAffiche(_saisie.Existante)}")</strong>
+        @if (_saisie.Existante is not { Canal: CanalPlainte.SiteWeb })
+        {
+            <label>Reçue le <input type="date" @bind="_saisie.DateReception" /></label>
+            <label>Canal
+                <select @bind="_saisie.Canal">
+                    @foreach (var c in Enum.GetValues<CanalPlainte>().Where(c => c != CanalPlainte.SiteWeb)) { <option value="@c">@ReglesPlaintes.Libelle(c)</option> }
+                </select>
+            </label>
+        }
+        <label>Catégorie
+            <select @bind="_saisie.Categorie">
+                @foreach (var c in Enum.GetValues<CategoriePlainte>().Where(c => Plaintes.VoitSensibles || !ReglesPlaintes.EstSensible(c)))
+                {
+                    <option value="@c">@ReglesPlaintes.Libelle(c)</option>
+                }
+            </select>
+        </label>
+        <label>Plaignant
+            <select @bind="_saisie.TypePlaignant">
+                @foreach (var t in Enum.GetValues<TypePlaignant>().Where(t => t != TypePlaignant.Anonyme)) { <option value="@t">@ReglesPlaintes.Libelle(t)</option> }
+            </select>
+        </label>
+        <label>Gravité
+            <select @bind="_saisie.Gravite">
+                @foreach (var g in Enum.GetValues<GravitePlainte>()) { <option value="@g">@ReglesPlaintes.Libelle(g)</option> }
+            </select>
+        </label>
+        <label>Structure concernée
+            <select @bind="_saisie.IdStructure">
+                <option value="">(aucune : entité écrite à la main)</option>
+                @foreach (var s in _structures) { <option value="@s.Id">@s.Nom</option> }
+            </select>
+        </label>
+        @if (_saisie.IdStructure is null)
+        {
+            <label>Entité concernée <input @bind="_saisie.EntiteLibre" /></label>
+        }
+        <label>Province ou zone (facultatif) <input @bind="_saisie.Province" /></label>
+        <label>Description <textarea rows="5" @bind="_saisie.Description"></textarea></label>
+        <label><input type="checkbox" @bind="_saisie.Anonyme" /> Le plaignant reste anonyme</label>
+        @if (!_saisie.Anonyme)
+        {
+            <label>Nom du plaignant <input @bind="_saisie.Nom" /></label>
+            <label>Contact (téléphone, e-mail) <input @bind="_saisie.Contact" /></label>
+        }
+        <label>Observations internes <textarea rows="2" @bind="_saisie.Observations"></textarea></label>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="() => _saisie = null">Annuler</button>
+        </div>
+    </div>
+}
+
+@if (_plaintes is null)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Numéro</th><th>Reçue le</th><th>Canal</th><th>Catégorie</th><th>Entité</th><th>Gravité</th><th>Statut</th><th>Réponse avant</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var p in Filtrees)
+            {
+                <tr>
+                    <td>@NumeroAffiche(p)</td>
+                    <td>@p.DateReception.ToString("dd/MM/yyyy")</td>
+                    <td>@ReglesPlaintes.Libelle(p.Canal)</td>
+                    <td>@ReglesPlaintes.Libelle(p.Categorie)</td>
+                    <td>@(p.IdStructure is { } id ? _structures.FirstOrDefault(s => s.Id == id)?.Nom : p.EntiteLibre)</td>
+                    <td>@ReglesPlaintes.Libelle(p.Gravite)</td>
+                    <td>@ReglesPlaintes.Libelle(p.Statut)</td>
+                    <td>
+                        @p.DateLimiteReponse.ToString("dd/MM/yyyy")
+                        @if (ReglesPlaintes.HorsDelai(p, Plaintes.Aujourdhui))
+                        {
+                            <span class="badge rouge">hors délai</span>
+                        }
+                    </td>
+                    <td><button class="secondaire" @onclick="() => Ouvrir(p)">Ouvrir</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_ouverte is { } o)
+{
+    <h2>Plainte @NumeroAffiche(o)</h2>
+    <p style="white-space: pre-line">@o.Description</p>
+    <p>
+        @ReglesPlaintes.Libelle(o.TypePlaignant)
+        @if (!o.Anonyme)
+        {
+            <span> · @o.NomPlaignant · @o.ContactPlaignant</span>
+        }
+        @if (o.Province is not null)
+        {
+            <span> · @o.Province</span>
+        }
+    </p>
+    @if (o.MotifStatut is not null)
+    {
+        <p>Dernier motif : @o.MotifStatut</p>
+    }
+    @if (o.ReponseAuPlaignant is not null)
+    {
+        <p>Réponse au plaignant (@o.DateReponse?.ToString("dd/MM/yyyy")) : @o.ReponseAuPlaignant</p>
+    }
+    @if (o.Decision is not null)
+    {
+        <p>Décision interne : @o.Decision</p>
+    }
+    @if (o.Statut is StatutPlainte.Cloturee && o.PlaignantSatisfait is { } satisfait)
+    {
+        <p>Plaignant satisfait : @(satisfait ? "oui" : "non")</p>
+    }
+
+    <div class="actions">
+        @if (o.Statut is not (StatutPlainte.Cloturee or StatutPlainte.Annulee))
+        {
+            <button class="secondaire" @onclick="() => Modifier(o)">Modifier la fiche</button>
+        }
+        @foreach (var s in ReglesPlaintes.Transitions(o.Statut))
+        {
+            <button class="secondaire" @onclick="() => PreparerChangement(s)">@ReglesPlaintes.Libelle(s)</button>
+        }
+    </div>
+
+    @if (_changement is not null)
+    {
+        <div class="formulaire">
+            <strong>Passer à « @ReglesPlaintes.Libelle(_changement.Statut) »</strong>
+            @if (_changement.Statut is StatutPlainte.Annulee or StatutPlainte.Escaladee || o.Statut == StatutPlainte.ReponseDonnee && _changement.Statut != StatutPlainte.Cloturee)
+            {
+                <label>Motif <input @bind="_changement.Motif" /></label>
+            }
+            @if (_changement.Statut == StatutPlainte.ReponseDonnee)
+            {
+                <label>Date de la réponse <input type="date" @bind="_changement.DateReponse" /></label>
+                <label>Réponse au plaignant (visible sur le site) <textarea rows="3" @bind="_changement.Reponse"></textarea></label>
+                <label>Décision interne <textarea rows="2" @bind="_changement.Decision"></textarea></label>
+            }
+            @if (_changement.Statut == StatutPlainte.Cloturee)
+            {
+                <label>Le plaignant est-il satisfait ?
+                    <select @bind="_changement.Satisfait">
+                        <option value="">Ne sait pas</option>
+                        <option value="true">Oui</option>
+                        <option value="false">Non</option>
+                    </select>
+                </label>
+            }
+            <div class="actions">
+                <button @onclick="ChangerStatutAsync">Confirmer</button>
+                <button class="secondaire" @onclick="() => _changement = null">Annuler</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<Plainte>? _plaintes;
+    private List<Structure> _structures = [];
+    private string _filtre = "ouvertes";
+    private FormulairePlainte? _saisie;
+    private Plainte? _ouverte;
+    private FormulaireChangement? _changement;
+    private string? _message;
+    private bool _succes;
+
+    /// <summary>Champs modifiables du formulaire, transformés en SaisiePlainte à l'envoi.</summary>
+    private sealed class FormulairePlainte
+    {
+        public Plainte? Existante { get; init; }
+        public Guid Id { get; init; } = Guid.CreateVersion7();
+        public DateOnly? DateReception { get; set; }
+        public CanalPlainte Canal { get; set; } = CanalPlainte.Telephone;
+        public CategoriePlainte Categorie { get; set; }
+        public TypePlaignant TypePlaignant { get; set; }
+        public GravitePlainte Gravite { get; set; } = GravitePlainte.Moyenne;
+        public Guid? IdStructure { get; set; }
+        public string? EntiteLibre { get; set; }
+        public string? Province { get; set; }
+        public string Description { get; set; } = "";
+        public bool Anonyme { get; set; }
+        public string? Nom { get; set; }
+        public string? Contact { get; set; }
+        public string? Observations { get; set; }
+    }
+
+    private sealed class FormulaireChangement
+    {
+        public StatutPlainte Statut { get; init; }
+        public string? Motif { get; set; }
+        public DateOnly? DateReponse { get; set; }
+        public string? Reponse { get; set; }
+        public string? Decision { get; set; }
+        public bool? Satisfait { get; set; }
+    }
+
+    private IEnumerable<Plainte> Filtrees => _filtre switch
+    {
+        "ouvertes" => _plaintes!.Where(p => p.Statut is not (StatutPlainte.Cloturee or StatutPlainte.Annulee)),
+        "hors-delai" => _plaintes!.Where(p => ReglesPlaintes.HorsDelai(p, Plaintes.Aujourdhui)),
+        _ => _plaintes!,
+    };
+
+    private static string NumeroAffiche(Plainte p) => string.IsNullOrEmpty(p.Numero) ? "(numéro à la synchronisation)" : p.Numero;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structures = await Socle.ListerAsync<Structure>();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _plaintes = await Plaintes.ListerAsync();
+        _ouverte = _ouverte is null ? null : _plaintes.FirstOrDefault(p => p.Id == _ouverte.Id);
+    }
+
+    private void NouvellePlainte() => (_saisie, _ouverte) = (new FormulairePlainte { DateReception = Plaintes.Aujourdhui }, null);
+
+    private void Ouvrir(Plainte p) => (_ouverte, _changement, _saisie) = (p, null, null);
+
+    private void Modifier(Plainte p) => _saisie = new FormulairePlainte
+    {
+        Existante = p, Id = p.Id, DateReception = p.DateReception, Canal = p.Canal, Categorie = p.Categorie,
+        TypePlaignant = p.TypePlaignant == TypePlaignant.Anonyme ? TypePlaignant.Autre : p.TypePlaignant, Gravite = p.Gravite,
+        IdStructure = p.IdStructure, EntiteLibre = p.EntiteLibre, Province = p.Province, Description = p.Description, Anonyme = p.Anonyme,
+        Nom = p.NomPlaignant, Contact = p.ContactPlaignant, Observations = p.Observations,
+    };
+
+    private void PreparerChangement(StatutPlainte s) => _changement = new FormulaireChangement { Statut = s, DateReponse = Plaintes.Aujourdhui };
+
+    private async Task EnregistrerAsync()
+    {
+        var f = _saisie!;
+        var refus = await Plaintes.EnregistrerAsync(new SaisiePlainte(f.Id, f.DateReception, f.Canal, f.Categorie, f.TypePlaignant, f.Gravite,
+            f.IdStructure, f.EntiteLibre, f.Province, f.Description, f.Anonyme, f.Nom, f.Contact, f.Observations));
+        (_message, _succes) = (refus ?? "Plainte enregistrée sur ce poste. Elle recevra son numéro à la prochaine synchronisation.", refus is null);
+        if (refus is null) { _saisie = null; await ChargerAsync(); }
+    }
+
+    private async Task ChangerStatutAsync()
+    {
+        var c = _changement!;
+        var refus = await Plaintes.ChangerStatutAsync(new ChangementStatutPlainte(_ouverte!.Id, c.Statut, c.Motif, c.DateReponse, c.Decision, c.Reponse, c.Satisfait));
+        (_message, _succes) = (refus ?? "Statut changé sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { _changement = null; await ChargerAsync(); }
+    }
+}

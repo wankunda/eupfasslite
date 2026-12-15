@@ -73,6 +73,10 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
         modelBuilder.Entity<Facture>().HasMany(f => f.Dossiers).WithOne().HasForeignKey(d => d.IdFacture);
         modelBuilder.Entity<Mission>().HasMany(m => m.Participants).WithOne().HasForeignKey(p => p.IdMission);
         modelBuilder.Entity<OperationTraitee>().HasKey(o => o.OperationId);
+        // Le numéro d'une plainte est unique : deux dépôts simultanés ne peuvent pas prendre le même
+        modelBuilder.Entity<Plainte>().HasIndex(p => p.Numero).IsUnique();
+        modelBuilder.Entity<Plainte>().Property(p => p.Numero).HasMaxLength(20);
+        modelBuilder.Entity<Plainte>().Property(p => p.CodeSuiviEmpreinte).HasMaxLength(64);
 
         modelBuilder.Entity<PosteTravail>().Property(p => p.Nom).HasMaxLength(200);
         modelBuilder.Entity<JetonRenouvellement>(j =>

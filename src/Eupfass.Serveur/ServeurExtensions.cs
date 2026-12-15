@@ -62,7 +62,13 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireConfirmerPerformance>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerMission>();
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutMission>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerPlainte>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutPlainte>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
+
+        // Site public : plaintes déposées sans compte
+        services.AddScoped<ServicePlaintesPubliques>();
+        services.AddSingleton<LimiteurDepots>();
 
         // Tables envoyées aux postes (une ligne par table)
         services.AddScoped<ISourceSynchro, SourceSynchro<Projet>>();
