@@ -34,7 +34,7 @@ public static class ConstantesConnexion
     public const string TypePoste = "poste";
 
     /// <summary>Nom du rôle créé au premier démarrage, qui a toutes les permissions.</summary>
-    public const string RoleAdministrateur = "Administrateur";
+    public const string RoleAdministrateur = Administration.ReglesAdministration.RoleAdministrateur;
 }
 
 /// <summary>Message d'erreur renvoyé par l'API, prêt à être affiché tel quel à l'utilisateur.</summary>

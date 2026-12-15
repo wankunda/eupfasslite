@@ -1,9 +1,34 @@
 @inherits LayoutComponentBase
 
-@* Layout du module Administration. *@
+@* Layout du module Administration. Les liens n'apparaissent que si l'on a la permission correspondante. *@
 <CadreModule Titre="Administration" ClasseModule="module-admin" Permission="@CatalogueDroits.Admin.Acceder">
     <Menu>
-        <NavLink href="administration" Match="NavLinkMatch.All">Permissions</NavLink>
+        <NavLink href="administration" Match="NavLinkMatch.All">Vue d'ensemble</NavLink>
+        @if (Session.APermission(CatalogueDroits.Admin.GererComptes))
+        {
+            <NavLink href="administration/comptes">Comptes</NavLink>
+        }
+        @if (Session.APermission(CatalogueDroits.Admin.GererRoles))
+        {
+            <NavLink href="administration/roles">Rôles et permissions</NavLink>
+        }
+        @if (Session.APermission(CatalogueDroits.Admin.GererPostes))
+        {
+            <NavLink href="administration/postes">Postes</NavLink>
+        }
+        @if (Session.APermission(CatalogueDroits.Admin.GererDonneesSocle))
+        {
+            <NavLink href="administration/projets">Projets</NavLink>
+            <NavLink href="administration/zones">Zones de santé</NavLink>
+            <NavLink href="administration/structures">Structures</NavLink>
+            <NavLink href="administration/succursales">Succursales</NavLink>
+            <NavLink href="administration/agents">Agents</NavLink>
+            <NavLink href="administration/import">Import Excel</NavLink>
+        }
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>
+
+@code {
+    [Inject] private SessionPoste Session { get; set; } = default!;
+}

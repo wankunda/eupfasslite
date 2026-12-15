@@ -1,0 +1,84 @@
+@page "/administration/import"
+@inject ImportSocle Import
+@inject ServiceSoclePoste Socle
+
+@*
+    Import Excel du socle, en deux temps : 1) lire et montrer ce qui sera fait ; 2) confirmer.
+    Ordre conseillé : projets, zones de santé, succursales, puis structures et agents
+    (qui font référence aux trois premiers par leur nom).
+*@
+
+<h1>Import Excel</h1>
+
+<div class="formulaire">
+    <label>Que contient le fichier ?
+        <select @bind="_type">
+            @foreach (var type in ImportSocle.Colonnes.Keys)
+            {
+                <option value="@type">@type</option>
+            }
+        </select>
+    </label>
+    <p>
+        Première feuille, titres en ligne 1 : <strong>@string.Join(", ", ImportSocle.Colonnes[_type])</strong>.
+        Une ligne dont le nom existe déjà modifie la ligne existante (pas de doublon).
+    </p>
+    @* InputFile : le sélecteur de fichier de Blazor. On lit le fichier dans OnChange. *@
+    <InputFile OnChange="LireAsync" accept=".xlsx" />
+</div>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+@if (_resultat is not null)
+{
+    @if (_resultat.Erreurs.Count > 0)
+    {
+        <h2>Lignes refusées (@_resultat.Erreurs.Count)</h2>
+        <ul>
+            @foreach (var erreur in _resultat.Erreurs) { <li>@erreur</li> }
+        </ul>
+    }
+
+    <h2>Lignes prêtes (@_resultat.Lignes.Count)</h2>
+    <ul>
+        @foreach (var ligne in _resultat.Lignes.Take(50)) { <li>@ServiceSoclePoste.NomAffiche(ligne)</li> }
+    </ul>
+    @if (_resultat.Lignes.Count > 50) { <p>... et @(_resultat.Lignes.Count - 50) autres.</p> }
+
+    <button @onclick="ConfirmerAsync" disabled="@(_resultat.Lignes.Count == 0)">Enregistrer ces @_resultat.Lignes.Count lignes</button>
+}
+
+@code {
+    private string _type = ImportSocle.Colonnes.Keys.First();
+    private ResultatImport? _resultat;
+    private string? _message;
+    private bool _succes;
+
+    private async Task LireAsync(InputFileChangeEventArgs e)
+    {
+        _message = null;
+        // ClosedXML a besoin d'un flux « rembobinable » : on copie le fichier en mémoire (10 Mo maximum)
+        using var memoire = new MemoryStream();
+        await e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024).CopyToAsync(memoire);
+        memoire.Position = 0;
+        try
+        {
+            _resultat = await Import.LireAsync(_type, memoire);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _resultat = null;
+            (_message, _succes) = ("Fichier illisible : est-ce bien un fichier Excel (.xlsx) ?", false);
+        }
+    }
+
+    private async Task ConfirmerAsync()
+    {
+        var nombre = await Socle.ImporterAsync(_resultat!.Lignes);
+        (_message, _succes) = ($"{nombre} ligne(s) enregistrée(s) sur ce poste. Envoi au serveur à la prochaine synchronisation.", true);
+        _resultat = null;
+    }
+}

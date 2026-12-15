@@ -1,0 +1,93 @@
+@page "/administration/agents"
+@inject ServiceSoclePoste Socle
+
+@*
+    Agents (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
+    puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
+*@
+
+<h1>Agents</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<button @onclick="() => _saisie = new Agent()">Nouvel agent</button>
+
+@if (_saisie is not null)
+{
+    <div class="formulaire">
+        <label>Nom complet <input @bind="_saisie.NomComplet" /></label>
+        <label>Fonction <input @bind="_saisie.Fonction" /></label>
+        <label>Succursale
+            <select @bind="_saisie.IdSuccursale">
+                <option value="">(aucune)</option>
+                @foreach (var s in _succursales) { <option value="@s.Id">@s.Nom</option> }
+            </select>
+        </label>
+        <label><span><input type="checkbox" @bind="_saisie.EstActif" /> Agent actif</span></label>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Nom complet</th><th>Fonction</th><th>Succursale</th><th>État</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var e in _lignes)
+        {
+            <tr>
+                <td>@e.NomComplet</td><td>@e.Fonction</td><td>@Nom(_succursales, e.IdSuccursale)</td><td>@(e.EstActif ? "Actif" : "Inactif")</td>
+                <td class="actions">
+                    <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
+                    <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<Agent> _lignes = [];
+    private Agent? _saisie;
+    private string? _message;
+    private bool _succes;
+    private List<Succursale> _succursales = [];
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
+        // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
+        _lignes = await Socle.ListerAsync<Agent>();
+        _succursales = await Socle.ListerAsync<Succursale>();
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var refus = await Socle.EnregistrerAsync(_saisie!);
+        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { _saisie = null; await ChargerAsync(); }
+    }
+
+    private async Task AnnulerAsync()
+    {
+        _saisie = null;
+        await ChargerAsync(); // oublie les changements faits dans le formulaire
+    }
+
+    private async Task SupprimerAsync(Agent e)
+    {
+        var refus = await Socle.SupprimerAsync<Agent>(e.Id);
+        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
+        await ChargerAsync();
+    }
+
+    /// <summary>Le nom affiché pour un lien (Id) vers une autre table.</summary>
+    private static string Nom(IEnumerable<Entite> liste, Guid? id) =>
+        id is null ? "" : liste.FirstOrDefault(e => e.Id == id) is { } e ? ServiceSoclePoste.NomAffiche(e) : "?";
+}

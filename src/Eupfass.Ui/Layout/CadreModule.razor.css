@@ -16,3 +16,23 @@
 .menu ::deep a { color: #374151; text-decoration: none; padding: 6px 10px; border-radius: 6px; }
 .menu ::deep a.active { background: color-mix(in srgb, var(--accent) 12%, white); color: var(--accent); font-weight: 600; }
 .contenu { flex: 1; padding: 24px; }
+
+/* Éléments communs des écrans (tableaux, formulaires, messages). « ::deep » : s'applique aux pages
+   affichées dans le cadre, pas seulement au cadre lui-même. */
+.contenu ::deep table { border-collapse: collapse; width: 100%; background: white; margin: 12px 0; }
+.contenu ::deep th, .contenu ::deep td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e7eb; }
+.contenu ::deep th { background: #f9fafb; font-weight: 600; }
+.contenu ::deep .formulaire { background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 12px 0; display: grid; gap: 10px; max-width: 620px; }
+.contenu ::deep .formulaire label { display: grid; gap: 4px; font-weight: 600; }
+.contenu ::deep input:not([type=checkbox]), .contenu ::deep select { padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+.contenu ::deep button { padding: 7px 14px; border: 1px solid var(--accent); background: var(--accent); color: white; border-radius: 6px; cursor: pointer; font: inherit; }
+.contenu ::deep button.secondaire { background: white; color: var(--accent); }
+.contenu ::deep button:disabled { opacity: 0.5; cursor: default; }
+.contenu ::deep .actions { display: flex; gap: 8px; }
+.contenu ::deep .alerte { padding: 10px 12px; border-radius: 6px; background: #fef3c7; border: 1px solid #f59e0b; }
+.contenu ::deep .succes { padding: 10px 12px; border-radius: 6px; background: #dcfce7; border: 1px solid #22c55e; }
+.contenu ::deep .badge { padding: 2px 8px; border-radius: 10px; font-size: 0.85em; background: #e5e7eb; }
+.contenu ::deep .badge.vert { background: #dcfce7; }
+.contenu ::deep .badge.rouge { background: #fee2e2; }
+.contenu ::deep .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; font-weight: normal; }
+.contenu ::deep .cases label { display: flex; gap: 6px; font-weight: normal; }

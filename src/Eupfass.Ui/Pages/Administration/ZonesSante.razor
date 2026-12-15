@@ -1,0 +1,80 @@
+@page "/administration/zones"
+@inject ServiceSoclePoste Socle
+
+@*
+    Zones de santé (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
+    puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
+*@
+
+<h1>Zones de santé</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<button @onclick="() => _saisie = new ZoneSante()">Nouvelle zone</button>
+
+@if (_saisie is not null)
+{
+    <div class="formulaire">
+        <label>Nom <input @bind="_saisie.Nom" /></label>
+        <label>Province <input @bind="_saisie.Province" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Nom</th><th>Province</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var e in _lignes)
+        {
+            <tr>
+                <td>@e.Nom</td><td>@e.Province</td>
+                <td class="actions">
+                    <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
+                    <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<ZoneSante> _lignes = [];
+    private ZoneSante? _saisie;
+    private string? _message;
+    private bool _succes;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
+        // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
+        _lignes = await Socle.ListerAsync<ZoneSante>();
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var refus = await Socle.EnregistrerAsync(_saisie!);
+        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
+        if (refus is null) { _saisie = null; await ChargerAsync(); }
+    }
+
+    private async Task AnnulerAsync()
+    {
+        _saisie = null;
+        await ChargerAsync(); // oublie les changements faits dans le formulaire
+    }
+
+    private async Task SupprimerAsync(ZoneSante e)
+    {
+        var refus = await Socle.SupprimerAsync<ZoneSante>(e.Id);
+        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
+        await ChargerAsync();
+    }
+}

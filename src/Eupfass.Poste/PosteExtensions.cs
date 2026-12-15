@@ -6,6 +6,7 @@ using Eupfass.Domaine.Prestations.Missions;
 using Eupfass.Domaine.Prestations.Plaintes;
 using Eupfass.Domaine.Presence;
 using Eupfass.Poste.Donnees;
+using Eupfass.Poste.Modules.Administration;
 using Eupfass.Poste.Modules.Prestations;
 using Eupfass.Poste.Session;
 using Eupfass.Poste.Synchro;
@@ -24,6 +25,7 @@ public static class PosteExtensions
         var chaine = ChaineConnexionChiffree(cheminBase, cleBase);
         services.AddDbContext<BaseLocale>(options => options.UseSqlite(chaine));
         services.AddHttpClient<ClientSynchro>(http => http.BaseAddress = adresseServeur);
+        services.AddHttpClient<ClientAdministration>(http => http.BaseAddress = adresseServeur);
         services.AddHttpClient<ClientConnexion>(http =>
         {
             http.BaseAddress = adresseServeur;
@@ -57,6 +59,8 @@ public static class PosteExtensions
 
         services.AddScoped<MoteurSynchro>();
         services.AddScoped<ServiceFacturesPoste>();
+        services.AddScoped<ServiceSoclePoste>();
+        services.AddScoped<ImportSocle>();
 
         // Une ligne par table reçue du serveur (mêmes tables que ServeurExtensions)
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Projet>>();

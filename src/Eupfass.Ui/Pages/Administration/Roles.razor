@@ -1,0 +1,127 @@
+@page "/administration/roles"
+@inject ClientAdministration Api
+
+@*
+    Rôles et permissions. Un rôle = un nom + des cases cochées, groupées par module.
+    Les nouveaux droits arrivent sur les postes au prochain renouvellement du badge (15 minutes au plus).
+*@
+
+<h1>Rôles et permissions</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <button @onclick="() => _saisie = new SaisieRole()">Nouveau rôle</button>
+</div>
+
+@if (_saisie is not null)
+{
+    <div class="formulaire">
+        <h2>@(_saisie.Id is null ? "Nouveau rôle" : $"Modifier « {_saisie.Nom} »")</h2>
+        <label>Nom <input @bind="_saisie.Nom" /></label>
+        <label>Description <input @bind="_saisie.Description" /></label>
+
+        @foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre))
+        {
+            <label>@module.Nom</label>
+            <div class="cases">
+                @foreach (var permission in CatalogueDroits.Permissions.Where(p => p.Code.StartsWith(module.Code + ".")))
+                {
+                    <label>
+                        <input type="checkbox" checked="@_saisie.Permissions.Contains(permission.Code)"
+                               @onchange="e => Cocher(permission.Code, (bool)e.Value!)" />
+                        @permission.Libelle
+                    </label>
+                }
+            </div>
+        }
+
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="() => _saisie = null">Annuler</button>
+        </div>
+    </div>
+}
+
+@if (_roles is null)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Rôle</th><th>Description</th><th>Permissions</th><th>Comptes</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var role in _roles)
+            {
+                var estAdministrateur = role.Nom == ReglesAdministration.RoleAdministrateur;
+                <tr>
+                    <td>@role.Nom</td>
+                    <td>@role.Description</td>
+                    <td>@role.Permissions.Count</td>
+                    <td>@role.NombreComptes</td>
+                    <td class="actions">
+                        @if (!estAdministrateur)
+                        {
+                            <button class="secondaire" @onclick="() => Modifier(role)">Modifier</button>
+                            <button class="secondaire" @onclick="() => SupprimerAsync(role)">Supprimer</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<RoleResume>? _roles;
+    private SaisieRole? _saisie;
+    private string? _message;
+    private bool _succes;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        var resultat = await Api.ListerRolesAsync();
+        _roles = resultat.Valeur ?? [];
+        if (resultat.Erreur is not null) (_message, _succes) = (resultat.Erreur, false);
+    }
+
+    private void Modifier(RoleResume r) =>
+        _saisie = new SaisieRole { Id = r.Id, Nom = r.Nom, Description = r.Description, Permissions = r.Permissions.ToHashSet() };
+
+    private void Cocher(string code, bool coche)
+    {
+        if (coche) _saisie!.Permissions.Add(code); else _saisie!.Permissions.Remove(code);
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var refus = ReglesAdministration.RaisonRefusRole(_saisie!.Nom, _saisie.Permissions);
+        if (refus is not null) { (_message, _succes) = (refus, false); return; }
+
+        var demande = new DemandeRole(_saisie.Nom, _saisie.Description, _saisie.Permissions.ToList());
+        var resultat = _saisie.Id is { } id ? await Api.ModifierRoleAsync(id, demande) : await Api.CreerRoleAsync(demande);
+        (_message, _succes) = (resultat.Erreur ?? "Rôle enregistré.", resultat.EstReussi);
+        if (resultat.EstReussi) { _saisie = null; await ChargerAsync(); }
+    }
+
+    private async Task SupprimerAsync(RoleResume role)
+    {
+        var resultat = await Api.SupprimerRoleAsync(role.Id);
+        (_message, _succes) = (resultat.Erreur ?? $"Rôle « {role.Nom} » supprimé.", resultat.EstReussi);
+        await ChargerAsync();
+    }
+
+    private sealed class SaisieRole
+    {
+        public Guid? Id { get; set; }
+        public string Nom { get; set; } = "";
+        public string? Description { get; set; }
+        public HashSet<string> Permissions { get; set; } = [];
+    }
+}
