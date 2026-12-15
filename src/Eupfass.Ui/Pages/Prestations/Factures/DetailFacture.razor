@@ -1,6 +1,7 @@
 @page "/prestations/factures/{Id:guid}"
 @inject ServiceFacturesPoste Factures
 @inject SessionPoste Session
+@inject DocumentsFacturesPoste Documents
 
 @*
     LA page d'une facture, partagée par Vérification et Validation : les boutons affichés dépendent
@@ -84,6 +85,19 @@
         <div class="actions">
             <button @onclick="PayerAsync">Enregistrer le paiement</button>
         </div>
+    </div>
+}
+
+@* ---- Les documents PDF (une fois la facture vérifiée) ---- *@
+@if (_facture.Etat >= EtatFacture.Verifiee)
+{
+    <h2>Documents</h2>
+    <div class="actions">
+        @foreach (var type in Enum.GetValues<DocumentFacture>())
+        {
+            <button class="secondaire" disabled="@(SyntheseFactures.RaisonRefus(type, _facture.Etat) is not null)"
+                    @onclick="() => PdfAsync(type)">@SyntheseFactures.Titre(type)</button>
+        }
     </div>
 }
 
@@ -179,6 +193,13 @@
     private Task AnnulerValidationAsync() => ChangerEtatAsync(EtatFacture.Verifiee, "Validation annulée.");
     private Task EnregistrerAvanceAsync() => FaireAsync(Factures.SaisirAvanceAsync(Id, _avance), "Avance enregistrée.");
     private Task PayerAsync() => FaireAsync(Factures.PayerAsync(Id, _montantPaye, _datePaiement, _referencePaiement), "Paiement enregistré : facture payée.");
+
+    /// <summary>Fabrique le PDF et l'enregistre dans « Documents\EUPFASS Lite » ; affiche son chemin.</summary>
+    private async Task PdfAsync(DocumentFacture type)
+    {
+        var (chemin, refus) = await Documents.PdfAsync(Id, type);
+        (_message, _succes) = (refus ?? $"PDF enregistré : {chemin}", refus is null);
+    }
 
     private Task ChangerEtatAsync(EtatFacture vers, string reussite) => FaireAsync(Factures.ChangerEtatAsync(Id, vers), reussite);
 

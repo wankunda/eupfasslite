@@ -14,6 +14,7 @@
   <ItemGroup>
     <!-- SQLite pour EF Core SANS moteur fourni : on fournit SQLCipher, qui chiffre tout le fichier (comme la Suite) -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.16" />
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <!-- Lecture des fichiers Excel (import du socle). Licence MIT, comme dans la Suite -->

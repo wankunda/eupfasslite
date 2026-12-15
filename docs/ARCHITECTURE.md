@@ -338,7 +338,11 @@ Points à retenir :
      met l'opération `ImporterFacture` en file. **Tout ou rien** : une ligne en erreur et rien n'est importé.
   Le TP de chaque dossier vient **toujours des tarifs**, jamais du fichier (un fichier Excel se modifie
   facilement). La règle est partagée (`ReglesImportFactures.Preparer`) : le serveur la refait avec SES tarifs.
-- **Pas encore là** : les PDF et l'export Excel.
+- **Les documents** (page d'une facture, une fois vérifiée) : liste générale, urgences, indigents, PV de
+  vérification et, une fois validée, la facture avec le solde en lettres. Les calculs sont dans le Domaine
+  (`SyntheseFactures`, testés sans PDF) ; la mise en page dans le poste (`PdfFactures`, bibliothèque QuestPDF,
+  licence Community gratuite). **L'export Excel** (Validation et paiement) donne deux feuilles : factures et
+  dossiers. Tout est rangé dans « Documents\EUPFASS Lite ».
 
 ---
 
