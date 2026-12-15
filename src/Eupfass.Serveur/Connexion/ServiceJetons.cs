@@ -42,6 +42,8 @@ public sealed class ServiceJetons(IOptions<OptionsJetons> options, TimeProvider 
             new(ConstantesConnexion.TypePoste, idPoste.ToString()),
         };
         claims.AddRange(permissions.Select(p => new Claim(ConstantesConnexion.TypePermission, p)));
+        if (utilisateur.DoitChangerMotDePasse)
+            claims.Add(new Claim(ConstantesConnexion.TypeMotDePasseProvisoire, "1"));
 
         var description = new SecurityTokenDescriptor
         {

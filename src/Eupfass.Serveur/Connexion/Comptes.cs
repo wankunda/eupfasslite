@@ -17,6 +17,12 @@ public class Utilisateur : IdentityUser<Guid>
 
     /// <summary>Un compte désactivé ne peut plus se connecter (on ne supprime jamais un compte).</summary>
     public bool EstActif { get; set; } = true;
+
+    /// <summary>
+    /// Vrai quand un administrateur a donné le mot de passe (création du compte ou oubli) :
+    /// l'utilisateur doit en choisir un nouveau à sa prochaine connexion.
+    /// </summary>
+    public bool DoitChangerMotDePasse { get; set; }
 }
 
 /// <summary>

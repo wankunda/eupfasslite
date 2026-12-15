@@ -539,6 +539,9 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.Property<DateTime>("DerniereConnexionEnLigne")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("DoitChangerMotDePasse")
+                        .HasColumnType("INTEGER");
+
                     b.Property<byte[]>("EmpreinteMotDePasse")
                         .HasColumnType("BLOB");
 

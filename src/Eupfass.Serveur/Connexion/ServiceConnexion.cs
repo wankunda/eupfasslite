@@ -93,6 +93,34 @@ public sealed class ServiceConnexion(
         return ResultatConnexionServeur.Reussie(await DonnerJetonsAsync(utilisateur, demande.IdPoste, ct));
     }
 
+    /// <summary>
+    /// L'utilisateur connecté choisit un nouveau mot de passe. Les anciens jetons de renouvellement sont
+    /// annulés (un autre poste resté connecté devra se reconnecter) et de nouveaux jetons sont donnés à ce poste.
+    /// </summary>
+    public async Task<ResultatConnexionServeur> ChangerMotDePasseAsync(Guid idUtilisateur, Guid idPoste,
+        DemandeChangementMotDePasse demande, CancellationToken ct = default)
+    {
+        var utilisateur = await comptes.FindByIdAsync(idUtilisateur.ToString());
+        if (utilisateur is null || !utilisateur.EstActif)
+            return ResultatConnexionServeur.Refusee(MotifRefus.Identifiants, MessageIdentifiants);
+        if (demande.Ancien == demande.Nouveau)
+            return ResultatConnexionServeur.Refusee(MotifRefus.Identifiants, "Le nouveau mot de passe doit être différent de l'ancien.");
+
+        var resultat = await comptes.ChangePasswordAsync(utilisateur, demande.Ancien, demande.Nouveau);
+        if (!resultat.Succeeded)
+            return ResultatConnexionServeur.Refusee(MotifRefus.Identifiants, resultat.Errors.Any(e => e.Code == "PasswordMismatch")
+                ? "Mot de passe actuel incorrect."
+                : TraductionIdentity.Traduire(resultat));
+
+        utilisateur.DoitChangerMotDePasse = false;
+        await comptes.UpdateAsync(utilisateur);
+
+        var maintenant = horloge.GetUtcNow().UtcDateTime;
+        await db.JetonsRenouvellement.Where(j => j.IdUtilisateur == idUtilisateur && j.UtiliseLe == null)
+            .ForEachAsync(j => j.UtiliseLe = maintenant, ct);
+        return ResultatConnexionServeur.Reussie(await DonnerJetonsAsync(utilisateur, idPoste, ct));
+    }
+
     /// <summary>Les permissions d'un utilisateur = toutes celles de ses rôles, sans doublon.</summary>
     public async Task<List<string>> LirePermissionsAsync(Guid idUtilisateur, CancellationToken ct = default) =>
         await (from lien in db.UserRoles
@@ -139,6 +167,7 @@ public sealed class ServiceConnexion(
         });
         await db.SaveChangesAsync(ct);
 
-        return new ReponseConnexion(badge, expireLe, renouvellement, utilisateur.Id, utilisateur.NomComplet, permissions);
+        return new ReponseConnexion(badge, expireLe, renouvellement, utilisateur.Id, utilisateur.NomComplet, permissions,
+            utilisateur.DoitChangerMotDePasse);
     }
 }

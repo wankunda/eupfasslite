@@ -14,6 +14,8 @@ public sealed record DemandeRenouvellement(string JetonRenouvellement, Guid IdPo
 /// </summary>
 /// <param name="Jeton">Le « badge » JWT, valable peu de temps, à joindre à chaque appel de l'API.</param>
 /// <param name="JetonExpireLe">Date (UTC) après laquelle il faut demander un nouveau badge.</param>
+/// <param name="DoitChangerMotDePasse">Vrai si le mot de passe est provisoire (donné par un administrateur) :
+/// l'utilisateur doit en choisir un nouveau avant de travailler.</param>
 /// <param name="JetonRenouvellement">Sert à obtenir un nouveau badge sans retaper le mot de passe.
 /// Il ne sert qu'une fois : chaque renouvellement en donne un nouveau.</param>
 public sealed record ReponseConnexion(
@@ -22,7 +24,11 @@ public sealed record ReponseConnexion(
     string JetonRenouvellement,
     Guid IdUtilisateur,
     string NomComplet,
-    List<string> Permissions);
+    List<string> Permissions,
+    bool DoitChangerMotDePasse = false);
+
+/// <summary>L'utilisateur connecté change son propre mot de passe (obligatoire après un mot de passe provisoire).</summary>
+public sealed record DemandeChangementMotDePasse(string Ancien, string Nouveau);
 
 /// <summary>Noms partagés entre le serveur (qui écrit le jeton) et le poste.</summary>
 public static class ConstantesConnexion
@@ -32,6 +38,12 @@ public static class ConstantesConnexion
 
     /// <summary>Type de claim qui porte l'identifiant du poste.</summary>
     public const string TypePoste = "poste";
+
+    /// <summary>
+    /// Claim présente dans le badge tant que le mot de passe est provisoire : ce badge ne sert alors
+    /// qu'à changer le mot de passe (synchro et administration refusées).
+    /// </summary>
+    public const string TypeMotDePasseProvisoire = "mdp_provisoire";
 
     /// <summary>Nom du rôle créé au premier démarrage, qui a toutes les permissions.</summary>
     public const string RoleAdministrateur = Administration.ReglesAdministration.RoleAdministrateur;

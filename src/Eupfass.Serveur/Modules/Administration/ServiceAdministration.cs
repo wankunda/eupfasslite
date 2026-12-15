@@ -43,12 +43,13 @@ public sealed class ServiceAdministration(
                     ?? await RaisonRefusRolesAsync(demande.Roles);
         if (refus is not null) return refus;
 
-        var compte = new Utilisateur { UserName = demande.Identifiant.Trim(), NomComplet = demande.NomComplet.Trim() };
+        // Mot de passe donné par l'administrateur : l'utilisateur devra le changer à sa première connexion
+        var compte = new Utilisateur { UserName = demande.Identifiant.Trim(), NomComplet = demande.NomComplet.Trim(), DoitChangerMotDePasse = true };
         var resultat = await comptes.CreateAsync(compte, demande.MotDePasseProvisoire);
-        if (!resultat.Succeeded) return Traduire(resultat);
+        if (!resultat.Succeeded) return TraductionIdentity.Traduire(resultat);
 
         resultat = await comptes.AddToRolesAsync(compte, demande.Roles);
-        return resultat.Succeeded ? null : Traduire(resultat);
+        return resultat.Succeeded ? null : TraductionIdentity.Traduire(resultat);
     }
 
     /// <param name="idConnecte">L'administrateur qui fait la modification (lu dans son badge).</param>
@@ -68,7 +69,7 @@ public sealed class ServiceAdministration(
         var desactive = compte.EstActif && !demande.EstActif;
         compte.EstActif = demande.EstActif;
         var resultat = await comptes.UpdateAsync(compte);
-        if (!resultat.Succeeded) return Traduire(resultat);
+        if (!resultat.Succeeded) return TraductionIdentity.Traduire(resultat);
 
         await comptes.RemoveFromRolesAsync(compte, rolesActuels.Except(demande.Roles));
         await comptes.AddToRolesAsync(compte, demande.Roles.Except(rolesActuels));
@@ -87,8 +88,10 @@ public sealed class ServiceAdministration(
         // RemovePassword + AddPassword : Identity vérifie la force du nouveau mot de passe
         await comptes.RemovePasswordAsync(compte);
         var resultat = await comptes.AddPasswordAsync(compte, nouveau);
-        if (!resultat.Succeeded) return Traduire(resultat);
+        if (!resultat.Succeeded) return TraductionIdentity.Traduire(resultat);
 
+        compte.DoitChangerMotDePasse = true; // donné par l'administrateur : à changer à la prochaine connexion
+        await comptes.UpdateAsync(compte);
         await comptes.SetLockoutEndDateAsync(compte, null);
         await comptes.ResetAccessFailedCountAsync(compte);
         await AnnulerJetonsAsync(j => j.IdUtilisateur == id, ct); // les anciens postes devront se reconnecter
@@ -117,7 +120,7 @@ public sealed class ServiceAdministration(
 
         var role = new RoleUtilisateur { Name = demande.Nom.Trim(), Description = demande.Description };
         var resultat = await roles.CreateAsync(role);
-        if (!resultat.Succeeded) return Traduire(resultat);
+        if (!resultat.Succeeded) return TraductionIdentity.Traduire(resultat);
 
         foreach (var permission in demande.Permissions.Distinct())
             await roles.AddClaimAsync(role, new Claim(ConstantesConnexion.TypePermission, permission));
@@ -136,7 +139,7 @@ public sealed class ServiceAdministration(
         role.Name = demande.Nom.Trim();
         role.Description = demande.Description;
         var resultat = await roles.UpdateAsync(role);
-        if (!resultat.Succeeded) return Traduire(resultat);
+        if (!resultat.Succeeded) return TraductionIdentity.Traduire(resultat);
 
         // On compare l'ancienne et la nouvelle liste : on retire ce qui manque, on ajoute ce qui est nouveau
         var actuelles = (await roles.GetClaimsAsync(role)).Where(c => c.Type == ConstantesConnexion.TypePermission).ToList();
@@ -160,7 +163,7 @@ public sealed class ServiceAdministration(
             return "Ce rôle est encore donné à des comptes : retirez-le d'abord de ces comptes.";
 
         var resultat = await roles.DeleteAsync(role);
-        return resultat.Succeeded ? null : Traduire(resultat);
+        return resultat.Succeeded ? null : TraductionIdentity.Traduire(resultat);
     }
 
     // ---------------- Postes ----------------
@@ -201,17 +204,4 @@ public sealed class ServiceAdministration(
             .ForEachAsync(j => j.UtiliseLe = maintenant, ct);
         await db.SaveChangesAsync(ct);
     }
-
-    /// <summary>Les messages d'Identity sont en anglais : on traduit les plus courants.</summary>
-    private static string Traduire(IdentityResult resultat) => string.Join(" ", resultat.Errors.Select(e => e.Code switch
-    {
-        "DuplicateUserName" => "Cet identifiant est déjà pris.",
-        "DuplicateRoleName" => "Un rôle porte déjà ce nom.",
-        "PasswordTooShort" => "Le mot de passe doit faire au moins 8 caractères.",
-        "PasswordRequiresDigit" => "Le mot de passe doit contenir au moins un chiffre.",
-        "PasswordRequiresLower" => "Le mot de passe doit contenir au moins une minuscule.",
-        "PasswordRequiresUpper" => "Le mot de passe doit contenir au moins une majuscule.",
-        "InvalidUserName" => "L'identifiant contient des caractères non permis (lettres, chiffres, - . _ @ seulement).",
-        _ => e.Description,
-    }));
 }

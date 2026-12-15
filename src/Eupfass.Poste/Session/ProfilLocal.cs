@@ -26,6 +26,9 @@ public class ProfilLocal
 
     public DateTime DerniereConnexionEnLigne { get; set; }
 
+    /// <summary>Mot de passe provisoire pas encore changé : la connexion hors ligne est refusée.</summary>
+    public bool DoitChangerMotDePasse { get; set; }
+
     public IReadOnlySet<string> ListePermissions() =>
         Permissions.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
 }

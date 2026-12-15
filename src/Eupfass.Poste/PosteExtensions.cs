@@ -55,6 +55,7 @@ public static class PosteExtensions
         services.AddSingleton<JetonsSession>();
         services.AddScoped<IdentitePoste>();
         services.AddScoped<FournisseurBadge>();
+        services.AddScoped<ServiceMotDePasse>();
         services.AddScoped<IAuthentification, AuthentificationServeur>();
 
         services.AddScoped<MoteurSynchro>();

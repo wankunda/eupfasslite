@@ -16,8 +16,8 @@ public static class EndpointsSynchro
 {
     public static IEndpointRouteBuilder MapEndpointsSynchro(this IEndpointRouteBuilder routes)
     {
-        // RequireAuthorization : sans badge JWT valide, ASP.NET Core répond 401 avant même d'arriver ici.
-        var groupe = routes.MapGroup("/api/synchro").RequireAuthorization();
+        // Sans badge JWT valide, ASP.NET Core répond 401 avant même d'arriver ici (403 si mot de passe provisoire).
+        var groupe = routes.MapGroup("/api/synchro").RequireAuthorization(Politiques.Exiger());
 
         groupe.MapPost("/envoyer", async (DemandeEnvoi demande, ServiceSynchro synchro, HttpContext http, CancellationToken ct) =>
         {
