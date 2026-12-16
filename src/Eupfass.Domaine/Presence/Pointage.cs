@@ -21,6 +21,8 @@ public enum EtatJourAgent
     [Description("Pas encore arrivé")] NonArrive,
     [Description("Présent")] Present,
     [Description("Parti")] Parti,
+    /// <summary>Présent, mais sorti pendant le service (sortie sans retour) : calculé avec les sorties.</summary>
+    [Description("En sortie")] EnSortie,
 }
 
 /// <summary>

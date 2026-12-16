@@ -494,8 +494,23 @@ Les pointages (`Domaine/Presence/Pointage.cs`) :
 Le serveur se place à l'heure de Lubumbashi (UTC+2, la plus en avance de la RDC) pour juger « aujourd'hui » :
 il ne refuse jamais un pointage qu'un poste a pu noter honnêtement.
 
-À venir : absences, sorties et visites (partie 2), planning de garde et arbitrage des journées de moins de
-8 heures (partie 3).
+**Absences, sorties, visites (partie 2, `Domaine/Presence/Registre.cs`)** :
+- **Absences** : la RH (`PRES.SaisirAbsences`) les saisit, elles sont approuvées d'office. L'« absence non
+  justifiée » est notée par l'accueil à la clôture et attend la RH (`PRES.ApprouverAbsence`). On ne décide
+  jamais une absence qu'on a soi-même enregistrée ; un refus demande un commentaire ; une non justifiée
+  « requalifiée » (justificatif reçu) devient approuvée ; une absence approuvée s'annule encore.
+  Deux absences actives ne se chevauchent pas.
+- **Sorties** : notées depuis « Présences du jour » (l'agent doit être présent). Sortie de groupe : une sortie
+  par agent, même `IdGroupe`. Le **gardien ne sort pas** (fonction « gardien » ou « sentinelle »). Le retour
+  suit la règle « premier arrivé » : un retour déjà noté à une autre heure fait foi.
+- **Visites** : un visiteur reçu par un agent, arrivée puis départ (« premier arrivé » aussi).
+- **Absents du jour** : un agent en absence active ou en **mission de vérification approuvée** ce jour-là
+  n'est pas attendu.
+- **Clôturer la journée** (bouton de l'accueil) : départ noté pour les présents, sorties non revenues fermées
+  (« N'est jamais revenu »), absence non justifiée pour les agents attendus qui ne sont pas venus (sauf les
+  gardiens, qui suivent leur planning). Un aperçu est montré avant.
+
+À venir : planning de garde et arbitrage des journées de moins de 8 heures (partie 3).
 
 ## 6. L'injection de dépendances : un branchement par projet
 

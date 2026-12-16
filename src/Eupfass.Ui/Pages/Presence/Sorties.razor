@@ -1,0 +1,110 @@
+@page "/presence/sorties"
+@inject ServiceRegistrePoste Registre
+
+@*
+    Sorties d'agents pendant le service (registre de l'accueil) : les sorties en cours d'abord.
+    Une nouvelle sortie se note depuis « Présences du jour » (l'agent doit être présent). Ici : le retour, et la
+    correction par la RH (PRES.CorrigerPointages) d'une sortie notée par erreur, avec un motif.
+*@
+
+<h1>Sorties</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
+    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
+    <a href="presence/jour"><button class="secondaire">Noter une sortie (présences du jour)</button></a>
+</div>
+
+@if (_correction is not null)
+{
+    <div class="formulaire">
+        <strong>Corriger la sortie de @_correction.Agent (@_correction.Sortie.Jour.ToString("dd/MM/yyyy"))</strong>
+        <label>Départ <input type="time" @bind="_depart" /></label>
+        <label>Retour (vide = pas encore rentré) <input type="time" @bind="_retour" /></label>
+        <label>Motif (obligatoire) <input @bind="_motif" /></label>
+        <div class="actions">
+            <button @onclick="() => CorrigerAsync(false)">Corriger les heures</button>
+            <button class="danger" @onclick="() => CorrigerAsync(true)">Annuler la sortie</button>
+            <button class="secondaire" @onclick="() => _correction = null">Fermer</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Jour</th><th>Agent</th><th>Destination</th><th>Transport</th><th>Départ</th><th>Retour</th><th>Accompagné par</th><th>Observation</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var l in _lignes)
+        {
+            var s = l.Sortie;
+            <tr>
+                <td>@s.Jour.ToString("dd/MM/yyyy")</td>
+                <td>@l.Agent</td>
+                <td>@s.Destination</td>
+                <td>@s.MoyenTransport @s.Engin</td>
+                <td>@s.Depart.ToString("HH:mm")</td>
+                <td>@if (s.Retour is { } r) { @r.ToString("HH:mm") } else { <span class="badge orange">en cours</span> }</td>
+                <td>@s.Accompagnateur</td>
+                <td class="discret">@s.Observation</td>
+                <td>
+                    <div class="actions">
+                        @if (Registre.TientLeRegistre && s.Retour is null && s.Jour == Registre.Aujourdhui)
+                        {
+                            <button @onclick="() => RetourAsync(s)">Retour</button>
+                        }
+                        @if (Registre.PeutCorriger)
+                        {
+                            <button class="secondaire" @onclick="() => Ouvrir(l)">Corriger</button>
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<LigneSortie> _lignes = [];
+    private DateOnly _du, _au;
+    private string? _message;
+    private bool _succes;
+    private LigneSortie? _correction;
+    private TimeOnly _depart;
+    private TimeOnly? _retour;
+    private string _motif = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _au = Registre.Aujourdhui;
+        _du = _au.AddDays(-7);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync() => _lignes = await Registre.SortiesAsync(_du, _au);
+
+    private void Ouvrir(LigneSortie l)
+    {
+        _correction = l;
+        _depart = l.Sortie.Depart;
+        _retour = l.Sortie.Retour;
+        _motif = "";
+    }
+
+    private async Task RetourAsync(Sortie s) => await TerminerAsync(await Registre.NoterRetourAsync(s.Id), "Retour noté.");
+
+    private async Task CorrigerAsync(bool annuler)
+        => await TerminerAsync(await Registre.CorrigerSortieAsync(_correction!.Sortie.Id, annuler, _depart, _retour, _motif),
+            annuler ? "Sortie annulée." : "Sortie corrigée.");
+
+    private async Task TerminerAsync(string? refus, string succes)
+    {
+        _succes = refus is null;
+        _message = refus ?? succes;
+        if (refus is null) _correction = null;
+        await ChargerAsync();
+    }
+}

@@ -1,10 +1,14 @@
 @page "/presence/jour"
 @inject ServicePresencePoste Presence
+@inject ServiceRegistrePoste Registre
 
 @*
     Présences du jour (écran « gardien » de la Suite). Décision du 16/12/2026 : c'est l'accueil qui tient le
-    registre. Le compte qui a la permission PRES.Pointer choisit l'agent et clique « Arrivée » ou « Départ » :
-    l'heure notée est celle du poste, même hors ligne. Le gardien est pointé comme les autres agents.
+    registre (permission PRES.Pointer). Depuis la liste, il note les arrivées et départs, les sorties et
+    retours, et les visiteurs reçus par un agent. L'heure notée est celle du poste, même hors ligne.
+    Les agents absents ou en mission (sans pointage) sont dans « Absents du jour », en lecture seule.
+    Le soir, « Clôturer la journée » note le départ des présents, ferme les sorties non revenues et note une
+    absence non justifiée pour les agents attendus qui ne sont pas venus (les gardiens suivent leur planning).
 *@
 
 <h1>Présences du jour</h1>
@@ -24,9 +28,76 @@
         <option value="">Tous les états</option>
         <option value="@EtatJourAgent.NonArrive">Pas encore arrivés</option>
         <option value="@EtatJourAgent.Present">Présents</option>
+        <option value="@EtatJourAgent.EnSortie">En sortie</option>
         <option value="@EtatJourAgent.Parti">Partis</option>
     </select>
+    @if (Registre.TientLeRegistre)
+    {
+        <button class="secondaire" @onclick="OuvrirClotureAsync">Clôturer la journée</button>
+    }
 </div>
+
+@if (_cloture is not null)
+{
+    <div class="formulaire">
+        <strong>Clôturer la journée du @Presence.Aujourdhui.ToString("dd/MM/yyyy")</strong>
+        <span>Départ noté maintenant pour : @Noms(_cloture.Departs)</span>
+        <span>Sorties fermées (« N'est jamais revenu ») : @Noms(_cloture.SortiesNonRevenues)</span>
+        <span>Absence non justifiée (à décider par la RH) : @Noms(_cloture.Absents)</span>
+        <div class="actions">
+            <button @onclick="CloturerAsync">Clôturer</button>
+            <button class="secondaire" @onclick="() => _cloture = null">Fermer</button>
+        </div>
+    </div>
+}
+
+@if (_sortie is not null)
+{
+    <div class="formulaire">
+        <strong>Sortie de @_sortie.Agent.NomComplet</strong>
+        <label>Destination <input @bind="_destination" /></label>
+        <label>Moyen de transport
+            <select @bind="_transport">
+                <option value="@ReglesRegistre.APied">@ReglesRegistre.APied</option>
+                <option value="@ReglesRegistre.MoyenService">@ReglesRegistre.MoyenService</option>
+                <option value="@ReglesRegistre.MoyenPersonnel">@ReglesRegistre.MoyenPersonnel</option>
+                <option value="Autre">Autre</option>
+            </select>
+        </label>
+        @if (_transport == ReglesRegistre.MoyenService)
+        {
+            <label>Véhicule (marque, plaque) <input @bind="_engin" /></label>
+        }
+        <label>Accompagné par (agents présents, ils sortent aussi)
+            <div class="cases">
+                @foreach (var l in _lignes.Where(l => l.Etat == EtatJourAgent.Present && l.Agent.Id != _sortie.Agent.Id && !l.EstGardien))
+                {
+                    <label><input type="checkbox" checked="@_accompagnateurs.Contains(l.Agent.Id)" @onchange="e => Cocher(l.Agent.Id, (bool)e.Value!)" /> @l.Agent.NomComplet</label>
+                }
+            </div>
+        </label>
+        <label>Autre accompagnateur (personne extérieure) <input @bind="_exterieur" /></label>
+        <label>Observation <input @bind="_observation" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerSortieAsync">Noter la sortie</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+@if (_visite is not null)
+{
+    <div class="formulaire">
+        <strong>Visiteur pour @_visite.Agent.NomComplet</strong>
+        <label>Nom du visiteur <input @bind="_visiteur" /></label>
+        <label>Téléphone <input @bind="_telephone" /></label>
+        <label>Raison de la visite <input @bind="_raison" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerVisiteAsync">Noter la visite</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
 
 @if (_lignes.Count == 0)
 {
@@ -37,32 +108,59 @@ else
     <table>
         <thead><tr><th>Agent</th><th>Fonction</th><th>Succursale</th><th>État</th><th>Arrivée</th><th>Départ</th><th></th></tr></thead>
         <tbody>
-            @foreach (var l in Filtrees())
+            @foreach (var l in Filtrees().Where(l => !l.DansAbsentsDuJour))
             {
                 <tr>
                     <td>@l.Agent.NomComplet</td>
-                    <td>@l.Agent.Fonction</td>
+                    <td>@l.Agent.Fonction @if (l.EstGardien) { <span class="badge">gardien</span> }</td>
                     <td>@l.Succursale</td>
-                    <td><span class="badge @Couleur(l.Etat)">@Libelle(l.Etat)</span></td>
+                    <td>
+                        <span class="badge @Couleur(l.Etat)">@Libelle(l.Etat)</span>
+                        @if (l.SortieEnCours is { } s) { <span class="discret"> vers @s.Destination depuis @s.Depart.ToString("HH:mm")</span> }
+                        @if (l.Absence is not null) { <span class="badge orange">@l.Absence</span> }
+                    </td>
                     <td>@l.Arrivee?.ToString("HH:mm")</td>
                     <td>@l.Depart?.ToString("HH:mm")</td>
                     <td>
-                        @if (Presence.PeutPointer)
+                        @if (Registre.TientLeRegistre)
                         {
-                            @if (l.Etat == EtatJourAgent.NonArrive)
-                            {
-                                <button @onclick="() => PointerAsync(l, TypePointage.Entree)">Arrivée</button>
-                            }
-                            else if (l.Etat == EtatJourAgent.Present)
-                            {
-                                <button class="secondaire" @onclick="() => PointerAsync(l, TypePointage.Sortie)">Départ</button>
-                            }
+                            <div class="actions">
+                                @switch (l.Etat)
+                                {
+                                    case EtatJourAgent.NonArrive:
+                                        <button @onclick="() => PointerAsync(l, TypePointage.Entree)">Arrivée</button>
+                                        break;
+                                    case EtatJourAgent.Present:
+                                        <button class="secondaire" @onclick="() => PointerAsync(l, TypePointage.Sortie)">Départ</button>
+                                        @if (!l.EstGardien) { <button class="secondaire" @onclick="() => OuvrirSortie(l)">Sortie</button> }
+                                        <button class="secondaire" @onclick="() => OuvrirVisite(l)">Visiteur</button>
+                                        break;
+                                    case EtatJourAgent.EnSortie:
+                                        <button @onclick="() => RetourAsync(l, false)">Retour</button>
+                                        @if (l.SortieEnCours?.IdGroupe is not null) { <button class="secondaire" @onclick="() => RetourAsync(l, true)">Retour du groupe</button> }
+                                        break;
+                                }
+                            </div>
                         }
                     </td>
                 </tr>
             }
         </tbody>
     </table>
+
+    @if (Filtrees().Any(l => l.DansAbsentsDuJour))
+    {
+        <h2>Absents du jour</h2>
+        <table>
+            <thead><tr><th>Agent</th><th>Fonction</th><th>Raison</th></tr></thead>
+            <tbody>
+                @foreach (var l in Filtrees().Where(l => l.DansAbsentsDuJour))
+                {
+                    <tr><td>@l.Agent.NomComplet</td><td>@l.Agent.Fonction</td><td>@l.Absence</td></tr>
+                }
+            </tbody>
+        </table>
+    }
 }
 
 @code {
@@ -72,6 +170,14 @@ else
     private string _filtre = "";
     private string? _message;
     private bool _succes;
+
+    // Formulaires (un seul ouvert à la fois)
+    private ApercuCloture? _cloture;
+    private LignePresence? _sortie;
+    private LignePresence? _visite;
+    private string _destination = "", _transport = ReglesRegistre.APied, _engin = "", _exterieur = "", _observation = "";
+    private readonly HashSet<Guid> _accompagnateurs = [];
+    private string _visiteur = "", _telephone = "", _raison = "";
 
     // Guid? lié à un <select> : la valeur vide "" donne null (toutes les succursales)
     private Guid? IdSuccursale { get; set; }
@@ -89,17 +195,61 @@ else
         .Where(l => string.IsNullOrWhiteSpace(_recherche) || l.Agent.NomComplet.Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private async Task PointerAsync(LignePresence l, TypePointage type)
+        => await TerminerAsync(await Presence.PointerAsync(l.Agent.Id, type),
+            $"{(type == TypePointage.Entree ? "Arrivée" : "Départ")} de {l.Agent.NomComplet} notée à {Presence.Maintenant:HH:mm}.");
+
+    private void Fermer()
     {
-        var refus = await Presence.PointerAsync(l.Agent.Id, type);
-        _succes = refus is null;
-        _message = refus ?? $"{(type == TypePointage.Entree ? "Arrivée" : "Départ")} de {l.Agent.NomComplet} notée à {Presence.Maintenant:HH:mm}.";
+        _cloture = null; _sortie = null; _visite = null;
+        _destination = ""; _transport = ReglesRegistre.APied; _engin = ""; _exterieur = ""; _observation = "";
+        _accompagnateurs.Clear();
+        _visiteur = ""; _telephone = ""; _raison = "";
+    }
+
+    private void OuvrirSortie(LignePresence l) { Fermer(); _sortie = l; }
+    private void OuvrirVisite(LignePresence l) { Fermer(); _visite = l; }
+    private async Task OuvrirClotureAsync() { Fermer(); _cloture = await Registre.ApercuClotureAsync(); }
+
+    private void Cocher(Guid id, bool coche) { if (coche) _accompagnateurs.Add(id); else _accompagnateurs.Remove(id); }
+
+    private async Task EnregistrerSortieAsync()
+    {
+        var ids = new List<Guid> { _sortie!.Agent.Id };
+        ids.AddRange(_accompagnateurs);
+        await TerminerAsync(await Registre.EnregistrerSortieAsync(ids, _destination, _transport, _engin, _exterieur, _observation),
+            $"Sortie de {_sortie.Agent.NomComplet}{(_accompagnateurs.Count > 0 ? $" et {_accompagnateurs.Count} accompagnateur(s)" : "")} notée.");
+    }
+
+    private async Task RetourAsync(LignePresence l, bool groupe)
+        => await TerminerAsync(await Registre.NoterRetourAsync(l.SortieEnCours!.Id, groupe), $"Retour noté à {Presence.Maintenant:HH:mm}.");
+
+    private async Task EnregistrerVisiteAsync()
+        => await TerminerAsync(await Registre.EnregistrerVisiteAsync(_visite!.Agent.Id, _visiteur, _telephone, _raison), $"Visite de {_visiteur} notée.");
+
+    private async Task CloturerAsync()
+    {
+        var (reussi, message) = await Registre.CloturerJourneeAsync();
+        _succes = reussi;
+        _message = message;
+        Fermer();
         await ChargerAsync();
     }
+
+    private async Task TerminerAsync(string? refus, string succes)
+    {
+        _succes = refus is null;
+        _message = refus ?? succes;
+        if (refus is null) Fermer();
+        await ChargerAsync();
+    }
+
+    private static string Noms(List<LignePresence> lignes) => lignes.Count == 0 ? "personne" : string.Join(", ", lignes.Select(l => l.Agent.NomComplet));
 
     internal static string Libelle(EtatJourAgent e) => e switch
     {
         EtatJourAgent.Present => "Présent",
         EtatJourAgent.Parti => "Parti",
+        EtatJourAgent.EnSortie => "En sortie",
         _ => "Pas encore arrivé",
     };
 
@@ -107,6 +257,7 @@ else
     {
         EtatJourAgent.Present => "vert",
         EtatJourAgent.Parti => "bleu",
+        EtatJourAgent.EnSortie => "orange",
         _ => "",
     };
 }

@@ -52,3 +52,5 @@
 .contenu ::deep .carte-chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
 .contenu ::deep .carte-chiffre strong { display: block; font-size: 1.8em; color: var(--accent-color); }
 .contenu ::deep .carte-chiffre span { color: var(--text-muted); font-size: 0.9em; }
+.contenu ::deep td button { padding: 4px 10px; font-size: 0.88em; }
+.contenu ::deep td .actions { gap: 6px; }

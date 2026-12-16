@@ -1,5 +1,6 @@
 @page "/presence"
 @inject ServicePresencePoste Presence
+@inject ServiceRegistrePoste Registre
 
 @*
     Tableau de bord du module Présence : les chiffres du jour et les journées passées à compléter.
@@ -13,13 +14,17 @@
 {
     <div class="cartes">
         <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.Present)</strong><span>présents</span></div>
-        <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.NonArrive)</strong><span>pas encore arrivés</span></div>
+        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour)</strong><span>pas encore arrivés</span></div>
+        <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.EnSortie)</strong><span>en sortie</span></div>
         <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.Parti)</strong><span>partis</span></div>
+        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.DansAbsentsDuJour)</strong><span>absents ou en mission</span></div>
+        <div class="carte-chiffre"><strong>@_aDecider</strong><span>absences à décider</span></div>
         <div class="carte-chiffre"><strong>@_incompletes</strong><span>journées passées sans départ</span></div>
     </div>
 
     <div class="actions">
         <a href="presence/jour"><button>Ouvrir les présences du jour</button></a>
+        <a href="presence/absences"><button class="secondaire">Absences</button></a>
         <a href="presence/pointages"><button class="secondaire">Journal des pointages</button></a>
     </div>
 }
@@ -27,11 +32,13 @@
 @code {
     private List<LignePresence>? _lignes;
     private int _incompletes;
+    private int _aDecider;
 
     protected override async Task OnInitializedAsync()
     {
         _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui);
         _incompletes = (await Presence.JourneesIncompletesAsync()).Count;
+        _aDecider = await Registre.AbsencesADeciderAsync();
     }
 
     private int Compter(EtatJourAgent etat) => _lignes!.Count(l => l.Etat == etat);

@@ -9,8 +9,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eupfass.Poste.Modules.Presence;
 
-/// <summary>Une ligne de l'écran « Présences du jour ».</summary>
-public sealed record LignePresence(Agent Agent, string? Succursale, EtatJourAgent Etat, DateTime? Arrivee, DateTime? Depart);
+/// <summary>
+/// Une ligne de l'écran « Présences du jour ». SortieEnCours : sortie sans retour. Absence : raison pour laquelle
+/// l'agent n'est pas attendu (absence active ou mission approuvée), sinon null.
+/// </summary>
+public sealed record LignePresence(Agent Agent, string? Succursale, EtatJourAgent Etat, DateTime? Arrivee, DateTime? Depart,
+    Sortie? SortieEnCours = null, string? Absence = null)
+{
+    public const string PrefixeMission = "En mission : ";
+
+    public bool EstGardien => ReglesRegistre.EstGardien(Agent);
+    public bool EnMission => Absence?.StartsWith(PrefixeMission) == true;
+
+    /// <summary>Règle de la Suite : un agent absent ou en mission sans pointage va dans « Absents du jour ».</summary>
+    public bool DansAbsentsDuJour => Absence is not null && Etat == EtatJourAgent.NonArrive;
+}
 
 /// <summary>Une ligne du journal : un passage (arrivée + départ) avec le nom de l'agent.</summary>
 public sealed record LigneJournal(PassagePointage Passage, string Agent);
@@ -43,16 +56,46 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
         var succursales = await db.Succursales.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Nom, ct);
         var pointages = (await db.Pointages.AsNoTracking().Where(p => p.Jour == jour && !p.EstSupprime).ToListAsync(ct))
             .ToLookup(p => p.IdAgent);
+        var sorties = (await db.Sorties.AsNoTracking().Where(x => x.Jour == jour && x.Retour == null && !x.EstSupprime).ToListAsync(ct))
+            .ToLookup(x => x.IdAgent);
+        var absences = await AbsencesDuJourAsync(jour, ct);
 
         return [.. agents.OrderBy(a => a.NomComplet).Select(a =>
         {
             var duJour = pointages[a.Id].ToList();
+            var etat = ReglesPresence.Etat(duJour);
+            var sortie = etat == EtatJourAgent.Present ? sorties[a.Id].FirstOrDefault() : null;
             return new LignePresence(a,
                 a.IdSuccursale is { } id && succursales.TryGetValue(id, out var nom) ? nom : null,
-                ReglesPresence.Etat(duJour),
+                sortie is null ? etat : EtatJourAgent.EnSortie,
                 duJour.Where(p => p.Type == TypePointage.Entree).Select(p => (DateTime?)p.HeurePoste).Min(),
-                duJour.Where(p => p.Type == TypePointage.Sortie).Select(p => (DateTime?)p.HeurePoste).Max());
+                duJour.Where(p => p.Type == TypePointage.Sortie).Select(p => (DateTime?)p.HeurePoste).Max(),
+                sortie,
+                absences.GetValueOrDefault(a.Id));
         })];
+    }
+
+    /// <summary>
+    /// Pourquoi chaque agent n'est pas attendu ce jour-là : absence active (demandée ou approuvée) ou mission de
+    /// vérification approuvée qui couvre ce jour (règle de la Suite).
+    /// </summary>
+    public async Task<Dictionary<Guid, string>> AbsencesDuJourAsync(DateOnly jour, CancellationToken ct = default)
+    {
+        var resultat = new Dictionary<Guid, string>();
+        var absences = await db.Absences.AsNoTracking()
+            .Where(a => !a.EstSupprime && a.DateDebut <= jour && a.DateFin >= jour
+                        && (a.Statut == StatutAbsence.Demandee || a.Statut == StatutAbsence.Approuvee))
+            .ToListAsync(ct);
+        foreach (var a in absences)
+            resultat[a.IdAgent] = ReglesRegistre.Libelle(a.Type) + (a.Statut == StatutAbsence.Demandee ? " (à décider)" : "");
+        var missions = await db.Missions.AsNoTracking().Include(m => m.Participants)
+            .Where(m => !m.EstSupprime && m.Statut == Eupfass.Domaine.Prestations.Missions.StatutMission.Approuvee
+                        && m.DateDebut <= jour && m.DateFin >= jour)
+            .ToListAsync(ct);
+        foreach (var m in missions)
+            foreach (var p in m.Participants.Where(p => !p.EstSupprime))
+                resultat.TryAdd(p.IdAgent, LignePresence.PrefixeMission + m.Objet);
+        return resultat;
     }
 
     /// <summary>Pointe l'arrivée ou le départ de l'agent, à l'heure du poste.</summary>

@@ -55,6 +55,7 @@ public static class CatalogueDroits
         public const string Acceder = "PRES.Acceder";
         public const string Pointer = "PRES.Pointer";
         public const string CorrigerPointages = "PRES.CorrigerPointages";
+        public const string SaisirAbsences = "PRES.SaisirAbsences";
         public const string ApprouverAbsence = "PRES.ApprouverAbsence";
         public const string Arbitrer = "PRES.Arbitrer";
     }
@@ -96,9 +97,10 @@ public static class CatalogueDroits
         new(Achat.TraiterPlainte, "Saisir et traiter les plaintes (site, téléphone, courrier...)"),
         new(Achat.ConsulterPlaintesSensibles, "Voir et traiter les plaintes sensibles (EAS/HS)"),
         new(Presence.Acceder, "Ouvrir le module Présence"),
-        new(Presence.Pointer, "Pointer les arrivées et départs (registre de l'accueil)"),
-        new(Presence.CorrigerPointages, "Corriger les pointages (départ erroné, départ oublié, journée incomplète)"),
-        new(Presence.ApprouverAbsence, "Approuver une absence"),
+        new(Presence.Pointer, "Tenir le registre de l'accueil (arrivées, départs, sorties, visites, clôture de la journée)"),
+        new(Presence.CorrigerPointages, "Corriger le registre (départ erroné ou oublié, journée incomplète, sortie)"),
+        new(Presence.SaisirAbsences, "Saisir, modifier, requalifier et annuler les absences (RH)"),
+        new(Presence.ApprouverAbsence, "Approuver ou refuser une absence"),
         new(Presence.Arbitrer, "Arbitrer les journées incomplètes"),
         new(Admin.Acceder, "Ouvrir le module Administration"),
         new(Admin.GererComptes, "Créer et désactiver des comptes"),

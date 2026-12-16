@@ -33,6 +33,9 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
     public DbSet<Facture> Factures => Set<Facture>();
     public DbSet<Dossier> Dossiers => Set<Dossier>();
     public DbSet<Pointage> Pointages => Set<Pointage>();
+    public DbSet<Absence> Absences => Set<Absence>();
+    public DbSet<Sortie> Sorties => Set<Sortie>();
+    public DbSet<Visite> Visites => Set<Visite>();
     public DbSet<Mission> Missions => Set<Mission>();
     public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
     public DbSet<Contrat> Contrats => Set<Contrat>();
@@ -88,6 +91,17 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
         modelBuilder.Entity<Pointage>().HasIndex(p => new { p.IdAgent, p.Jour });
         modelBuilder.Entity<Pointage>().Property(p => p.Observation).HasMaxLength(250);
         modelBuilder.Entity<Pointage>().Property(p => p.NomSaisiPar).HasMaxLength(200);
+        modelBuilder.Entity<Absence>().HasIndex(a => a.IdAgent);
+        modelBuilder.Entity<Absence>().Property(a => a.Motif).HasMaxLength(500);
+        modelBuilder.Entity<Absence>().Property(a => a.CommentaireDecision).HasMaxLength(500);
+        modelBuilder.Entity<Absence>().Property(a => a.NomDemandeur).HasMaxLength(200);
+        modelBuilder.Entity<Absence>().Property(a => a.NomDecideur).HasMaxLength(200);
+        modelBuilder.Entity<Sortie>().HasIndex(x => new { x.IdAgent, x.Jour });
+        foreach (var champ in new[] { nameof(Sortie.Destination), nameof(Sortie.MoyenTransport), nameof(Sortie.Engin), nameof(Sortie.Accompagnateur), nameof(Sortie.Observation), nameof(Sortie.SaisiPar) })
+            modelBuilder.Entity<Sortie>().Property(champ).HasMaxLength(250);
+        modelBuilder.Entity<Visite>().HasIndex(x => x.Jour);
+        foreach (var champ in new[] { nameof(Visite.Visiteur), nameof(Visite.Telephone), nameof(Visite.Raison), nameof(Visite.Observation), nameof(Visite.SaisiPar) })
+            modelBuilder.Entity<Visite>().Property(champ).HasMaxLength(250);
         modelBuilder.Entity<Plainte>().HasIndex(p => p.Numero).IsUnique();
         modelBuilder.Entity<Plainte>().Property(p => p.Numero).HasMaxLength(20);
         modelBuilder.Entity<Plainte>().Property(p => p.CodeSuiviEmpreinte).HasMaxLength(64);
