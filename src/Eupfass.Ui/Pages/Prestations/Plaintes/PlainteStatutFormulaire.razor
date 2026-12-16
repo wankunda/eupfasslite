@@ -1,0 +1,74 @@
+@attribute [ModalTaille(ModalSize.Medium)]
+@inject ServicePlaintesPoste Plaintes
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Changement de statut d'une plainte (port de PlainteStatutFormulaire de la Suite). Ce que le nouveau statut demande :
+    - Réponse donnée : date de la réponse, décision, texte pour le plaignant (visible sur le site), satisfaction ;
+    - Escaladée, Annulée, ou réouverture après une réponse (recours) : un motif obligatoire ;
+    - Clôturée : possible seulement après une réponse.
+*@
+
+<p class="text-muted">« @ReglesPlaintes.Libelle(Plainte.Statut) » → <strong>« @ReglesPlaintes.Libelle(Nouveau) »</strong></p>
+
+<div class="grid gap-md">
+    @if (Nouveau == StatutPlainte.ReponseDonnee)
+    {
+        <FassInputDate TValue="DateTime?" Label="Date de la réponse" Required HelpText="Le jour où la réponse a été donnée au plaignant." @bind-Value="_dateReponse" />
+        <FassInputTextArea Label="Décision" Required Rows="3" MaxLength="ReglesPlaintes.LongueurTexte" HelpText="La décision prise pour traiter la plainte (interne)." @bind-Value="_decision" />
+        <FassInputTextArea Label="Réponse communiquée au plaignant" Required Rows="3" MaxLength="ReglesPlaintes.LongueurTexte"
+                           HelpText="Ce texte est visible par le plaignant sur le site, avec son numéro et son code de suivi." @bind-Value="_reponse" />
+    }
+    @if (Nouveau is StatutPlainte.ReponseDonnee or StatutPlainte.Cloturee)
+    {
+        <FassInputSelect TValue="bool?" Label="Plaignant satisfait ?" Placeholder="Pas encore connu" Items="@(new bool?[] { true, false })"
+                         ItemText="@(b => b == true ? "Oui" : "Non")" HelpText="Réaction du plaignant à la réponse." @bind-Value="_satisfait" />
+    }
+    @if (MotifObligatoire || Nouveau == StatutPlainte.Cloturee)
+    {
+        <FassInputTextArea Label="@(MotifObligatoire ? "Motif" : "Remarque")" Required="MotifObligatoire" Rows="2" MaxLength="ReglesPlaintes.LongueurMotif"
+                           HelpText="Raison du changement ; elle reste sur la plainte." @bind-Value="_motif" />
+    }
+</div>
+<div class="d-flex gap-sm mt-md">
+    <FassButton Variant="@(Nouveau == StatutPlainte.Annulee ? ButtonVariant.Danger : ButtonVariant.Primary)" Icon="@Icons.Material.Filled.Check" Loading="_occupe"
+                OnClick="EnregistrerAsync">Confirmer</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Plainte Plainte { get; set; } = default!;
+    [Parameter] public StatutPlainte Nouveau { get; set; }
+    [Parameter] public EventCallback<Guid> SurEnregistrement { get; set; }
+
+    private DateTime? _dateReponse;
+    private string? _decision, _reponse, _motif;
+    private bool? _satisfait;
+    private bool _occupe;
+
+    private bool MotifObligatoire => Nouveau is StatutPlainte.Annulee or StatutPlainte.Escaladee
+                                     || Plainte.Statut == StatutPlainte.ReponseDonnee && Nouveau is StatutPlainte.EnCours;
+
+    protected override void OnInitialized()
+    {
+        _dateReponse = AffichagePlaintes.EnDateTime(Plaintes.Aujourdhui);
+        (_decision, _reponse, _satisfait) = (Plainte.Decision, Plainte.ReponseAuPlaignant, Plainte.PlaignantSatisfait);
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        var refus = await Plaintes.ChangerStatutAsync(new ChangementStatutPlainte(Plainte.Id, Nouveau, _motif,
+            AffichagePlaintes.EnDateOnly(_dateReponse), _decision, _reponse, _satisfait));
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess("Statut changé sur ce poste. Envoi au serveur à la prochaine synchronisation.");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync(Plainte.Id);
+    }
+}

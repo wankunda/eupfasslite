@@ -1,0 +1,129 @@
+@page "/prestations/missions"
+@inject ServiceMissionsPoste Missions
+@inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+@inject NavigationManager Navigation
+@inject DialogService Dialogue
+
+@*
+    Liste des missions de vérification : port de l'écran MissionsPage de la Suite (recherche, filtre de statut,
+    « Seulement mes missions », tableau paginé ; un clic sur une ligne ouvre la fiche ; « Nouvelle mission » dans une
+    fenêtre modale). Lite : une mission dit quel(s) vérificateur(s) dans quelle zone de santé, à quelles dates.
+    Fonctionne hors ligne.
+*@
+
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm" Href="prestations"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Tableau de bord</FassButton>
+
+<div class="bloc-list mb-md p-sm">
+    <h2 class="mb-0">Missions de vérification</h2>
+    <div class="search-container">
+        <FassInputText Class="search-input" PrefixIcon="@Icons.Material.Filled.Search" Clearable="true" placeholder="Objet, lieu, zone de santé..." Immediate
+                       @bind-Value="_texte" />
+    </div>
+    @if (Session.APermission(CatalogueDroits.Achat.GererMissions))
+    {
+        <FassButton OnClick="Nouvelle" Icon="@Icons.Material.Filled.Add">Nouvelle mission</FassButton>
+    }
+</div>
+
+<div class="glass-panel mb-md">
+    <div class="d-flex gap-md flex-wrap align-center">
+        <FassInputSelect TValue="string" Label="Statut" @bind-Value="_statut">
+            <FassSelectOption Value="@("")">Tous</FassSelectOption>
+            @foreach (var s in Enum.GetValues<StatutMission>())
+            {
+                <FassSelectOption Value="@s.ToString()">@ReglesMissions.Libelle(s)</FassSelectOption>
+            }
+        </FassInputSelect>
+        <FassCheckbox HelpText="Masque les missions créées par les autres comptes." Id="miennes" ContainerClass="mt-md"
+                      Label="Seulement mes missions (celles que j'ai créées)" @bind-Value="_miennes" />
+    </div>
+</div>
+
+@if (_missions is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (Filtrees.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Flight" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucune mission</div>
+        <div class="empty-state-description">Aucune mission ne correspond aux filtres. Les missions des autres postes arrivent à la synchronisation.</div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="Filtrees" Context="missionsPage">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Mission</th><th>Zone de santé</th><th>Dates</th><th>Lieu</th><th>Vérificateurs</th><th>Statut</th></tr></thead>
+                <tbody>
+                    @foreach (var m in missionsPage)
+                    {
+                        <tr style="cursor:pointer" @onclick="@(() => Navigation.NavigateTo($"prestations/missions/{m.Id}"))">
+                            <td data-label="Mission"><strong>@m.Objet</strong></td>
+                            <td data-label="Zone de santé">@Zone(m)</td>
+                            <td data-label="Dates">@AffichageMissions.Periode(m.DateDebut, m.DateFin)</td>
+                            <td data-label="Lieu">@(m.Lieu ?? "—")</td>
+                            <td data-label="Vérificateurs">@Verificateurs(m)</td>
+                            <td data-label="Statut"><span class="badge @AffichageMissions.BadgeStatut(m.Statut)">@ReglesMissions.Libelle(m.Statut)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
+
+@code {
+    /// <summary>?nouveau=1 : ouvre tout de suite la fenêtre « Nouvelle mission » (tableau de bord).</summary>
+    [SupplyParameterFromQuery(Name = "nouveau")] public int? NouveauParametre { get; set; }
+    [SupplyParameterFromQuery(Name = "statut")] public string? StatutParametre { get; set; }
+
+    private List<Mission>? _missions;
+    private Dictionary<Guid, string> _zones = [];
+    private Dictionary<Guid, string> _agents = [];
+    private string? _texte;
+    private string _statut = string.Empty;
+    private bool _miennes;
+
+    /// <summary>Les filtres s'appliquent en mémoire : toutes les missions du poste sont déjà chargées.</summary>
+    private List<Mission> Filtrees => _missions?
+        .Where(m => string.IsNullOrEmpty(_statut) || m.Statut.ToString() == _statut)
+        .Where(m => !_miennes || m.IdDemandeur == Session.Utilisateur?.Id)
+        .Where(m => string.IsNullOrWhiteSpace(_texte)
+                    || m.Objet.Contains(_texte, StringComparison.OrdinalIgnoreCase)
+                    || (m.Lieu?.Contains(_texte, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || Zone(m).Contains(_texte, StringComparison.OrdinalIgnoreCase))
+        .ToList() ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _zones = (await Socle.ListerAsync<ZoneSante>()).ToDictionary(z => z.Id, z => z.Nom);
+        _agents = (await Socle.ListerAsync<Agent>()).ToDictionary(a => a.Id, a => a.NomComplet);
+        await ChargerAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Enum.TryParse<StatutMission>(StatutParametre, out var statut)) _statut = statut.ToString();
+        if (NouveauParametre != 1) return;
+        Navigation.NavigateTo("prestations/missions", replace: true); // l'adresse ne doit plus rouvrir la fenêtre
+        if (Session.APermission(CatalogueDroits.Achat.GererMissions)) Nouvelle();
+    }
+
+    private async Task ChargerAsync() => _missions = await Missions.ListerAsync();
+
+    // Le formulaire vit dans MissionFormulaire, affiché par la fenêtre modale ; la liste se recharge après l'enregistrement
+    private void Nouvelle() => Dialogue.Show<MissionFormulaire>("Nouvelle mission", new Dictionary<string, object>
+    {
+        [nameof(MissionFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync),
+    });
+
+    private string Zone(Mission m) => _zones.GetValueOrDefault(m.IdZoneSante) ?? "—";
+
+    private string Verificateurs(Mission m) =>
+        string.Join(", ", m.Participants.Select(p => _agents.GetValueOrDefault(p.IdAgent) ?? "?"));
+}

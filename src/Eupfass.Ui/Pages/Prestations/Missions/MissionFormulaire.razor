@@ -1,0 +1,125 @@
+@inject ServiceMissionsPoste Missions
+@inject ServiceSoclePoste Socle
+@inject ToastService Toasts
+@inject DialogService Dialogue
+@inject NavigationManager Navigation
+
+@*
+    Formulaire « Nouvelle mission » / « Modifier la mission » (port de MissionFormulaire de la Suite), affiché dans la
+    fenêtre modale. Lite : objet, zone de santé vérifiée, dates, lieu, projet et vérificateurs (agents du socle,
+    ajoutés un par un en « puces »). Possible hors ligne. La mission reste un brouillon jusqu'à ce qu'on la soumette.
+    Après une création, la fiche de la mission s'ouvre.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputText HelpText="But de la mission, en une phrase." Label="Objet" Required placeholder="Vérification des factures d'octobre..." @bind-Value="_objet" />
+    <FassInputSelect HelpText="Zone de santé où les factures sont vérifiées." Label="Zone de santé" Required Placeholder="-- Choisir la zone --" @bind-Value="_idZone">
+        @foreach (var z in _zones)
+        {
+            <FassSelectOption Value="@((Guid?)z.Id)">@z.Nom</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputDate HelpText="Jour du départ." Label="Premier jour" Required Clearable="false" @bind-Value="_debut" />
+    <FassInputDate HelpText="Jour du retour (inclus)." Label="Dernier jour" Required Clearable="false" @bind-Value="_fin" />
+    <FassInputText HelpText="Ville ou localité où se déroule la mission." Label="Lieu" @bind-Value="_lieu" />
+    <FassInputSelect HelpText="Projet qui finance la mission, s'il y en a un." Label="Projet" Placeholder="Aucun" @bind-Value="_idProjet">
+        @foreach (var p in _projets)
+        {
+            <FassSelectOption Value="@((Guid?)p.Id)">@p.Nom</FassSelectOption>
+        }
+    </FassInputSelect>
+    <div>
+        <FassInputSelect HelpText="Ajoutez un à un les agents qui partent vérifier." Label="Vérificateurs" Required
+                         Placeholder="@(Candidats.Count == 0 ? "Aucun autre agent actif" : "Ajouter un vérificateur...")"
+                         Disabled="@(Candidats.Count == 0)" @bind-Value="_ajout" @bind-Value:after="Ajouter">
+            @foreach (var a in Candidats)
+            {
+                <FassSelectOption Value="@((Guid?)a.Id)">@a.NomComplet</FassSelectOption>
+            }
+        </FassInputSelect>
+        @if (_verificateurs.Count > 0)
+        {
+            <div class="d-flex flex-wrap gap-xs mt-xs">
+                @foreach (var id in _verificateurs)
+                {
+                    <span class="badge badge-primary">
+                        @NomDe(id)
+                        <button type="button" class="puce-retirer" aria-label="Retirer @NomDe(id)" @onclick="() => _verificateurs.Remove(id)">
+                            <Icon IconName="@Icons.Material.Filled.Close" Width="14" Height="14" />
+                        </button>
+                    </span>
+                }
+            </div>
+        }
+    </div>
+</div>
+<p class="text-muted mt-sm mb-0">La mission est enregistrée en <strong>brouillon</strong>. Soumettez-la ensuite à l'approbation depuis sa fiche.</p>
+<div class="d-flex gap-md mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer</FassButton>
+    <FassButton Variant="ButtonVariant.Secondary" Disabled="_occupe" Icon="@Icons.Material.Filled.Cancel" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>La mission à modifier (un brouillon) ; null pour une nouvelle mission.</summary>
+    [Parameter] public Mission? Mission { get; set; }
+
+    /// <summary>Appelé après un enregistrement réussi, pour que la page se recharge.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private List<ZoneSante> _zones = [];
+    private List<Projet> _projets = [];
+    private List<Agent> _agents = [];
+
+    private Guid _idMission = Guid.CreateVersion7();
+    private string? _objet;
+    private Guid? _idZone;
+    private DateTime _debut = DateTime.Today.AddDays(1);
+    private DateTime _fin = DateTime.Today.AddDays(1);
+    private string? _lieu;
+    private Guid? _idProjet;
+    private readonly List<Guid> _verificateurs = [];
+    private Guid? _ajout;
+    private bool _occupe;
+
+    /// <summary>Les agents actifs pas encore choisis.</summary>
+    private List<Agent> Candidats => _agents.Where(a => a.EstActif && !_verificateurs.Contains(a.Id)).OrderBy(a => a.NomComplet).ToList();
+
+    private string NomDe(Guid id) => _agents.FirstOrDefault(a => a.Id == id)?.NomComplet ?? "?";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _zones = (await Socle.ListerAsync<ZoneSante>()).OrderBy(z => z.Nom).ToList();
+        _projets = (await Socle.ListerAsync<Projet>()).OrderBy(p => p.Nom).ToList();
+        _agents = await Socle.ListerAsync<Agent>();
+        if (Mission is { } m)
+        {
+            (_idMission, _objet, _idZone, _lieu, _idProjet) = (m.Id, m.Objet, m.IdZoneSante, m.Lieu, m.IdProjet);
+            (_debut, _fin) = (m.DateDebut.ToDateTime(TimeOnly.MinValue), m.DateFin.ToDateTime(TimeOnly.MinValue));
+            _verificateurs.AddRange(m.Participants.Select(p => p.IdAgent));
+        }
+    }
+
+    private void Ajouter()
+    {
+        if (_ajout is Guid id && !_verificateurs.Contains(id)) _verificateurs.Add(id);
+        _ajout = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        var saisie = new SaisieMission(_idMission, _objet ?? "", _lieu, DateOnly.FromDateTime(_debut), DateOnly.FromDateTime(_fin),
+            _idZone ?? Guid.Empty, _idProjet, [.. _verificateurs.Select(a => new ParticipantSaisi(Guid.CreateVersion7(), a))]);
+        var refus = await Missions.EnregistrerAsync(saisie);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Mission");
+            return;
+        }
+        Toasts.ShowSuccess("Mission enregistrée sur ce poste. Envoi au serveur à la prochaine synchronisation.", "Mission");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+        if (Mission is null) Navigation.NavigateTo($"prestations/missions/{_idMission}");
+    }
+}

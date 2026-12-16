@@ -1,0 +1,238 @@
+@page "/prestations/enquetes/questionnaires/nouveau"
+@page "/prestations/enquetes/questionnaires/{Id:guid}"
+@inject ServiceEnquetesPoste Enquetes
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@*
+    Éditeur d'un questionnaire : port de QuestionnaireEditeur de la Suite.
+    BROUILLON : on ajoute, déplace et modifie les questions (une carte par question). PUBLIÉ ou ARCHIVÉ : lecture seule ;
+    pour changer, on « duplique » : la copie est un nouveau brouillon. Lite : tout se fait hors ligne.
+    ?exemple=1 : part du questionnaire exemple.
+*@
+
+<FassEnTetePage Titre="@(_existant?.Intitule ?? "Nouveau questionnaire")" Icone="@Icons.Material.Filled.Quiz"
+                SousTitre="@(_existant is null ? "Brouillon" : ReglesQuestionnaire.Libelle(_existant.Statut))"
+                RetourHref="prestations/enquetes/questionnaires" RetourTexte="Questionnaires" />
+
+@if (!_charge)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (Id != Guid.Empty && _existant is null)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-title">Questionnaire introuvable</div>
+        <div class="empty-state-description">Il n'est pas (ou plus) sur ce poste : synchronisez.</div>
+    </div>
+}
+else
+{
+    @if (!EstBrouillon)
+    {
+        <div class="alert alert-info mb-md">
+            <Icon IconName="@Icons.Material.Filled.Lock" />
+            <p>Ce questionnaire est @(_existant!.Statut == StatutQuestionnaire.Publie ? "publié" : "archivé") : il ne se modifie plus. Pour le changer, dupliquez-le : la copie est un nouveau brouillon.</p>
+        </div>
+        <h3>@_intitule</h3>
+        @if (!string.IsNullOrWhiteSpace(_description)) { <p class="text-muted">@_description</p> }
+        @for (var i = 0; i < _lignes.Count; i++)
+        {
+            var q = _lignes[i].VersQuestion();
+            <div class="glass-card p-md mb-sm">
+                <strong>@(i + 1). @q.Libelle</strong>@(q.Obligatoire ? " *" : "")
+                <div class="text-muted">
+                    @(q.Section is { Length: > 0 } ? $"{q.Section} · " : "")@ReglesQuestionnaire.Libelle(q.Type)
+                    @if (q.Type == TypeQuestion.Echelle) { <span> · de @q.EchelleMin à @q.EchelleMax (@q.LibelleMin → @q.LibelleMax)</span> }
+                    @if (q.LesOptions.Count > 0) { <span> · @string.Join(" / ", q.LesOptions)</span> }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(q.Aide)) { <small class="text-muted">Consigne : @q.Aide</small> }
+            </div>
+        }
+    }
+    else
+    {
+        <FassInputText Label="Intitulé" HelpText="Nom du questionnaire." MaxLength="150" @bind-Value="_intitule" />
+        <FassInputTextArea Label="Description" HelpText="Facultatif : à quoi sert ce questionnaire." Rows="2" MaxLength="500" @bind-Value="_description" />
+
+        @for (var i = 0; i < _lignes.Count; i++)
+        {
+            var index = i;
+            var l = _lignes[i];
+            <div class="glass-card p-md mb-sm">
+                <div class="d-flex gap-sm align-center flex-wrap">
+                    <strong>Question @(index + 1)</strong>
+                    <span class="flex-grow"></span>
+                    <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Text" Icon="@Icons.Material.Filled.ArrowUpward" IconSize="16" Disabled="@(index == 0)" OnClick="() => Deplacer(index, -1)">Monter</FassButton>
+                    <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Text" Icon="@Icons.Material.Filled.ArrowDownward" IconSize="16" Disabled="@(index == _lignes.Count - 1)" OnClick="() => Deplacer(index, 1)">Descendre</FassButton>
+                    <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Text" Icon="@Icons.Material.Filled.Delete" IconSize="16" OnClick="() => _lignes.RemoveAt(index)">Retirer</FassButton>
+                </div>
+                <FassInputText Label="Texte de la question" HelpText="Ce que l'enquêteur demande au patient." MaxLength="300" @bind-Value="l.Libelle" />
+                <FassInputText Label="Section" HelpText="Facultatif : regroupe les questions (« Accueil », « Paiement »…)." MaxLength="80" @bind-Value="l.Section" />
+                <FassInputSelect TValue="TypeQuestion" Label="Type de réponse" HelpText="La forme de la réponse sur la fiche." @bind-Value="l.Type">
+                    @foreach (var t in Enum.GetValues<TypeQuestion>())
+                    {
+                        <FassSelectOption Value="@t">@ReglesQuestionnaire.Libelle(t)</FassSelectOption>
+                    }
+                </FassInputSelect>
+                @if (ReglesQuestionnaire.AvecOptions(l.Type))
+                {
+                    <FassInputTextArea Label="Options" HelpText="Une option par ligne (2 au moins)." Rows="4" @bind-Value="l.Options" />
+                }
+                @if (l.Type == TypeQuestion.Echelle)
+                {
+                    <div class="d-flex gap-sm flex-wrap">
+                        <FassInputNumber TValue="int?" Label="Minimum" HelpText="De 0 à 10." Min="0" Max="10" @bind-Value="l.Min" />
+                        <FassInputNumber TValue="int?" Label="Maximum" HelpText="De 0 à 10." Min="0" Max="10" @bind-Value="l.Max" />
+                    </div>
+                    <FassInputText Label="Légende du minimum" HelpText="Facultatif (« Très mal »)." MaxLength="60" @bind-Value="l.LibelleMin" />
+                    <FassInputText Label="Légende du maximum" HelpText="Facultatif (« Très bien »)." MaxLength="60" @bind-Value="l.LibelleMax" />
+                }
+                <FassInputText Label="Consigne pour l'enquêteur" HelpText="Facultatif : imprimée en petit sous la question." MaxLength="250" @bind-Value="l.Aide" />
+                <FassCheckbox Id="@($"obl{index}")" Label="Réponse obligatoire" HelpText="La saisie signalera les questions obligatoires sans réponse." @bind-Value="l.Obligatoire" />
+            </div>
+        }
+
+        <FassButton Class="mt-xs" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16" OnClick="() => _lignes.Add(new LigneQuestion())">Ajouter une question</FassButton>
+    }
+
+    @if (Enquetes.PeutGerer)
+    {
+        <div class="d-flex gap-sm flex-wrap mt-md">
+            @if (EstBrouillon)
+            {
+                <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer le brouillon</FassButton>
+                @if (_existant is not null)
+                {
+                    @if (!_confirmePublier)
+                    {
+                        <FassButton Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.Publish" Disabled="_occupe"
+                                    OnClick="() => _confirmePublier = true">Publier</FassButton>
+                    }
+                    else
+                    {
+                        <FassButton Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.CheckCircle" Loading="_occupe" OnClick="PublierAsync">Confirmer : publier et figer</FassButton>
+                        <FassButton Appearance="ButtonAppearance.Text" OnClick="() => _confirmePublier = false">Annuler</FassButton>
+                    }
+                }
+            }
+            else
+            {
+                <FassButton Icon="@Icons.Material.Filled.CopyAll" Loading="_occupe" OnClick="DupliquerAsync">Dupliquer (nouveau brouillon)</FassButton>
+                @if (_existant!.Statut == StatutQuestionnaire.Publie)
+                {
+                    <FassButton Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Archive" Loading="_occupe" OnClick="ArchiverAsync">Archiver</FassButton>
+                }
+            }
+        </div>
+        @if (EstBrouillon && _existant is not null)
+        {
+            <p class="text-muted mt-sm mb-0">Enregistrez vos changements avant de publier : un questionnaire publié ne change plus, on tire des échantillons avec.</p>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "exemple")] public int? ExempleParametre { get; set; }
+
+    /// <summary>Une question telle que l'écran la modifie (les options en un seul texte, une par ligne).</summary>
+    private sealed class LigneQuestion
+    {
+        public Guid IdQuestion { get; set; } = Guid.CreateVersion7();
+        public string? Section { get; set; }
+        public string? Libelle { get; set; }
+        public TypeQuestion Type { get; set; } = TypeQuestion.OuiNon;
+        public bool Obligatoire { get; set; }
+        public string? Options { get; set; }
+        public int? Min { get; set; } = 1;
+        public int? Max { get; set; } = 5;
+        public string? LibelleMin { get; set; }
+        public string? LibelleMax { get; set; }
+        public string? Aide { get; set; }
+
+        public static LigneQuestion De(QuestionEnquete q) => new()
+        {
+            IdQuestion = q.Id, Section = q.Section, Libelle = q.Libelle, Type = q.Type, Obligatoire = q.Obligatoire,
+            Options = string.Join("\n", q.LesOptions), Min = q.EchelleMin ?? 1, Max = q.EchelleMax ?? 5,
+            LibelleMin = q.LibelleMin, LibelleMax = q.LibelleMax, Aide = q.Aide,
+        };
+
+        public QuestionEnquete VersQuestion() => new(IdQuestion, Section, Libelle ?? "", Type, Obligatoire, Min, Max, LibelleMin, LibelleMax, Aide,
+            ReglesQuestionnaire.AvecOptions(Type)
+                ? [.. (Options ?? "").Split('\n').Select(o => o.Trim()).Where(o => o.Length > 0)]
+                : null);
+    }
+
+    private Questionnaire? _existant;
+    private Guid _idQuestionnaire = Guid.CreateVersion7();
+    private string? _intitule;
+    private string? _description;
+    private List<LigneQuestion> _lignes = [];
+    private bool _charge;
+    private bool _occupe;
+    private bool _confirmePublier;
+
+    private bool EstBrouillon => _existant is null || _existant.Statut == StatutQuestionnaire.Brouillon;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _charge = false;
+        _confirmePublier = false;
+        if (Id != Guid.Empty)
+        {
+            _existant = await Enquetes.QuestionnaireAsync(Id);
+            if (_existant is not null)
+                Remplir(new SaisieQuestionnaire(_existant.Id, _existant.Intitule, _existant.Description, ReglesQuestionnaire.Questions(_existant)));
+        }
+        else
+        {
+            _existant = null;
+            if (ExempleParametre == 1) Remplir(ReglesQuestionnaire.Exemple(Guid.CreateVersion7()));
+            else (_idQuestionnaire, _intitule, _description, _lignes) = (Guid.CreateVersion7(), null, null, [new LigneQuestion()]);
+        }
+        _charge = true;
+    }
+
+    private void Remplir(SaisieQuestionnaire s) =>
+        (_idQuestionnaire, _intitule, _description, _lignes) = (s.IdQuestionnaire, s.Intitule, s.Description, [.. s.Questions.Select(LigneQuestion.De)]);
+
+    private void Deplacer(int index, int sens) => (_lignes[index], _lignes[index + sens]) = (_lignes[index + sens], _lignes[index]);
+
+    private async Task EnregistrerAsync()
+    {
+        var saisie = new SaisieQuestionnaire(_idQuestionnaire, _intitule ?? "", _description, [.. _lignes.Select(l => l.VersQuestion())]);
+        if (await FaireAsync(Enquetes.EnregistrerQuestionnaireAsync(saisie), "Brouillon enregistré.") && Id != _idQuestionnaire)
+            Navigation.NavigateTo($"prestations/enquetes/questionnaires/{_idQuestionnaire}", replace: true);
+    }
+
+    private Task PublierAsync() =>
+        FaireAsync(Enquetes.ChangerQuestionnaireAsync(new ChangementQuestionnaire(_idQuestionnaire, ActionQuestionnaire.Publier)), "Questionnaire publié : il ne change plus.");
+
+    private Task ArchiverAsync() =>
+        FaireAsync(Enquetes.ChangerQuestionnaireAsync(new ChangementQuestionnaire(_idQuestionnaire, ActionQuestionnaire.Archiver)), "Questionnaire archivé.");
+
+    private async Task DupliquerAsync()
+    {
+        var copie = ReglesQuestionnaire.Dupliquer(_existant!, Guid.CreateVersion7());
+        if (await FaireAsync(Enquetes.EnregistrerQuestionnaireAsync(copie), "Copie créée en brouillon."))
+            Navigation.NavigateTo($"prestations/enquetes/questionnaires/{copie.IdQuestionnaire}");
+    }
+
+    /// <summary>Appelle le service, affiche le refus ou la réussite (toast), puis relit le questionnaire.</summary>
+    private async Task<bool> FaireAsync(Task<string?> action, string reussite)
+    {
+        _occupe = true;
+        var refus = await action;
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Questionnaire");
+            return false;
+        }
+        Toasts.ShowSuccess(reussite, "Questionnaire");
+        _confirmePublier = false;
+        _existant = await Enquetes.QuestionnaireAsync(_idQuestionnaire);
+        return true;
+    }
+}

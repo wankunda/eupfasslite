@@ -1,0 +1,25 @@
+@* Alertes d'un contrat en pastilles (reprises de la Suite) ; « OK » s'il n'y en a aucune et que AfficherOk est vrai. *@
+@if (Alertes.Count == 0)
+{
+    @if (AfficherOk)
+    {
+        <span class="badge badge-success">OK</span>
+    }
+}
+else
+{
+    <span class="d-flex gap-xs flex-wrap">
+        @foreach (var a in Alertes)
+        {
+            <span class="badge @AffichageContrats.BadgeAlerte(a)">@ReglesContrats.Libelle(a)</span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public SuiviContrat Suivi { get; set; } = default!;
+    [Parameter] public DateOnly Aujourdhui { get; set; }
+    [Parameter] public bool AfficherOk { get; set; }
+
+    private List<AlerteContrat> Alertes => ReglesContrats.Alertes(Suivi, Aujourdhui);
+}

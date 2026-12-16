@@ -1,0 +1,123 @@
+@attribute [ModalTaille(ModalSize.Large)]
+@inject ServicePlaintesPoste Plaintes
+@inject ServiceSoclePoste Socle
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Saisie ou correction d'une plainte dans la fenêtre (port de PlainteFormulaire de la Suite).
+    Le numéro PL-AAAA-NNN, la date limite et le statut sont calculés : ils ne se saisissent pas. Hors ligne, la plainte
+    reçoit son numéro à la prochaine synchronisation. Le canal d'une plainte venue du site ne change pas.
+*@
+
+@if (Existante is { Canal: CanalPlainte.SiteWeb })
+{
+    <div class="alert alert-info mb-sm"><Icon IconName="@Icons.Material.Filled.Public" /><p>Plainte déposée sur le site : sa date et son canal ne changent pas.</p></div>
+}
+<div class="grid grid-3 gap-md">
+    <FassInputDate TValue="DateTime?" Label="Date de réception" Required Disabled="SiteWeb" HelpText="Le jour où la plainte est arrivée. La date limite de réponse en découle." @bind-Value="_reception" />
+    <FassInputSelect TValue="CanalPlainte" Label="Canal de réception" Required Disabled="SiteWeb" HelpText="Comment la plainte est arrivée : téléphone, numéro vert, e-mail, boîte à suggestions…" @bind-Value="_canal">
+        @foreach (var c in Enum.GetValues<CanalPlainte>().Where(c => c != CanalPlainte.SiteWeb || SiteWeb))
+        {
+            <FassSelectOption Value="@c">@ReglesPlaintes.Libelle(c)</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputSelect TValue="GravitePlainte" Label="Gravité" Required HelpText="Faible, moyenne, élevée ou critique." @bind-Value="_gravite">
+        @foreach (var g in Enum.GetValues<GravitePlainte>()) { <FassSelectOption Value="@g">@ReglesPlaintes.Libelle(g)</FassSelectOption> }
+    </FassInputSelect>
+    <FassInputSelect TValue="CategoriePlainte" Label="Catégorie" Required HelpText="Le sujet de la plainte. « EAS/HS » la classe en plainte sensible, à accès restreint." @bind-Value="_categorie">
+        @foreach (var c in Enum.GetValues<CategoriePlainte>().Where(c => Plaintes.VoitSensibles || !ReglesPlaintes.EstSensible(c)))
+        {
+            <FassSelectOption Value="@c">@ReglesPlaintes.Libelle(c)</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputSelect TValue="TypePlaignant" Label="Type de plaignant" Required HelpText="Qui se plaint (l'anonymat est une case plus bas)." @bind-Value="_type">
+        @foreach (var t in Enum.GetValues<TypePlaignant>().Where(t => t != TypePlaignant.Anonyme)) { <FassSelectOption Value="@t">@ReglesPlaintes.Libelle(t)</FassSelectOption> }
+    </FassInputSelect>
+    <FassInputText Label="Province ou zone" MaxLength="ReglesPlaintes.LongueurProvince" HelpText="Province ou zone de santé concernée (texte)." @bind-Value="_province" />
+</div>
+
+<div class="grid grid-2 gap-md mt-sm">
+    <FassInputSelect TValue="Guid?" Label="Structure concernée" Placeholder="Aucune : entité écrite à la main" Searchable="true"
+                     Items="@_structures.Select(s => (Guid?)s.Id)" ItemText="@(id => _structures.First(s => s.Id == id).Nom)" @bind-Value="_idStructure" />
+    @if (_idStructure is null)
+    {
+        <FassInputText Label="Entité concernée" MaxLength="ReglesPlaintes.LongueurEntite" HelpText="Une entité qui n'est pas une structure de la liste." @bind-Value="_entite" />
+    }
+</div>
+
+<FassInputTextArea Label="Description de la plainte" Required Rows="5" MaxLength="ReglesPlaintes.LongueurDescription" ContainerClass="mt-sm"
+                   HelpText="Les faits, tels que rapportés : qui, quoi, où, quand." @bind-Value="_description" />
+
+<div class="grid grid-3 gap-md mt-sm align-end">
+    <FassCheckbox Id="plainte-anonyme" Label="Le plaignant demande l'anonymat" HelpText="Son nom et son contact ne sont alors pas gardés." @bind-Value="_anonyme" />
+    @if (!_anonyme)
+    {
+        <FassInputText Label="Nom du plaignant" MaxLength="ReglesPlaintes.LongueurNom" @bind-Value="_nom" />
+        <FassInputText Label="Contact (téléphone ou e-mail)" MaxLength="ReglesPlaintes.LongueurContact" HelpText="Pour donner la réponse." @bind-Value="_contact" />
+    }
+</div>
+<FassInputTextArea Label="Observations internes" Rows="2" MaxLength="ReglesPlaintes.LongueurTexte" ContainerClass="mt-sm" @bind-Value="_observations" />
+
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">@(Existante is null ? "Enregistrer la plainte" : "Enregistrer")</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Plainte corrigée ; null pour en saisir une nouvelle.</summary>
+    [Parameter] public Plainte? Existante { get; set; }
+
+    /// <summary>Appelé avec l'identifiant de la plainte enregistrée.</summary>
+    [Parameter] public EventCallback<Guid> SurEnregistrement { get; set; }
+
+    private List<Structure> _structures = [];
+    private Guid _id;
+    private DateTime? _reception;
+    private CanalPlainte _canal = CanalPlainte.Telephone;
+    private GravitePlainte _gravite = GravitePlainte.Moyenne;
+    private CategoriePlainte _categorie = CategoriePlainte.FacturationPaiement;
+    private TypePlaignant _type = TypePlaignant.Usager;
+    private Guid? _idStructure;
+    private string? _entite, _province, _description, _nom, _contact, _observations;
+    private bool _anonyme;
+    private bool _occupe;
+
+    private bool SiteWeb => Existante is { Canal: CanalPlainte.SiteWeb };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structures = [.. (await Socle.ListerAsync<Structure>()).OrderBy(s => s.Nom)];
+        if (Existante is { } p)
+        {
+            (_id, _reception, _canal, _gravite, _categorie) = (p.Id, AffichagePlaintes.EnDateTime(p.DateReception), p.Canal, p.Gravite, p.Categorie);
+            _type = p.TypePlaignant == TypePlaignant.Anonyme ? TypePlaignant.Autre : p.TypePlaignant;
+            (_idStructure, _entite, _province, _description) = (p.IdStructure, p.EntiteLibre, p.Province, p.Description);
+            (_anonyme, _nom, _contact, _observations) = (p.Anonyme, p.NomPlaignant, p.ContactPlaignant, p.Observations);
+        }
+        else
+        {
+            _id = Guid.CreateVersion7();
+            _reception = AffichagePlaintes.EnDateTime(Plaintes.Aujourdhui);
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        var refus = await Plaintes.EnregistrerAsync(new SaisiePlainte(_id, AffichagePlaintes.EnDateOnly(_reception), _canal, _categorie, _type, _gravite,
+            _idStructure, _idStructure is null ? _entite : null, _province, _description ?? "", _anonyme,
+            _anonyme ? null : _nom, _anonyme ? null : _contact, _observations));
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess(Existante is null
+            ? "Plainte enregistrée sur ce poste. Elle recevra son numéro à la prochaine synchronisation."
+            : "Plainte corrigée sur ce poste. Envoi au serveur à la prochaine synchronisation.");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync(_id);
+    }
+}
