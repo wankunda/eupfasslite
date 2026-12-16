@@ -1,36 +1,25 @@
-@page "/administration/structures"
+@page "/prestations/referentiel/zones"
 @inject ServiceSoclePoste Socle
 
 @*
-    Structures (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
+    Zones de santé (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
     puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
 *@
 
-<h1>Structures</h1>
+<h1>Zones de santé</h1>
 
 @if (_message is not null)
 {
     <p class="@(_succes ? "succes" : "alerte")">@_message</p>
 }
 
-<button @onclick="() => _saisie = new Structure()">Nouvelle structure</button>
+<button @onclick="() => _saisie = new ZoneSante()">Nouvelle zone</button>
 
 @if (_saisie is not null)
 {
     <div class="formulaire">
         <label>Nom <input @bind="_saisie.Nom" /></label>
-        <label>Projet
-            <select @bind="_saisie.IdProjet">
-                <option value="">(aucun)</option>
-                @foreach (var p in _projets) { <option value="@p.Id">@p.Nom</option> }
-            </select>
-        </label>
-        <label>Zone de santé
-            <select @bind="_saisie.IdZoneSante">
-                <option value="">(aucune)</option>
-                @foreach (var z in _zones) { <option value="@z.Id">@z.Nom</option> }
-            </select>
-        </label>
+        <label>Province <input @bind="_saisie.Province" /></label>
         <div class="actions">
             <button @onclick="EnregistrerAsync">Enregistrer</button>
             <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
@@ -39,12 +28,12 @@
 }
 
 <table>
-    <thead><tr><th>Nom</th><th>Projet</th><th>Zone de santé</th><th></th></tr></thead>
+    <thead><tr><th>Nom</th><th>Province</th><th></th></tr></thead>
     <tbody>
         @foreach (var e in _lignes)
         {
             <tr>
-                <td>@e.Nom</td><td>@Nom(_projets, e.IdProjet)</td><td>@Nom(_zones, e.IdZoneSante)</td>
+                <td>@e.Nom</td><td>@e.Province</td>
                 <td class="actions">
                     <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
                     <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
@@ -55,12 +44,10 @@
 </table>
 
 @code {
-    private List<Structure> _lignes = [];
-    private Structure? _saisie;
+    private List<ZoneSante> _lignes = [];
+    private ZoneSante? _saisie;
     private string? _message;
     private bool _succes;
-    private List<Projet> _projets = [];
-    private List<ZoneSante> _zones = [];
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 
@@ -68,9 +55,7 @@
     {
         // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
         // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
-        _lignes = await Socle.ListerAsync<Structure>();
-        _projets = await Socle.ListerAsync<Projet>();
-        _zones = await Socle.ListerAsync<ZoneSante>();
+        _lignes = await Socle.ListerAsync<ZoneSante>();
     }
 
     private async Task EnregistrerAsync()
@@ -86,14 +71,10 @@
         await ChargerAsync(); // oublie les changements faits dans le formulaire
     }
 
-    private async Task SupprimerAsync(Structure e)
+    private async Task SupprimerAsync(ZoneSante e)
     {
-        var refus = await Socle.SupprimerAsync<Structure>(e.Id);
+        var refus = await Socle.SupprimerAsync<ZoneSante>(e.Id);
         (_message, _succes) = (refus ?? "Supprimé.", refus is null);
         await ChargerAsync();
     }
-
-    /// <summary>Le nom affiché pour un lien (Id) vers une autre table.</summary>
-    private static string Nom(IEnumerable<Entite> liste, Guid? id) =>
-        id is null ? "" : liste.FirstOrDefault(e => e.Id == id) is { } e ? ServiceSoclePoste.NomAffiche(e) : "?";
 }

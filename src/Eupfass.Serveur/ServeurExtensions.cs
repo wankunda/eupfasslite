@@ -106,10 +106,12 @@ public static class ServeurExtensions
         services.AddScoped<ServiceResultatsEnquete>();
 
         // Tables envoyées aux postes (une ligne par table)
+        services.AddScoped<ISourceSynchro, SourceSynchro<Bailleur>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Projet>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ZoneSante>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Structure>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Succursale>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Fonction>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Agent>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Facture>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Dossier>>();

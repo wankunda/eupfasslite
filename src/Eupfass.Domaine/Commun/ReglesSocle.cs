@@ -9,12 +9,14 @@ public static class ReglesSocle
     /// <summary>Les types du socle, par nom : sert au poste, au serveur et à l'import Excel.</summary>
     public static readonly IReadOnlyDictionary<string, Type> Types = new Dictionary<string, Type>
     {
+        [nameof(Bailleur)] = typeof(Bailleur),
         [nameof(Projet)] = typeof(Projet),
         [nameof(ZoneSante)] = typeof(ZoneSante),
         [nameof(Structure)] = typeof(Structure),
         [nameof(Succursale)] = typeof(Succursale),
+        [nameof(Fonction)] = typeof(Fonction),
         [nameof(Agent)] = typeof(Agent),
-        // Contrats et tarifs : saisis dans Administration (paramétrage), utilisés par l'import des factures
+        // Contrats et tarifs : saisis dans le référentiel d'Achat, utilisés par l'import des factures
         [nameof(Contrat)] = typeof(Contrat),
         [nameof(Tarif)] = typeof(Tarif),
         // Contrats de performance : catalogue d'indicateurs et paliers de paiement, par projet
@@ -24,6 +26,8 @@ public static class ReglesSocle
 
     public static string? RaisonRefus(Entite entite) => entite switch
     {
+        Bailleur b when string.IsNullOrWhiteSpace(b.Nom) => "Donnez un nom au bailleur.",
+        Fonction f when string.IsNullOrWhiteSpace(f.Nom) => "Donnez un nom à la fonction.",
         Projet p when string.IsNullOrWhiteSpace(p.Nom) => "Donnez un nom au projet.",
         Projet p when p.TauxFondsEquite is < 0 or > 100 => "Le taux du fonds d'équité doit être entre 0 et 100 %.",
         ZoneSante z when string.IsNullOrWhiteSpace(z.Nom) => "Donnez un nom à la zone de santé.",
@@ -45,7 +49,18 @@ public static class ReglesSocle
         Indicateur i when string.IsNullOrWhiteSpace(i.Code) || string.IsNullOrWhiteSpace(i.Libelle) => "Saisissez le code et le libellé de l'indicateur.",
         Indicateur i when i.Cible is <= 0 => "La cible doit être plus grande que 0 (laissez-la vide si l'indicateur n'en a pas).",
         PalierPerformance p when ReglesPerformance.RaisonRefusPalier(p) is { } refus => refus,
-        Projet or ZoneSante or Structure or Succursale or Agent or Contrat or Tarif or Indicateur or PalierPerformance => null,
+        Bailleur or Fonction or Projet or ZoneSante or Structure or Succursale or Agent or Contrat or Tarif or Indicateur or PalierPerformance => null,
         _ => $"« {entite.GetType().Name} » ne fait pas partie du socle.",
+    };
+
+    /// <summary>
+    /// La permission qu'il faut pour enregistrer une ligne de ce type : chaque donnée de référence se gère
+    /// dans le module qui s'en sert. Agents, fonctions et succursales : Présence ; tout le reste : Achat.
+    /// Le serveur refait ce contrôle (GestionnaireEnregistrerSocle).
+    /// </summary>
+    public static string PermissionPour(string typeEntite) => typeEntite switch
+    {
+        nameof(Agent) or nameof(Fonction) or nameof(Succursale) => Administration.CatalogueDroits.Presence.GererReferentiel,
+        _ => Administration.CatalogueDroits.Achat.GererReferentiel,
     };
 }

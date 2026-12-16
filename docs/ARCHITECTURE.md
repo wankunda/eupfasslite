@@ -22,7 +22,7 @@ C'est exactement le principe de la Suite. Lite garde le principe et enlève tout
 | --- | --- | --- |
 | Achat de prestations | `ACHAT` | Vérification, Validation et paiement, Missions de vérification, Enquêtes, Suivi de contrats, Plaintes |
 | Présence | `PRES` | Règles de la Suite reprises telles quelles ; seuls les écrans changent de style |
-| Administration | `ADMIN` | Comptes, rôles, postes, données du socle |
+| Administration | `ADMIN` | Comptes, rôles, postes, import Excel des données de départ (les données de référence se gèrent dans Achat et Présence) |
 
 Dans le code, chaque module a **le même nom de dossier** dans chaque projet : `Prestations/`, `Presence/`,
 `Administration/`. Dans `Prestations/`, un sous-dossier par rubrique (`Factures/`, `Missions/`, `Contrats/`,
@@ -293,16 +293,18 @@ Deux familles d'écrans, deux façons de faire :
 | Écrans | Comment | Pourquoi |
 | --- | --- | --- |
 | Comptes, Rôles et permissions, Postes | **En ligne** : `ClientAdministration` (poste) appelle `/api/admin/...` (serveur), qui répond tout de suite | Ce sont des réglages de sécurité : on veut savoir immédiatement si c'est accepté (identifiant déjà pris, mot de passe trop faible...) |
-| Projets, Zones de santé, Structures, Succursales, Agents, Import Excel | **Hors ligne**, par la synchro : `ServiceSoclePoste` enregistre sur le poste et met l'opération `EnregistrerSocle` en file | Ce sont des données métier comme les factures : on peut les saisir sans réseau |
+| Données de référence (Achat › Référentiel, Présence › Référentiel), Import Excel | **Hors ligne**, par la synchro : `ServiceSoclePoste` enregistre sur le poste et met l'opération `EnregistrerSocle` en file | Ce sont des données métier comme les factures : on peut les saisir sans réseau |
 
 Côté serveur, chaque groupe d'adresses `/api/admin/...` exige sa permission (`ADMIN.GererComptes`,
 `ADMIN.GererRoles`, `ADMIN.GererPostes`) : sans elle, la réponse est 403. Les règles (rôle Administrateur
 intouchable, un administrateur ne peut pas se désactiver lui-même...) sont dans `ReglesAdministration` (Domaine).
 
-**Un seul service pour les 5 tables du socle.** `ServiceSoclePoste` est **générique** :
-`EnregistrerAsync<T>(T entite)` marche pour `Projet`, `ZoneSante`, `Structure`, `Succursale` et `Agent`.
-Côté serveur, `GestionnaireEnregistrerSocle` retrouve le type grâce à `ReglesSocle.Types` (le nom de la classe
-est envoyé avec la ligne). Ajouter une 6e table au socle = une ligne dans `ReglesSocle` et un écran.
+**Un seul service pour toutes les tables du socle.** `ServiceSoclePoste` est **générique** :
+`EnregistrerAsync<T>(T entite)` marche pour `Bailleur`, `Projet`, `ZoneSante`, `Structure`, `Succursale`,
+`Fonction`, `Agent`, `Contrat`, `Tarif`... Côté serveur, `GestionnaireEnregistrerSocle` retrouve le type grâce à
+`ReglesSocle.Types` (le nom de la classe est envoyé avec la ligne) et vérifie la permission du module qui gère ce
+type (`ReglesSocle.PermissionPour` : `PRES.Referentiel.Gerer` pour agents, fonctions et succursales,
+`ACHAT.Referentiel.Gerer` pour le reste). Ajouter une table au socle = une ligne dans `ReglesSocle` et un écran.
 
 **L'import Excel** (`ImportSocle`) lit la première feuille, repère les colonnes par leur titre et relie les
 structures aux projets et zones (et les agents aux succursales) **par leur nom**. Une ligne dont le nom existe

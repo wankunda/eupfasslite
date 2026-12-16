@@ -1,25 +1,25 @@
-@page "/administration/zones"
+@page "/presence/referentiel/fonctions"
 @inject ServiceSoclePoste Socle
 
 @*
-    Zones de santé (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
+    Fonctions des agents (données du socle). La liste sert à choisir la fonction d'un agent ;
+    « gardien » ou « sentinelle » fait de l'agent un gardien pour la Présence. Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
     puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
 *@
 
-<h1>Zones de santé</h1>
+<h1>Fonctions</h1>
 
 @if (_message is not null)
 {
     <p class="@(_succes ? "succes" : "alerte")">@_message</p>
 }
 
-<button @onclick="() => _saisie = new ZoneSante()">Nouvelle zone</button>
+<button @onclick="() => _saisie = new Fonction()">Nouvelle fonction</button>
 
 @if (_saisie is not null)
 {
     <div class="formulaire">
         <label>Nom <input @bind="_saisie.Nom" /></label>
-        <label>Province <input @bind="_saisie.Province" /></label>
         <div class="actions">
             <button @onclick="EnregistrerAsync">Enregistrer</button>
             <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
@@ -28,12 +28,12 @@
 }
 
 <table>
-    <thead><tr><th>Nom</th><th>Province</th><th></th></tr></thead>
+    <thead><tr><th>Nom</th><th></th></tr></thead>
     <tbody>
         @foreach (var e in _lignes)
         {
             <tr>
-                <td>@e.Nom</td><td>@e.Province</td>
+                <td>@e.Nom</td>
                 <td class="actions">
                     <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
                     <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
@@ -44,8 +44,8 @@
 </table>
 
 @code {
-    private List<ZoneSante> _lignes = [];
-    private ZoneSante? _saisie;
+    private List<Fonction> _lignes = [];
+    private Fonction? _saisie;
     private string? _message;
     private bool _succes;
 
@@ -55,7 +55,7 @@
     {
         // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
         // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
-        _lignes = await Socle.ListerAsync<ZoneSante>();
+        _lignes = await Socle.ListerAsync<Fonction>();
     }
 
     private async Task EnregistrerAsync()
@@ -71,9 +71,9 @@
         await ChargerAsync(); // oublie les changements faits dans le formulaire
     }
 
-    private async Task SupprimerAsync(ZoneSante e)
+    private async Task SupprimerAsync(Fonction e)
     {
-        var refus = await Socle.SupprimerAsync<ZoneSante>(e.Id);
+        var refus = await Socle.SupprimerAsync<Fonction>(e.Id);
         (_message, _succes) = (refus ?? "Supprimé.", refus is null);
         await ChargerAsync();
     }

@@ -15,6 +15,21 @@
         <LienMenu Href="prestations/indicateurs" Texte="Indicateurs de performance" Icone="@Icones.TrendingUp" />
         <LienMenu Href="prestations/enquetes" Texte="Enquêtes" Icone="@Icones.Poll" />
         <LienMenu Href="prestations/plaintes" Texte="Plaintes" Icone="@Icones.Feedback" />
+        @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel))
+        {
+            @* Les données de référence de l'achat de prestations (avant : Administration) *@
+            <div class="drawer-section-title">Référentiel</div>
+            <LienMenu Href="prestations/referentiel/bailleurs" Texte="Bailleurs" Icone="@Icones.Business" />
+            <LienMenu Href="prestations/referentiel/projets" Texte="Projets" Icone="@Icones.Folder" />
+            <LienMenu Href="prestations/referentiel/zones" Texte="Zones de santé" Icone="@Icones.Map" />
+            <LienMenu Href="prestations/referentiel/structures" Texte="Structures" Icone="@Icones.LocalHospital" />
+            <LienMenu Href="prestations/referentiel/contrats" Texte="Contrats et tarifs" Icone="@Icones.Description" />
+            <LienMenu Href="prestations/referentiel/indicateurs" Texte="Indicateurs et paliers" Icone="@Icones.Insights" />
+        }
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>
+
+@code {
+    [Inject] private SessionPoste Session { get; set; } = default!;
+}

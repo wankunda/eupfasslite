@@ -10,8 +10,8 @@ namespace Eupfass.Poste.Modules.Administration;
 
 /// <summary>
 /// Les données du socle sur le poste. Même modèle que ServiceFacturesPoste (vérifier, modifier, mettre en
-/// file, enregistrer), mais GÉNÉRIQUE : <c>T</c> peut être Projet, ZoneSante, Structure, Succursale ou Agent.
-/// Une seule classe au lieu de cinq presque identiques.
+/// file, enregistrer), mais GÉNÉRIQUE : <c>T</c> peut être n'importe quel type du socle (Bailleur, Projet,
+/// ZoneSante, Structure, Succursale, Fonction, Agent, Contrat...). Une seule classe au lieu de dix presque identiques.
 /// </summary>
 public sealed class ServiceSoclePoste(BaseLocale db)
 {
@@ -38,7 +38,10 @@ public sealed class ServiceSoclePoste(BaseLocale db)
 
         db.OperationsEnAttente.Add(new OperationEnAttente
         {
-            Module = global::Eupfass.Domaine.Commun.Modules.Administration,
+            // Le module qui gère ce type (Présence pour agents, fonctions et succursales ; Achat pour le reste)
+            Module = ReglesSocle.PermissionPour(typeof(T).Name).StartsWith("PRES.")
+                ? global::Eupfass.Domaine.Commun.Modules.Presence
+                : global::Eupfass.Domaine.Commun.Modules.AchatPrestations,
             TypeOperation = OperationsSocle.EnregistrerSocle,
             EntiteId = entite.Id,
             DonneesJson = JsonSerializer.Serialize(new OperationsSocle.DonneesEnregistrerSocle(typeof(T).Name,
@@ -60,6 +63,8 @@ public sealed class ServiceSoclePoste(BaseLocale db)
         {
             string? refus = ligne switch
             {
+                Bailleur b => await EnregistrerAsync(b, ct),
+                Fonction f => await EnregistrerAsync(f, ct),
                 Projet p => await EnregistrerAsync(p, ct),
                 ZoneSante z => await EnregistrerAsync(z, ct),
                 Structure s => await EnregistrerAsync(s, ct),
@@ -87,6 +92,8 @@ public sealed class ServiceSoclePoste(BaseLocale db)
 
     public static string NomAffiche(Entite e) => e switch
     {
+        Bailleur b => string.IsNullOrWhiteSpace(b.Sigle) ? b.Nom : $"{b.Sigle} · {b.Nom}",
+        Fonction f => f.Nom,
         Projet p => p.Nom,
         ZoneSante z => z.Nom,
         Structure s => s.Nom,

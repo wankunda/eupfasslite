@@ -23,10 +23,12 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
     : IdentityDbContext<Utilisateur, RoleUtilisateur, Guid>(options)
 {
     // Socle
+    public DbSet<Bailleur> Bailleurs => Set<Bailleur>();
     public DbSet<Projet> Projets => Set<Projet>();
     public DbSet<ZoneSante> ZonesSante => Set<ZoneSante>();
     public DbSet<Structure> Structures => Set<Structure>();
     public DbSet<Succursale> Succursales => Set<Succursale>();
+    public DbSet<Fonction> Fonctions => Set<Fonction>();
     public DbSet<Agent> Agents => Set<Agent>();
 
     // Modules

@@ -37,16 +37,24 @@ Les tâches restent séparées : celui qui vérifie ne valide pas, celui qui val
 
 ## 3. Le socle (saisi à l'écran ou importé depuis Excel)
 
+Chaque donnée de référence se gère dans le module qui s'en sert, dans la section **Référentiel** de son menu :
+
+- **Achat de prestations › Référentiel** (permission `ACHAT.Referentiel.Gerer`) : bailleurs, projets, zones de
+  santé, structures, contrats et tarifs, indicateurs et paliers ;
+- **Présence › Référentiel** (permission `PRES.Referentiel.Gerer`) : agents, fonctions, succursales.
+
 Ordre obligatoire, car chaque liste cite la précédente **par son nom exact** :
 
-1. **Projets** (taux du fonds d'équité, en pourcentage : `10` = 10 %)
-2. **Zones de santé**
-3. **Succursales**
-4. **Structures** (citent un projet et une zone de santé)
-5. **Agents** (citent une succursale ; les gardiens ont la fonction « Gardien » ou « Sentinelle »)
-6. **Contrats** (citent une structure), puis leurs **tarifs** (citent le numéro du contrat)
+1. **Bailleurs** (sigle et nom)
+2. **Projets** (citent un bailleur, par son sigle ou son nom ; taux du fonds d'équité : `10` = 10 %)
+3. **Zones de santé**
+4. **Succursales** et **Fonctions** (les gardiens ont la fonction « Gardien » ou « Sentinelle »)
+5. **Structures** (citent un projet et une zone de santé)
+6. **Agents** (citent une succursale et une fonction de la liste)
+7. **Contrats** (citent une structure), puis leurs **tarifs** (citent le numéro du contrat)
 
-Pour une longue liste : **Administration › Import Excel**, choisissez le type, cliquez sur **Enregistrer le
+Pour une longue liste : **Administration › Import Excel** (on n'y voit que les types que l'on a le droit de
+gérer), choisissez le type, cliquez sur **Enregistrer le
 modèle Excel vide** (le fichier arrive dans `Documents\EUPFASS Lite`), remplissez-le (une aide est en
 commentaire sur certains titres), puis importez-le. L'écran montre les lignes prêtes et les lignes refusées
 avant d'enregistrer. Réimporter un fichier corrige les lignes déjà présentes (même nom) sans doublon.

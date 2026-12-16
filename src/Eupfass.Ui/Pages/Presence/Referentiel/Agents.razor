@@ -1,4 +1,4 @@
-@page "/administration/agents"
+@page "/presence/referentiel/agents"
 @inject ServiceSoclePoste Socle
 
 @*
@@ -19,7 +19,17 @@
 {
     <div class="formulaire">
         <label>Nom complet <input @bind="_saisie.NomComplet" /></label>
-        <label>Fonction <input @bind="_saisie.Fonction" /></label>
+        <label>Fonction
+            <select @bind="_saisie.Fonction">
+                <option value="">(aucune)</option>
+                @foreach (var f in _fonctions) { <option value="@f.Nom">@f.Nom</option> }
+                @* Une fonction écrite avant la liste (ou retirée depuis) reste affichée pour ne pas la perdre *@
+                @if (!string.IsNullOrEmpty(_saisie.Fonction) && !_fonctions.Any(f => f.Nom == _saisie.Fonction))
+                {
+                    <option value="@_saisie.Fonction">@_saisie.Fonction (hors liste)</option>
+                }
+            </select>
+        </label>
         <label>Succursale
             <select @bind="_saisie.IdSuccursale">
                 <option value="">(aucune)</option>
@@ -56,6 +66,7 @@
     private string? _message;
     private bool _succes;
     private List<Succursale> _succursales = [];
+    private List<Fonction> _fonctions = [];
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 
@@ -65,6 +76,7 @@
         // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
         _lignes = await Socle.ListerAsync<Agent>();
         _succursales = await Socle.ListerAsync<Succursale>();
+        _fonctions = await Socle.ListerAsync<Fonction>();
     }
 
     private async Task EnregistrerAsync()

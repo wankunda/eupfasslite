@@ -1,25 +1,26 @@
-@page "/administration/projets"
+@page "/prestations/referentiel/bailleurs"
 @inject ServiceSoclePoste Socle
 
 @*
-    Projets (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
+    Bailleurs de fonds (données du socle) : ils financent les projets. Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
     puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
 *@
 
-<h1>Projets</h1>
+<h1>Bailleurs</h1>
 
 @if (_message is not null)
 {
     <p class="@(_succes ? "succes" : "alerte")">@_message</p>
 }
 
-<button @onclick="() => _saisie = new Projet()">Nouveau projet</button>
+<button @onclick="() => _saisie = new Bailleur()">Nouveau bailleur</button>
 
 @if (_saisie is not null)
 {
     <div class="formulaire">
+        <label>Sigle <input @bind="_saisie.Sigle" placeholder="ex. BM" /></label>
         <label>Nom <input @bind="_saisie.Nom" /></label>
-        <label>Taux du fonds d'équité (en %) <input type="number" step="0.01" @bind="_saisie.TauxFondsEquite" /></label>
+        <label><span><input type="checkbox" @bind="_saisie.EstActif" /> Bailleur actif</span></label>
         <div class="actions">
             <button @onclick="EnregistrerAsync">Enregistrer</button>
             <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
@@ -28,12 +29,12 @@
 }
 
 <table>
-    <thead><tr><th>Nom</th><th>Fonds d'équité</th><th></th></tr></thead>
+    <thead><tr><th>Sigle</th><th>Nom</th><th>État</th><th></th></tr></thead>
     <tbody>
         @foreach (var e in _lignes)
         {
             <tr>
-                <td>@e.Nom</td><td>@e.TauxFondsEquite.ToString("0.##") %</td>
+                <td>@e.Sigle</td><td>@e.Nom</td><td>@(e.EstActif ? "Actif" : "Inactif")</td>
                 <td class="actions">
                     <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
                     <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
@@ -44,8 +45,8 @@
 </table>
 
 @code {
-    private List<Projet> _lignes = [];
-    private Projet? _saisie;
+    private List<Bailleur> _lignes = [];
+    private Bailleur? _saisie;
     private string? _message;
     private bool _succes;
 
@@ -55,7 +56,7 @@
     {
         // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
         // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
-        _lignes = await Socle.ListerAsync<Projet>();
+        _lignes = await Socle.ListerAsync<Bailleur>();
     }
 
     private async Task EnregistrerAsync()
@@ -71,9 +72,9 @@
         await ChargerAsync(); // oublie les changements faits dans le formulaire
     }
 
-    private async Task SupprimerAsync(Projet e)
+    private async Task SupprimerAsync(Bailleur e)
     {
-        var refus = await Socle.SupprimerAsync<Projet>(e.Id);
+        var refus = await Socle.SupprimerAsync<Bailleur>(e.Id);
         (_message, _succes) = (refus ?? "Supprimé.", refus is null);
         await ChargerAsync();
     }

@@ -50,6 +50,60 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("Agents");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Commun.Bailleur", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstActif")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sigle")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Bailleurs");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Commun.Fonction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Fonctions");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Commun.Projet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -58,6 +112,9 @@ namespace Eupfass.Poste.Donnees.Migrations
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("IdBailleur")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");

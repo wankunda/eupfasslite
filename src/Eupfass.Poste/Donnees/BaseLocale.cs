@@ -19,10 +19,12 @@ namespace Eupfass.Poste.Donnees;
 /// </summary>
 public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(options)
 {
+    public DbSet<Bailleur> Bailleurs => Set<Bailleur>();
     public DbSet<Projet> Projets => Set<Projet>();
     public DbSet<ZoneSante> ZonesSante => Set<ZoneSante>();
     public DbSet<Structure> Structures => Set<Structure>();
     public DbSet<Succursale> Succursales => Set<Succursale>();
+    public DbSet<Fonction> Fonctions => Set<Fonction>();
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<Facture> Factures => Set<Facture>();
     public DbSet<Dossier> Dossiers => Set<Dossier>();
