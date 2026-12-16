@@ -510,7 +510,21 @@ il ne refuse jamais un pointage qu'un poste a pu noter honnêtement.
   (« N'est jamais revenu »), absence non justifiée pour les agents attendus qui ne sont pas venus (sauf les
   gardiens, qui suivent leur planning). Un aperçu est montré avant.
 
-À venir : planning de garde et arbitrage des journées de moins de 8 heures (partie 3).
+**Planning de garde et arbitrage (partie 3, `Domaine/Presence/GardeEtArbitrage.cs`)** :
+- **Planning de garde** (`PRES.PlanifierGardes`, écran « Planning de garde ») : un ou deux gardiens par jour,
+  à la main (au plus 62 jours d'un coup) ou par **rotation automatique** : la RH choisit les gardiens et le
+  premier jour de chacun (« Proposer » reprend la suite du cycle du mois précédent), l'application répète le
+  cycle. Un gardien absent ou en mission est remplacé par le suivant libre (« remplaçant »), sinon la place
+  reste un « trou ». La rotation ne touche jamais un jour qui a déjà un gardien. Un jour passé ne se modifie plus.
+  Chaque garde a un **identifiant fixe** (agent + jour, `ReglesGarde.IdGarde`) : jamais de doublon entre postes.
+- **Hors planning** : un gardien dont le planning est tenu, qui arrive un jour où il n'est pas de garde, est
+  noté `HorsPlanning` (recalculé par le serveur). Dans « Présences du jour » il apparaît « au repos ».
+- **Arbitrage** (`PRES.Arbitrer`, écran « Arbitrage des journées ») : 8 heures pointées = journée validée
+  d'office (1,0). Sinon (moins de 8 h, départ manquant, hors planning), un gestionnaire choisit : journée
+  complète (1,0), **prorata** (0,5 à 0,9 : à partir de 4 h et seulement si le départ est pointé) ou invalidée
+  (0,0). Motif obligatoire. Une seule décision par journée (identifiant fixe, le serveur refuse la seconde) ;
+  les pointages d'une journée arbitrée ne se suppriment plus. Lite n'a pas de paie : le **récapitulatif**
+  donne le total en jours de chaque agent.
 
 ## 6. L'injection de dépendances : un branchement par projet
 

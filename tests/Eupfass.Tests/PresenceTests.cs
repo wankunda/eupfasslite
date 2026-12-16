@@ -301,4 +301,143 @@ public class PresenceTests
         Assert.True(reponse.Resultats[0].Acceptee, reponse.Resultats[0].Message);
         Assert.Equal(StatutAbsence.Refusee, (await dbServeur.Absences.AsNoTracking().SingleAsync(a => a.Id == nj.Id)).Statut);
     }
+
+    // ======================================================================== partie 3 : planning de garde et arbitrage
+
+    [Fact]
+    public void Rotation_de_garde_avec_remplacant_et_trou()
+    {
+        DateOnly J(int d) => new(2027, 1, d);
+        var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var debuts = new List<ReglesRotationGarde.DebutGardien> { new(a, "A", J(1)), new(b, "B", J(2)), new(c, "C", J(3)) };
+
+        Assert.Null(ReglesRotationGarde.ControlerPremiersJours(debuts, 1, out var ordre, out var ancre));
+        Assert.Equal([a, b, c], ordre);
+        Assert.Contains("doit commencer le 02/01/2027", ReglesRotationGarde.ControlerPremiersJours(
+            [new(a, "A", J(1)), new(b, "B", J(5)), new(c, "C", J(3))], 1, out _, out _));
+
+        // B est en congé le 2 et le 5 ; le 5, C est aussi absent : personne de libre → trou
+        bool Libre(Guid id, DateOnly j) => !(id == b && (j == J(2) || j == J(5))) && !(id == c && j == J(5)) && !(id == a && j == J(5));
+        var plan = ReglesRotationGarde.Generer(ordre, 1, ancre, J(1), J(6), Libre);
+
+        Assert.Equal(a, plan.Gardes.Single(g => g.Jour == J(4)).IdAgent);       // le cycle recommence
+        var remplacement = plan.Gardes.Single(g => g.Jour == J(2));
+        Assert.Equal((c, ReglesRotationGarde.NatureAffectation.Remplacant, (Guid?)b), (remplacement.IdAgent, remplacement.Nature, remplacement.IdTitulaireRemplace));
+        Assert.Equal(J(5), plan.Trous.Single().Jour);
+
+        // Mois suivant : celui qui a gardé le plus tôt repasse en premier
+        Assert.Equal([b, c, a], ReglesRotationGarde.OrdreDeSuite([(a, "A", J(31)), (b, "B", J(29)), (c, "C", J(30))]));
+    }
+
+    [Fact]
+    public void Evaluation_des_journees_et_prorata_comme_dans_la_Suite()
+    {
+        var agent = Guid.NewGuid();
+        var huit = new DateTime(2026, 12, 15, 8, 0, 0);
+        List<Pointage> Journee(int minutes) => [P(agent, TypePointage.Entree, huit), P(agent, TypePointage.Sortie, huit.AddMinutes(minutes))];
+
+        Assert.Equal(StatutJournee.Validee, ReglesJournee.Evaluer(Journee(8 * 60)).Statut);
+        Assert.Equal(StatutJournee.EnAttenteArbitrage, ReglesJournee.Evaluer(Journee(6 * 60)).Statut);
+        Assert.Equal(0.5m, ReglesJournee.TauxProrata(4 * 60));
+        Assert.Equal(0.7m, ReglesJournee.TauxProrata(6 * 60));
+        Assert.Equal(0.9m, ReglesJournee.TauxProrata(8 * 60 - 1));
+
+        var incomplete = ReglesJournee.Evaluer([P(agent, TypePointage.Entree, huit)]);
+        Assert.True(incomplete.Incomplete);
+        Assert.False(ReglesJournee.AArbitrer(incomplete, DateOnly.FromDateTime(huit), DateOnly.FromDateTime(huit))); // journée pas finie
+        Assert.True(ReglesJournee.AArbitrer(incomplete, DateOnly.FromDateTime(huit), DateOnly.FromDateTime(huit).AddDays(1)));
+
+        // Gardien venu hors planning : même 9 heures partent en arbitrage
+        var hors = Journee(9 * 60);
+        hors[0].HorsPlanning = true;
+        Assert.Equal(StatutJournee.EnAttenteArbitrage, ReglesJournee.Evaluer(hors).Statut);
+
+        var demain = DateOnly.FromDateTime(huit).AddDays(1);
+        var courte = ReglesJournee.Evaluer(Journee(3 * 60));
+        var d = new DecisionArbitrage(agent, DateOnly.FromDateTime(huit), DecisionJournee.Prorata, "Malade, parti tôt");
+        Assert.Contains("Moins de 4 heures", ReglesJournee.RaisonRefus(d, courte, null, demain));
+        Assert.Contains("motif", ReglesJournee.RaisonRefus(d with { Decision = DecisionJournee.JourneeComplete, Motif = " " }, courte, null, demain));
+        Assert.Null(ReglesJournee.RaisonRefus(d with { Decision = DecisionJournee.JourneeComplete }, courte, null, demain));
+    }
+
+    [Fact]
+    public void Un_gardien_est_hors_planning_seulement_si_son_planning_est_tenu()
+    {
+        var gardien = new Agent { NomComplet = "Mbuyi Albert", Fonction = "Sentinelle" };
+        var jour = new DateOnly(2026, 12, 16);
+        Assert.False(ReglesGarde.EstHorsPlanning(gardien, jour, []));                       // pas de planning : jamais hors planning
+        var garde = new GardePlanifiee { IdAgent = gardien.Id, Jour = jour.AddDays(1) };
+        Assert.True(ReglesGarde.EstHorsPlanning(gardien, jour, [garde]));
+        Assert.False(ReglesGarde.EstHorsPlanning(gardien, jour.AddDays(1), [garde]));
+        Assert.False(ReglesGarde.EstHorsPlanning(new Agent { Fonction = "Comptable" }, jour, [garde]));
+        Assert.Equal(ReglesGarde.IdGarde(gardien.Id, jour), ReglesGarde.IdGarde(gardien.Id, jour)); // identifiant fixe
+    }
+
+    [Fact]
+    public async Task Planning_de_garde_et_arbitrage_de_bout_en_bout()
+    {
+        using var serveur = SynchroTests.CreerServeur();
+        var dbServeur = serveur.GetRequiredService<EupfassDbContext>();
+        var gardien = new Agent { NomComplet = "Mbuyi Albert", Fonction = "Gardien" };
+        var agent = new Agent { NomComplet = "Ilunga Paul", Fonction = "Comptable" };
+        var bref = new Agent { NomComplet = "Tshala Marie", Fonction = "Vérificatrice" };
+        // Hier : Ilunga a travaillé 4 h, Tshala 2 h (journées de moins de 8 heures)
+        var hier = DateTime.Today.AddDays(-1).AddHours(8);
+        dbServeur.AddRange(gardien, agent, bref,
+            P(agent.Id, TypePointage.Entree, hier), P(agent.Id, TypePointage.Sortie, hier.AddHours(4)),
+            P(bref.Id, TypePointage.Entree, hier), P(bref.Id, TypePointage.Sortie, hier.AddHours(2)));
+        await dbServeur.SaveChangesAsync();
+
+        using var connexion = new SqliteConnection("Data Source=:memory:");
+        await connexion.OpenAsync();
+        using var poste = SynchroTests.CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
+        poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "RH", new HashSet<string>
+        {
+            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.Pointer,
+            CatalogueDroits.Presence.PlanifierGardes, CatalogueDroits.Presence.Arbitrer,
+        }));
+        var moteur = poste.GetRequiredService<MoteurSynchro>();
+        await moteur.SynchroniserAsync();
+        var presence = poste.GetRequiredService<ServicePresencePoste>();
+        var gardes = poste.GetRequiredService<ServiceGardePoste>();
+        var demain = gardes.Aujourdhui.AddDays(1);
+
+        // La RH planifie le gardien demain seulement : aujourd'hui il est « au repos »
+        Assert.Contains("passé", await gardes.PlanifierAsync([new(gardien.Id, gardes.Aujourdhui.AddDays(-1))], false));
+        Assert.Contains("pas gardien", await gardes.PlanifierAsync([new(agent.Id, demain)], false));
+        Assert.Null(await gardes.PlanifierAsync([new(gardien.Id, demain)], false));
+        Assert.True((await presence.PresencesDuJourAsync(gardes.Aujourdhui)).Single(l => l.Agent.Id == gardien.Id).AuRepos);
+
+        // Il vient quand même : son arrivée est notée hors planning
+        Assert.Null(await presence.PointerAsync(gardien.Id, TypePointage.Entree));
+
+        // Arbitrage : Ilunga au prorata (4 h → 0,5) ; le prorata de Tshala (2 h) est refusé
+        var aArbitrer = await gardes.JourneesAArbitrerAsync();
+        Assert.Equal(2, aArbitrer.Count);
+        var jourHier = DateOnly.FromDateTime(hier);
+        Assert.Contains("Moins de 4 heures", await gardes.ArbitrerAsync(new(bref.Id, jourHier, DecisionJournee.Prorata, "Parti tôt")));
+        Assert.Null(await gardes.ArbitrerAsync(new(agent.Id, jourHier, DecisionJournee.Prorata, "Rendez-vous médical")));
+        Assert.Single(await gardes.JourneesAArbitrerAsync());
+        Assert.Equal(0.5m, (await gardes.RecapitulatifAsync(jourHier, jourHier)).Single(r => r.Agent == agent.NomComplet).TotalJours);
+
+        var bilan = await moteur.SynchroniserAsync();
+        Assert.Equal(0, bilan.Refusees);
+        Assert.Equal(demain, (await dbServeur.GardesPlanifiees.SingleAsync()).Jour);
+        Assert.True((await dbServeur.Pointages.SingleAsync(p => p.IdAgent == gardien.Id)).HorsPlanning); // recalculé par le serveur
+        var decision = await dbServeur.ArbitragesJournees.SingleAsync();
+        Assert.Equal((StatutJournee.ValideeAuProrata, 0.5m, 240), (decision.Statut, decision.Valeur, decision.Minutes));
+
+        // Un autre poste tente une autre décision sur la même journée : le serveur refuse (une seule décision)
+        async Task<ResultatOperation> EnvoyerAsync(DecisionArbitrage d)
+        {
+            var op = new OperationSynchro(Guid.NewGuid(), Modules.Presence, OperationsPresence.ArbitrerJournee,
+                ReglesJournee.IdArbitrage(d.IdAgent, d.Jour), JsonSerializer.Serialize(d), DateTime.UtcNow);
+            return (await serveur.GetRequiredService<ServiceSynchro>().EnvoyerAsync(new DemandeEnvoi([op]), new Acteur(Guid.NewGuid(), _ => true))).Resultats[0];
+        }
+        var refus = await EnvoyerAsync(new(agent.Id, jourHier, DecisionJournee.Invalider, "Absent l'après-midi"));
+        Assert.False(refus.Acceptee);
+        Assert.Contains("déjà été arbitrée", refus.Message);
+        Assert.False((await EnvoyerAsync(new(bref.Id, jourHier, DecisionJournee.Prorata, "Parti tôt"))).Acceptee);
+        Assert.True((await EnvoyerAsync(new(bref.Id, jourHier, DecisionJournee.Invalider, "Parti sans prévenir"))).Acceptee);
+    }
 }

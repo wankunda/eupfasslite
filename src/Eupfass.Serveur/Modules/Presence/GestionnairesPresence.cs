@@ -24,6 +24,14 @@ internal static class OutilsPresence
     public static Task<string?> NomAsync(EupfassDbContext db, Guid idCompte, CancellationToken ct)
         => db.Users.Where(u => u.Id == idCompte).Select(u => (string?)u.NomComplet).FirstOrDefaultAsync(ct);
 
+    /// <summary>Le gardien est-il venu hors planning ce jour-là ? (voir ReglesGarde.EstHorsPlanning)</summary>
+    public static async Task<bool> HorsPlanningAsync(EupfassDbContext db, Domaine.Commun.Agent agent, DateOnly jour, CancellationToken ct)
+    {
+        if (!ReglesRegistre.EstGardien(agent)) return false;
+        var gardes = await db.GardesPlanifiees.Where(g => g.IdAgent == agent.Id && g.Jour >= jour.AddDays(-31) && g.Jour <= jour.AddDays(31)).ToListAsync(ct);
+        return ReglesGarde.EstHorsPlanning(agent, jour, gardes);
+    }
+
     public static Task<List<Pointage>> DuJourAsync(EupfassDbContext db, Guid idAgent, DateOnly jour, CancellationToken ct)
         => db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == jour && !p.EstSupprime).ToListAsync(ct);
 }
@@ -46,7 +54,9 @@ public sealed class GestionnairePointer(TimeProvider horloge) : IGestionnaireOpe
         if (ReglesPresence.RaisonRefusPointage(s, agent, ReglesPresence.ADejaUnDepart(duJour, s.HeurePoste), maintenant) is { } refus)
             return refus;
 
-        var pointage = ReglesPresence.Creer(s, acteur.Id, await OutilsPresence.NomAsync(db, acteur.Id, ct));
+        // Gardien venu un jour où il n'est pas planifié : le SERVEUR le recalcule avec le planning qu'il connaît
+        var horsPlanning = s.Type == TypePointage.Entree && await OutilsPresence.HorsPlanningAsync(db, agent!, jour!.Value, ct);
+        var pointage = ReglesPresence.Creer(s, acteur.Id, await OutilsPresence.NomAsync(db, acteur.Id, ct), horsPlanning);
         pointage.RecuLe = horloge.GetUtcNow().UtcDateTime;
         db.Pointages.Add(pointage);
         return null;
@@ -113,7 +123,8 @@ public sealed class GestionnaireSupprimerPointageIncomplet(TimeProvider horloge)
         if (Contenu.Lire<SuppressionIncomplet>(operation) is not { } s) return "Contenu de l'opération illisible.";
         var duJour = await OutilsPresence.DuJourAsync(db, s.IdAgent, s.Jour, ct);
         if (duJour.Count == 0) return null; // déjà supprimés (rejeu, ou autre responsable)
-        if (ReglesPresence.RaisonRefusSuppression(s, duJour, OutilsPresence.Maintenant(horloge)) is { } refus) return refus;
+        var arbitree = await db.ArbitragesJournees.AnyAsync(a => a.Id == ReglesJournee.IdArbitrage(s.IdAgent, s.Jour) && !a.EstSupprime, ct);
+        if (ReglesPresence.RaisonRefusSuppression(s, duJour, OutilsPresence.Maintenant(horloge), arbitree) is { } refus) return refus;
 
         ReglesPresence.Appliquer(s, duJour, await OutilsPresence.NomAsync(db, acteur.Id, ct));
         return null;

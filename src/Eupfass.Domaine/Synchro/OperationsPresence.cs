@@ -21,4 +21,9 @@ public static class OperationsPresence
     public const string CorrigerSortie = "CorrigerSortie";
     public const string EnregistrerVisite = "EnregistrerVisite";
     public const string NoterDepartVisiteur = "NoterDepartVisiteur";
+
+    // Partie 3 : planning de garde et arbitrage (contenus dans Domaine/Presence/GardeEtArbitrage.cs)
+    public const string PlanifierGardes = "PlanifierGardes";
+    public const string RetirerGarde = "RetirerGarde";
+    public const string ArbitrerJournee = "ArbitrerJournee";
 }

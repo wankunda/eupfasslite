@@ -1,0 +1,184 @@
+@page "/presence/arbitrage"
+@inject ServiceGardePoste Gardes
+
+@*
+    Arbitrage des journées (règles de la Suite) :
+    - une journée d'au moins 8 heures est validée d'office (1,0 jour) ;
+    - sinon (moins de 8 h, départ manquant, gardien venu hors planning) un gestionnaire (PRES.Arbitrer) tranche :
+      journée complète (1,0), prorata des heures (0,5 à 0,9, arrondi au dixième inférieur, à partir de 4 h et
+      seulement si le départ est pointé) ou invalidée (0,0). Le motif est toujours obligatoire ;
+    - une seule décision par journée, même si deux gestionnaires arbitrent en même temps sur deux postes ;
+    - Lite n'a pas de paie : le récapitulatif donne le total en jours de chaque agent.
+*@
+
+<h1>Arbitrage des journées</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <button class="@(_vue == Vue.AArbitrer ? "" : "secondaire")" @onclick="() => _vue = Vue.AArbitrer">À arbitrer (@_aArbitrer.Count)</button>
+    <button class="@(_vue == Vue.Decisions ? "" : "secondaire")" @onclick="() => _vue = Vue.Decisions">Décisions prises</button>
+    <button class="@(_vue == Vue.Recap ? "" : "secondaire")" @onclick="() => _vue = Vue.Recap">Récapitulatif</button>
+    @if (_vue != Vue.AArbitrer)
+    {
+        <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
+        <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
+    }
+</div>
+
+@if (_choix is not null)
+{
+    var (j, decision) = _choix.Value;
+    <div class="formulaire">
+        <strong>@j.Agent, @j.Jour.ToString("dddd dd/MM/yyyy") : @Titre(decision, j)</strong>
+        <span>Temps pointé : @ReglesJournee.Duree(j.Evaluation.Minutes) · @Raison(j.Evaluation)</span>
+        <label>Motif (obligatoire) <input @bind="_motif" /></label>
+        <div class="actions">
+            <button class="@(decision == DecisionJournee.Invalider ? "danger" : "")" @onclick="ArbitrerAsync">Confirmer</button>
+            <button class="secondaire" @onclick="() => _choix = null">Fermer</button>
+        </div>
+    </div>
+}
+
+@switch (_vue)
+{
+    case Vue.AArbitrer:
+        @if (_aArbitrer.Count == 0)
+        {
+            <p class="discret">Aucune journée à arbitrer sur les @ReglesJournee.JoursArbitrables derniers jours.</p>
+        }
+        else
+        {
+            <table>
+                <thead><tr><th>Jour</th><th>Agent</th><th>Temps pointé</th><th>Raison</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var j in _aArbitrer)
+                    {
+                        <tr>
+                            <td>@j.Jour.ToString("ddd dd/MM")</td>
+                            <td>@j.Agent</td>
+                            <td>@ReglesJournee.Duree(j.Evaluation.Minutes)</td>
+                            <td><span class="badge orange">@Raison(j.Evaluation)</span></td>
+                            <td>
+                                @if (Gardes.PeutArbitrer)
+                                {
+                                    <div class="actions">
+                                        <button @onclick="() => Choisir(j, DecisionJournee.JourneeComplete)">Complète (1,0)</button>
+                                        @if (ReglesJournee.ProrataPossible(j.Evaluation))
+                                        {
+                                            <button class="secondaire" @onclick="() => Choisir(j, DecisionJournee.Prorata)">Prorata (@ReglesJournee.TauxProrata(j.Evaluation.Minutes).ToString("0.0"))</button>
+                                        }
+                                        <button class="danger" @onclick="() => Choisir(j, DecisionJournee.Invalider)">Invalider</button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        break;
+
+    case Vue.Decisions:
+        <table>
+            <thead><tr><th>Jour</th><th>Agent</th><th>Temps</th><th>Décision</th><th>Valeur</th><th>Motif</th><th>Arbitre</th></tr></thead>
+            <tbody>
+                @foreach (var l in _decisions)
+                {
+                    <tr>
+                        <td>@l.Arbitrage.Jour.ToString("ddd dd/MM")</td>
+                        <td>@l.Agent</td>
+                        <td>@ReglesJournee.Duree(l.Arbitrage.Minutes)</td>
+                        <td><span class="badge @Couleur(l.Arbitrage.Statut)">@ReglesJournee.Libelle(l.Arbitrage.Statut)</span></td>
+                        <td>@l.Arbitrage.Valeur.ToString("0.0")</td>
+                        <td>@l.Arbitrage.Motif</td>
+                        <td>@l.Arbitrage.NomArbitre <span class="discret">@l.Arbitrage.DecideLe.ToLocalTime().ToString("dd/MM HH:mm")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        break;
+
+    case Vue.Recap:
+        <table>
+            <thead><tr><th>Agent</th><th>Validées (8 h)</th><th>Par arbitrage</th><th>Au prorata</th><th>Invalidées</th><th>En attente</th><th>Total en jours</th></tr></thead>
+            <tbody>
+                @foreach (var r in _recap)
+                {
+                    <tr>
+                        <td>@r.Agent</td>
+                        <td>@r.Validees</td>
+                        <td>@r.ParArbitrage</td>
+                        <td>@r.AuProrata</td>
+                        <td>@r.Invalidees</td>
+                        <td>@if (r.EnAttente > 0) { <span class="badge orange">@r.EnAttente</span> } else { <span>0</span> }</td>
+                        <td><strong>@r.TotalJours.ToString("0.0")</strong></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="discret">Une journée en attente compte 0 tant qu'elle n'est pas arbitrée.</p>
+        break;
+}
+
+@code {
+    private enum Vue { AArbitrer, Decisions, Recap }
+
+    private Vue _vue = Vue.AArbitrer;
+    private List<JourneeAArbitrer> _aArbitrer = [];
+    private List<LigneArbitrage> _decisions = [];
+    private List<RecapAgent> _recap = [];
+    private DateOnly _du, _au;
+    private (JourneeAArbitrer Journee, DecisionJournee Decision)? _choix;
+    private string _motif = "";
+    private string? _message;
+    private bool _succes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _au = Gardes.Aujourdhui;
+        _du = new DateOnly(_au.Year, _au.Month, 1);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _aArbitrer = await Gardes.JourneesAArbitrerAsync();
+        _decisions = await Gardes.ArbitragesAsync(_du, _au);
+        _recap = await Gardes.RecapitulatifAsync(_du, _au);
+    }
+
+    private void Choisir(JourneeAArbitrer j, DecisionJournee d) { _choix = (j, d); _motif = ""; }
+
+    private async Task ArbitrerAsync()
+    {
+        var (j, d) = _choix!.Value;
+        var refus = await Gardes.ArbitrerAsync(new DecisionArbitrage(j.IdAgent, j.Jour, d, _motif));
+        _succes = refus is null;
+        _message = refus ?? $"Journée de {j.Agent} du {j.Jour:dd/MM} : {ReglesJournee.Libelle(ReglesJournee.StatutApres(d))}.";
+        if (refus is null) _choix = null;
+        await ChargerAsync();
+    }
+
+    private static string Titre(DecisionJournee d, JourneeAArbitrer j) => d switch
+    {
+        DecisionJournee.JourneeComplete => "valider la journée complète (1,0)",
+        DecisionJournee.Prorata => $"valider au prorata ({ReglesJournee.TauxProrata(j.Evaluation.Minutes):0.0})",
+        _ => "invalider la journée (0,0)",
+    };
+
+    private static string Raison(EvaluationJournee e)
+        => e.Incomplete ? "départ non pointé"
+         : e.HorsPlanning ? "gardien venu hors planning"
+         : "moins de 8 heures";
+
+    private static string Couleur(StatutJournee s) => s switch
+    {
+        StatutJournee.Invalidee => "rouge",
+        StatutJournee.ValideeAuProrata => "orange",
+        _ => "vert",
+    };
+}

@@ -56,6 +56,7 @@ public static class CatalogueDroits
         public const string Pointer = "PRES.Pointer";
         public const string CorrigerPointages = "PRES.CorrigerPointages";
         public const string SaisirAbsences = "PRES.SaisirAbsences";
+        public const string PlanifierGardes = "PRES.PlanifierGardes";
         public const string ApprouverAbsence = "PRES.ApprouverAbsence";
         public const string Arbitrer = "PRES.Arbitrer";
     }
@@ -101,7 +102,8 @@ public static class CatalogueDroits
         new(Presence.CorrigerPointages, "Corriger le registre (départ erroné ou oublié, journée incomplète, sortie)"),
         new(Presence.SaisirAbsences, "Saisir, modifier, requalifier et annuler les absences (RH)"),
         new(Presence.ApprouverAbsence, "Approuver ou refuser une absence"),
-        new(Presence.Arbitrer, "Arbitrer les journées incomplètes"),
+        new(Presence.PlanifierGardes, "Tenir le planning de garde (manuel ou rotation automatique)"),
+        new(Presence.Arbitrer, "Arbitrer les journées de moins de 8 heures (complète, prorata, invalidée)"),
         new(Admin.Acceder, "Ouvrir le module Administration"),
         new(Admin.GererComptes, "Créer et désactiver des comptes"),
         new(Admin.GererRoles, "Créer des rôles et choisir leurs permissions"),

@@ -217,6 +217,86 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("Absences");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Presence.ArbitrageJournee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DecideLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdArbitre")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomArbitre")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Valeur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ArbitragesJournees");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Presence.GardePlanifiee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlanifiePar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GardesPlanifiees");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Presence.Pointage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -228,6 +308,9 @@ namespace Eupfass.Poste.Donnees.Migrations
 
                     b.Property<DateTime>("HeurePoste")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("HorsPlanning")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid>("IdAgent")
                         .HasColumnType("TEXT");

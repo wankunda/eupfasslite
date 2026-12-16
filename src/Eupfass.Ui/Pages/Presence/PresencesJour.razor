@@ -27,6 +27,7 @@
     <select @bind="_filtre">
         <option value="">Tous les états</option>
         <option value="@EtatJourAgent.NonArrive">Pas encore arrivés</option>
+        <option value="repos">Gardiens au repos</option>
         <option value="@EtatJourAgent.Present">Présents</option>
         <option value="@EtatJourAgent.EnSortie">En sortie</option>
         <option value="@EtatJourAgent.Parti">Partis</option>
@@ -68,14 +69,14 @@
         {
             <label>Véhicule (marque, plaque) <input @bind="_engin" /></label>
         }
-        <label>Accompagné par (agents présents, ils sortent aussi)
+        <div class="groupe">Accompagné par (agents présents, ils sortent aussi)
             <div class="cases">
                 @foreach (var l in _lignes.Where(l => l.Etat == EtatJourAgent.Present && l.Agent.Id != _sortie.Agent.Id && !l.EstGardien))
                 {
                     <label><input type="checkbox" checked="@_accompagnateurs.Contains(l.Agent.Id)" @onchange="e => Cocher(l.Agent.Id, (bool)e.Value!)" /> @l.Agent.NomComplet</label>
                 }
             </div>
-        </label>
+        </div>
         <label>Autre accompagnateur (personne extérieure) <input @bind="_exterieur" /></label>
         <label>Observation <input @bind="_observation" /></label>
         <div class="actions">
@@ -112,7 +113,12 @@ else
             {
                 <tr>
                     <td>@l.Agent.NomComplet</td>
-                    <td>@l.Agent.Fonction @if (l.EstGardien) { <span class="badge">gardien</span> }</td>
+                    <td>
+                        @l.Agent.Fonction
+                        @if (l.DeGarde == true) { <span class="badge vert">de garde</span> }
+                        else if (l.AuRepos) { <span class="badge">au repos</span> }
+                        else if (l.EstGardien) { <span class="badge">gardien</span> }
+                    </td>
                     <td>@l.Succursale</td>
                     <td>
                         <span class="badge @Couleur(l.Etat)">@Libelle(l.Etat)</span>
@@ -128,7 +134,7 @@ else
                                 @switch (l.Etat)
                                 {
                                     case EtatJourAgent.NonArrive:
-                                        <button @onclick="() => PointerAsync(l, TypePointage.Entree)">Arrivée</button>
+                                        <button class="@(l.AuRepos ? "secondaire" : "")" title="@(l.AuRepos ? "Pas de garde aujourd'hui : l'arrivée sera notée hors planning (arbitrage)" : null)" @onclick="() => PointerAsync(l, TypePointage.Entree)">Arrivée</button>
                                         break;
                                     case EtatJourAgent.Present:
                                         <button class="secondaire" @onclick="() => PointerAsync(l, TypePointage.Sortie)">Départ</button>
@@ -191,7 +197,13 @@ else
     private async Task ChargerAsync() => _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui, IdSuccursale);
 
     private IEnumerable<LignePresence> Filtrees() => _lignes
-        .Where(l => _filtre == "" || l.Etat.ToString() == _filtre)
+        .Where(l => _filtre switch
+        {
+            "" => true,
+            "repos" => l.AuRepos && l.Etat == EtatJourAgent.NonArrive,
+            _ when _filtre == nameof(EtatJourAgent.NonArrive) => l.Etat == EtatJourAgent.NonArrive && !l.AuRepos,
+            _ => l.Etat.ToString() == _filtre,
+        })
         .Where(l => string.IsNullOrWhiteSpace(_recherche) || l.Agent.NomComplet.Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private async Task PointerAsync(LignePresence l, TypePointage type)

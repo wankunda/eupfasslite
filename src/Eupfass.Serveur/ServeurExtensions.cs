@@ -90,6 +90,10 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireCorrigerSortie>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerVisite>();
         services.AddScoped<IGestionnaireOperation, GestionnaireNoterDepartVisiteur>();
+        // Présence (planning de garde, arbitrage)
+        services.AddScoped<IGestionnaireOperation, GestionnairePlanifierGardes>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireRetirerGarde>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireArbitrerJournee>();
 
         // Site public : plaintes déposées sans compte
         services.AddScoped<ServicePlaintesPubliques>();
@@ -113,6 +117,8 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<Absence>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Sortie>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Visite>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<GardePlanifiee>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<ArbitrageJournee>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Mission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ParticipantMission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Contrat>>();
