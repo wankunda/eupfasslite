@@ -1,0 +1,203 @@
+@page "/presence/absences"
+@inject ServiceRegistrePoste Registre
+
+@*
+    Absences (règles de la Suite) :
+    - la RH (PRES.SaisirAbsences) les saisit : elles sont approuvées d'office (l'agent a justifié auprès d'elle) ;
+    - l'accueil note l'« absence non justifiée » à la clôture de la journée : elle attend la décision de la RH ;
+    - modifier : tant que l'absence n'est pas décidée. Requalifier une non justifiée (justificatif reçu) = l'approuver ;
+    - annuler : aussi une absence approuvée (erreur, congé reporté) ;
+    - décider (PRES.ApprouverAbsence) : jamais une absence qu'on a soi-même enregistrée ; commentaire pour refuser.
+*@
+
+<h1>Absences</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
+    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
+    <select @bind="_filtre">
+        <option value="">Tous les statuts</option>
+        <option value="@StatutAbsence.Demandee">À décider</option>
+        <option value="@StatutAbsence.Approuvee">Approuvées</option>
+        <option value="@StatutAbsence.Refusee">Refusées</option>
+        <option value="@StatutAbsence.Annulee">Annulées</option>
+    </select>
+    @if (Registre.PeutSaisirAbsences)
+    {
+        <button @onclick="Nouvelle">Saisir une absence</button>
+    }
+</div>
+
+@if (_saisie is not null)
+{
+    <div class="formulaire">
+        <strong>@(_existante is null ? "Nouvelle absence (approuvée d'office)" : "Modifier l'absence")</strong>
+        <label>Agent
+            <select @bind="_saisie.IdAgent" disabled="@(_existante is not null)">
+                <option value="@Guid.Empty">(choisir)</option>
+                @foreach (var a in _agents) { <option value="@a.Id">@a.NomComplet</option> }
+            </select>
+        </label>
+        <label>Type
+            <select @bind="_saisie.Type">
+                @foreach (var t in Enum.GetValues<TypeAbsence>().Where(t => t != TypeAbsence.NonJustifiee || _existante?.Type == TypeAbsence.NonJustifiee))
+                {
+                    <option value="@t">@ReglesRegistre.Libelle(t)</option>
+                }
+            </select>
+        </label>
+        <label>Du <input type="date" @bind="_saisie.Debut" /></label>
+        <label>Au <input type="date" @bind="_saisie.Fin" /></label>
+        <label>Motif <input @bind="_saisie.Motif" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+@if (_action is not null)
+{
+    <div class="formulaire">
+        <strong>@_action.Value.Titre : @_action.Value.Ligne.Agent</strong>
+        <label>@(_action.Value.Type == "refuser" ? "Commentaire (obligatoire)" : "Commentaire ou motif") <input @bind="_commentaire" /></label>
+        <div class="actions">
+            <button @onclick="ValiderActionAsync">@_action.Value.Titre</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Agent</th><th>Type</th><th>Du</th><th>Au</th><th>Jours</th><th>Statut</th><th>Motif</th><th>Décision</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var l in _lignes.Where(l => _filtre == "" || l.Absence.Statut.ToString() == _filtre))
+        {
+            var a = l.Absence;
+            <tr>
+                <td>@l.Agent</td>
+                <td>@ReglesRegistre.Libelle(a.Type)</td>
+                <td>@a.DateDebut.ToString("dd/MM/yyyy")</td>
+                <td>@a.DateFin.ToString("dd/MM/yyyy")</td>
+                <td>@a.NombreJours</td>
+                <td><span class="badge @Couleur(a.Statut)">@ReglesRegistre.Libelle(a.Statut)</span></td>
+                <td class="discret">@a.Motif</td>
+                <td class="discret">@if (a.NomDecideur is not null) { <strong>@a.NomDecideur</strong><br /> }@a.CommentaireDecision</td>
+                <td>
+                    <div class="actions">
+                        @if (Registre.PeutSaisirAbsences && ReglesRegistre.PeutModifier(a.Statut))
+                        {
+                            <button class="secondaire" @onclick="() => Modifier(l)">@(a.Type == TypeAbsence.NonJustifiee ? "Requalifier" : "Modifier")</button>
+                        }
+                        @if (Registre.PeutDecider && ReglesRegistre.PeutDecider(a.Statut) && a.IdDemandeur != Registre.IdCompte)
+                        {
+                            <button @onclick="@(() => Ouvrir(l, "approuver", "Approuver"))">Approuver</button>
+                            <button class="secondaire" @onclick="@(() => Ouvrir(l, "refuser", "Refuser"))">Refuser</button>
+                        }
+                        @if (Registre.PeutSaisirAbsences && ReglesRegistre.PeutAnnuler(a.Statut))
+                        {
+                            <button class="secondaire" @onclick="@(() => Ouvrir(l, "annuler", "Annuler l'absence"))">Annuler</button>
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>Le formulaire travaille sur une classe modifiable ; on la transforme en SaisieAbsence à l'enregistrement.</summary>
+    private sealed class Formulaire
+    {
+        public Guid IdAbsence { get; set; } = Guid.CreateVersion7();
+        public Guid IdAgent { get; set; }
+        public TypeAbsence Type { get; set; } = TypeAbsence.Conge;
+        public DateOnly Debut { get; set; }
+        public DateOnly Fin { get; set; }
+        public string? Motif { get; set; }
+    }
+
+    private List<LigneAbsence> _lignes = [];
+    private List<Agent> _agents = [];
+    private DateOnly _du, _au;
+    private string _filtre = "";
+    private string? _message;
+    private bool _succes;
+    private Formulaire? _saisie;
+    private Absence? _existante;
+    private (LigneAbsence Ligne, string Type, string Titre)? _action;
+    private string _commentaire = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _du = Registre.Aujourdhui.AddDays(-30);
+        _au = Registre.Aujourdhui.AddDays(60);
+        _agents = await Registre.AgentsActifsAsync();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync() => _lignes = await Registre.AbsencesAsync(_du, _au);
+
+    private void Fermer() { _saisie = null; _existante = null; _action = null; _commentaire = ""; }
+
+    private void Nouvelle()
+    {
+        Fermer();
+        _saisie = new Formulaire { Debut = Registre.Aujourdhui, Fin = Registre.Aujourdhui };
+    }
+
+    private void Modifier(LigneAbsence l)
+    {
+        Fermer();
+        _existante = l.Absence;
+        _saisie = new Formulaire
+        {
+            IdAbsence = l.Absence.Id, IdAgent = l.Absence.IdAgent,
+            // Requalifier : on propose « Maladie » au lieu de « non justifiée »
+            Type = l.Absence.Type == TypeAbsence.NonJustifiee ? TypeAbsence.Maladie : l.Absence.Type,
+            Debut = l.Absence.DateDebut, Fin = l.Absence.DateFin, Motif = l.Absence.Motif,
+        };
+    }
+
+    private void Ouvrir(LigneAbsence l, string type, string titre) { Fermer(); _action = (l, type, titre); }
+
+    private async Task EnregistrerAsync()
+    {
+        var s = new SaisieAbsence(_saisie!.IdAbsence, _saisie.IdAgent, _saisie.Type, _saisie.Debut, _saisie.Fin, _saisie.Motif);
+        var refus = _existante is null ? await Registre.EnregistrerAbsenceAsync(s) : await Registre.ModifierAbsenceAsync(s);
+        await TerminerAsync(refus, "Absence enregistrée : elle partira au serveur à la synchronisation.");
+    }
+
+    private async Task ValiderActionAsync()
+    {
+        var (ligne, type, _) = _action!.Value;
+        var refus = type switch
+        {
+            "approuver" => await Registre.DeciderAbsenceAsync(ligne.Absence.Id, DecisionAbsence.Approuver, _commentaire),
+            "refuser" => await Registre.DeciderAbsenceAsync(ligne.Absence.Id, DecisionAbsence.Refuser, _commentaire),
+            _ => await Registre.AnnulerAbsenceAsync(ligne.Absence.Id, _commentaire),
+        };
+        await TerminerAsync(refus, "C'est noté.");
+    }
+
+    private async Task TerminerAsync(string? refus, string succes)
+    {
+        _succes = refus is null;
+        _message = refus ?? succes;
+        if (refus is null) Fermer();
+        await ChargerAsync();
+    }
+
+    private static string Couleur(StatutAbsence s) => s switch
+    {
+        StatutAbsence.Approuvee => "vert",
+        StatutAbsence.Refusee => "rouge",
+        StatutAbsence.Demandee => "orange",
+        _ => "",
+    };
+}

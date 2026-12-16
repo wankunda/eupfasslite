@@ -158,6 +158,65 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("ZonesSante");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Presence.Absence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CommentaireDecision")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DateDebut")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DateFin")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DecideeLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DemandeeLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("IdDecideur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdDemandeur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Motif")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomDecideur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomDemandeur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Absences");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Presence.Pointage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -200,6 +259,107 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Pointages");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Presence.Sortie", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Accompagnateur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("Depart")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Destination")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Engin")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("IdGroupe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MoyenTransport")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Observation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly?>("Retour")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SaisiPar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Sorties");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Presence.Visite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("Arrivee")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly?>("Depart")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Observation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Raison")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SaisiPar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Telephone")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Visiteur")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Visites");
                 });
 
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Avenant", b =>

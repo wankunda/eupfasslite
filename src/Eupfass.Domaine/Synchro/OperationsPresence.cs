@@ -10,4 +10,15 @@ public static class OperationsPresence
     public const string CorrigerDepart = "CorrigerDepart";
     public const string AjouterDepartOublie = "AjouterDepartOublie";
     public const string SupprimerPointageIncomplet = "SupprimerPointageIncomplet";
+
+    // Partie 2 : absences, sorties, visites (contenus dans Domaine/Presence/Registre.cs)
+    public const string EnregistrerAbsence = "EnregistrerAbsence";
+    public const string ModifierAbsence = "ModifierAbsence";
+    public const string AnnulerAbsence = "AnnulerAbsence";
+    public const string DeciderAbsence = "DeciderAbsence";
+    public const string EnregistrerSortie = "EnregistrerSortie";
+    public const string NoterRetourSortie = "NoterRetourSortie";
+    public const string CorrigerSortie = "CorrigerSortie";
+    public const string EnregistrerVisite = "EnregistrerVisite";
+    public const string NoterDepartVisiteur = "NoterDepartVisiteur";
 }

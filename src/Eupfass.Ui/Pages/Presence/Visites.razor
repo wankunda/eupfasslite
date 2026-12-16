@@ -1,0 +1,105 @@
+@page "/presence/visites"
+@inject ServiceRegistrePoste Registre
+
+@*
+    Registre des visiteurs (registre de l'accueil) : arrivée, agent visité, raison, puis départ.
+    Une visite se note depuis « Présences du jour » (bouton « Visiteur » sur la ligne de l'agent) ou ici.
+*@
+
+<h1>Visites</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
+    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
+    @if (Registre.TientLeRegistre)
+    {
+        <button @onclick="() => _nouvelle = true">Nouvelle visite</button>
+    }
+</div>
+
+@if (_nouvelle)
+{
+    <div class="formulaire">
+        <label>Agent visité
+            <select @bind="_idAgent">
+                <option value="@Guid.Empty">(choisir)</option>
+                @foreach (var a in _agents) { <option value="@a.Id">@a.NomComplet</option> }
+            </select>
+        </label>
+        <label>Nom du visiteur <input @bind="_visiteur" /></label>
+        <label>Téléphone <input @bind="_telephone" /></label>
+        <label>Raison de la visite <input @bind="_raison" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerAsync">Noter l'arrivée du visiteur</button>
+            <button class="secondaire" @onclick="() => _nouvelle = false">Fermer</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Jour</th><th>Visiteur</th><th>Téléphone</th><th>Agent visité</th><th>Raison</th><th>Arrivée</th><th>Départ</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var l in _lignes)
+        {
+            var v = l.Visite;
+            <tr>
+                <td>@v.Jour.ToString("dd/MM/yyyy")</td>
+                <td>@v.Visiteur</td>
+                <td>@v.Telephone</td>
+                <td>@l.Agent</td>
+                <td>@v.Raison</td>
+                <td>@v.Arrivee.ToString("HH:mm")</td>
+                <td>@if (v.Depart is { } d) { @d.ToString("HH:mm") } else { <span class="badge orange">sur place</span> }</td>
+                <td>
+                    @if (Registre.TientLeRegistre && v.Depart is null)
+                    {
+                        <button class="secondaire" @onclick="() => DepartAsync(v)">Départ</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<LigneVisite> _lignes = [];
+    private List<Agent> _agents = [];
+    private DateOnly _du, _au;
+    private string? _message;
+    private bool _succes;
+    private bool _nouvelle;
+    private Guid _idAgent;
+    private string _visiteur = "", _telephone = "", _raison = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _au = Registre.Aujourdhui;
+        _du = _au.AddDays(-7);
+        _agents = await Registre.AgentsActifsAsync();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync() => _lignes = await Registre.VisitesAsync(_du, _au);
+
+    private async Task EnregistrerAsync()
+    {
+        var refus = await Registre.EnregistrerVisiteAsync(_idAgent, _visiteur, _telephone, _raison);
+        _succes = refus is null;
+        _message = refus ?? $"Visite de {_visiteur} notée.";
+        if (refus is null) { _nouvelle = false; _visiteur = _telephone = _raison = ""; _idAgent = Guid.Empty; }
+        await ChargerAsync();
+    }
+
+    private async Task DepartAsync(Visite v)
+    {
+        var refus = await Registre.NoterDepartVisiteurAsync(v.Id);
+        _succes = refus is null;
+        _message = refus ?? $"Départ de {v.Visiteur} noté.";
+        await ChargerAsync();
+    }
+}

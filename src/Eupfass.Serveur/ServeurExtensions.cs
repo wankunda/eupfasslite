@@ -80,6 +80,16 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireCorrigerDepart>();
         services.AddScoped<IGestionnaireOperation, GestionnaireAjouterDepartOublie>();
         services.AddScoped<IGestionnaireOperation, GestionnaireSupprimerPointageIncomplet>();
+        // Présence (absences, sorties, visites)
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerAbsence>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireModifierAbsence>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireAnnulerAbsence>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireDeciderAbsence>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSortie>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireNoterRetourSortie>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireCorrigerSortie>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerVisite>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireNoterDepartVisiteur>();
 
         // Site public : plaintes déposées sans compte
         services.AddScoped<ServicePlaintesPubliques>();
@@ -100,6 +110,9 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<Facture>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Dossier>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Pointage>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Absence>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Sortie>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Visite>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Mission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ParticipantMission>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Contrat>>();

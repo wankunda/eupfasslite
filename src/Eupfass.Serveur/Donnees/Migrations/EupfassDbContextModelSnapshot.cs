@@ -174,6 +174,73 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("ZonesSante");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Presence.Absence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CommentaireDecision")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly>("DateDebut")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DateFin")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DecideeLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DemandeeLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("IdDecideur")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdDemandeur")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Motif")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("NomDecideur")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NomDemandeur")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdAgent");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Absences");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Presence.Pointage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -222,6 +289,126 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.HasIndex("IdAgent", "Jour");
 
                     b.ToTable("Pointages");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Presence.Sortie", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Accompagnateur")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<TimeOnly>("Depart")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Destination")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Engin")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("IdGroupe")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MoyenTransport")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Observation")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<TimeOnly?>("Retour")
+                        .HasColumnType("time");
+
+                    b.Property<string>("SaisiPar")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.HasIndex("IdAgent", "Jour");
+
+                    b.ToTable("Sorties");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Presence.Visite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly>("Arrivee")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly?>("Depart")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Observation")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Raison")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("SaisiPar")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Telephone")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Visiteur")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jour");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Visites");
                 });
 
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Contrats.Avenant", b =>
