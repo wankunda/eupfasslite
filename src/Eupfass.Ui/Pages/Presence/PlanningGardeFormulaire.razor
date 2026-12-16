@@ -1,0 +1,71 @@
+@attribute [ModalTaille(ModalSize.Small)]
+@inject ServiceGardePoste Gardes
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Formulaire « Planifier un gardien » (port de PlanningGardeFormulaire de la Suite), dans la fenêtre modale.
+    Le gardien est planifié chaque jour de la période (même date dans « Du » et « Au » pour un seul jour).
+    Au plus deux gardiens par jour (binôme) ; un jour passé ne se modifie plus.
+    La fenêtre se ferme après l'enregistrement ; en cas de refus elle reste ouverte pour corriger.
+*@
+
+<FassInputSelect HelpText="Le gardien à planifier (fonction « gardien » ou « sentinelle »)." Label="Gardien" Placeholder="Choisir…" @bind-Value="_idAgent">
+    @foreach (var g in _gardiens)
+    {
+        <FassSelectOption Value="@((Guid?)g.Id)">@g.NomComplet</FassSelectOption>
+    }
+</FassInputSelect>
+<div class="grid grid-2 gap-md">
+    <FassInputDate Label="Du" @bind-Value="_debut" Clearable="false" />
+    <FassInputDate Label="Au" @bind-Value="_fin" Clearable="false" />
+</div>
+<p class="text-muted mt-sm mb-0">Pour un seul jour, mettez la même date dans « Du » et « Au ».</p>
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.EventAvailable" Loading="_occupe" OnClick="PlanifierAsync">Planifier</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Appelé après un enregistrement réussi, avec le premier jour planifié (la page affiche ce mois-là).</summary>
+    [Parameter] public EventCallback<DateTime> SurEnregistrement { get; set; }
+
+    private List<Agent> _gardiens = [];
+    private Guid? _idAgent;
+    private DateTime _debut, _fin;
+    private bool _occupe;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _gardiens = await Gardes.GardiensAsync();
+        _debut = _fin = Gardes.Aujourdhui.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private async Task PlanifierAsync()
+    {
+        if (_idAgent is not Guid agent)
+        {
+            Toasts.ShowWarning("Choisissez le gardien à planifier.", "Planning de garde");
+            return;
+        }
+        var du = DateOnly.FromDateTime(_debut);
+        var au = DateOnly.FromDateTime(_fin);
+        if (au < du || au.DayNumber - du.DayNumber >= ReglesGarde.JoursMaxPlanification)
+        {
+            Toasts.ShowWarning($"Choisissez une période de 1 à {ReglesGarde.JoursMaxPlanification} jours.", "Planning de garde");
+            return;
+        }
+        var gardes = Enumerable.Range(0, au.DayNumber - du.DayNumber + 1).Select(i => new GardeAPlanifier(agent, du.AddDays(i))).ToList();
+        _occupe = true;
+        var refus = await Gardes.PlanifierAsync(gardes, parRotation: false);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Planning de garde"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess($"{gardes.Count} garde(s) planifiée(s).", "Planning de garde");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync(_debut);
+    }
+}
