@@ -1,0 +1,24 @@
+@inject NavigationManager Navigation
+
+@* Zone de recherche (formulaire GET) : Entrée lance la recherche, la croix l'efface. Le texte cherché est dans l'adresse (?q=…). *@
+
+<FormulaireFiltres Class="search-container" Role="search" Garder="Garder" Ancre="Ancre">
+    <div class="search-icon"><Icon IconName="@Icons.Material.Filled.Search" /></div>
+    <input type="search" name="@Nom" class="search-input" value="@Valeur" placeholder="@Placeholder" aria-label="@Placeholder" maxlength="100" />
+    @if (!string.IsNullOrWhiteSpace(Valeur))
+    {
+        <div class="search-clear">
+            <FassTooltip Texte="Effacer la recherche">
+                <a class="btn-search" aria-label="Effacer la recherche" href="@Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { [Nom] = null, ["page"] = null })"><Icon IconName="@Icons.Material.Filled.Close" /></a>
+            </FassTooltip>
+        </div>
+    }
+</FormulaireFiltres>
+
+@code {
+    [Parameter] public string Nom { get; set; } = "q";
+    [Parameter] public string? Valeur { get; set; }
+    [Parameter] public string? Ancre { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Rechercher...";
+    [Parameter] public IReadOnlyDictionary<string, string?> Garder { get; set; } = new Dictionary<string, string?>();
+}

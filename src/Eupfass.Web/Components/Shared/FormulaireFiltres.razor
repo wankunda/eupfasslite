@@ -1,0 +1,30 @@
+@* Formulaire GET du site : choisir un filtre ou lancer une recherche recharge la page avec les choix dans l'adresse
+   (…?projet=…&annee=2024). Aucune connexion permanente avec le serveur : la page reste un simple HTML.
+   Garder = les autres valeurs de l'adresse à conserver (champs cachés), sauf « page » qui revient toujours à 1.
+   Sans JavaScript, un bouton « Appliquer » apparaît ; avec JavaScript, un changement de liste suffit (onchange). *@
+@inject NavigationManager Navigation
+
+<form method="get" class="@Class" role="@Role" action="@Action">
+    @foreach (var (nom, valeur) in Garder)
+    {
+        if (!string.IsNullOrWhiteSpace(valeur))
+        {
+            <input type="hidden" name="@nom" value="@valeur" />
+        }
+    }
+    @ChildContent
+    <noscript><button type="submit" class="btn btn-secondary">Appliquer</button></noscript>
+</form>
+
+@code {
+    [Parameter] public IReadOnlyDictionary<string, string?> Garder { get; set; } = new Dictionary<string, string?>();
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Role { get; set; }
+    /// <summary>Identifiant d'un élément de la page où revenir après l'envoi (la page ne remonte pas tout en haut).</summary>
+    [Parameter] public string? Ancre { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Le site a une balise <base href="/"> : « #chiffres » seul enverrait vers l'accueil.
+    // On écrit donc le chemin de la page elle-même, suivi de l'ancre.
+    private string? Action => string.IsNullOrEmpty(Ancre) ? null : new Uri(Navigation.Uri).AbsolutePath + "#" + Ancre;
+}

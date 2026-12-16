@@ -1,29 +1,28 @@
 @using Eupfass.Domaine.Site
-@inject NavigationManager Navigation
 
-@* Filtre commun des pages de chiffres : un projet et/ou une année (vide = tous).
-   C'est un simple formulaire GET : le choix part dans l'adresse (?projet=...&annee=2024), la page se recharge.
-   Avec JavaScript, changer la liste suffit (onchange) ; sans, le bouton « Appliquer » reste visible. *@
-<form method="get" class="site-filtre" action="@Action">
-    <select name="projet" aria-label="Projet" onchange="this.form.requestSubmit()">
-        <option value="">Tous les projets</option>
-        @foreach (var p in Projets)
-        {
-            <option value="@p.Code" selected="@(p.Code == Filtre.Projet)">@p.Designation</option>
-        }
-    </select>
-    @if (Annees.Count > 0)
-    {
-        <select name="annee" aria-label="Année" onchange="this.form.requestSubmit()">
-            <option value="">Toutes les années</option>
-            @foreach (var a in Annees)
+@* Filtre commun des pages de chiffres, repris du site de la Suite : un projet et/ou une année (vide = tous).
+   Formulaire GET : le choix est dans l'adresse (?projet=...&annee=2024). Garder = autres valeurs à conserver (recherche, taille). *@
+<FormulaireFiltres Class="site-toolbar d-flex flex-wap" Garder="Garder" Ancre="Ancre">
+    <div class="grid grid-2 gap-md">
+        <select name="projet" aria-label="Projet" onchange="this.form.requestSubmit()">
+            <option value="">Tous les projets</option>
+            @foreach (var p in Projets)
             {
-                <option value="@a" selected="@(a == Filtre.Annee)">@a</option>
+                <option value="@p.Code" selected="@(p.Code == Filtre.Projet)">@p.Designation</option>
             }
         </select>
-    }
-    <noscript><button type="submit" class="btn btn-primary">Appliquer</button></noscript>
-</form>
+        @if (Annees.Count > 0)
+        {
+            <select name="annee" aria-label="Année" onchange="this.form.requestSubmit()">
+                <option value="">Toutes les années</option>
+                @foreach (var a in Annees)
+                {
+                    <option value="@a" selected="@(a == Filtre.Annee)">@a</option>
+                }
+            </select>
+        }
+    </div>
+</FormulaireFiltres>
 
 @code {
     [Parameter] public IReadOnlyList<ProjetVitrine> Projets { get; set; } = [];
@@ -31,8 +30,6 @@
     [Parameter] public FiltreVitrine Filtre { get; set; } = new();
     /// <summary>Élément de la page où revenir après le choix (la page ne remonte pas tout en haut).</summary>
     [Parameter] public string? Ancre { get; set; }
-
-    // Le site a une balise <base href="/"> : « #chiffres » seul enverrait vers l'accueil.
-    // On écrit donc le chemin de la page elle-même, suivi de l'ancre.
-    private string? Action => Ancre is null ? null : new Uri(Navigation.Uri).AbsolutePath + "#" + Ancre;
+    /// <summary>Autres valeurs de l'adresse à garder (recherche, taille de page).</summary>
+    [Parameter] public IReadOnlyDictionary<string, string?> Garder { get; set; } = new Dictionary<string, string?>();
 }

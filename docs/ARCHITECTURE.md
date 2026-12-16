@@ -560,8 +560,11 @@ il ne connaît aucun module en particulier. Ajouter un module ne demande donc **
 ## 7. Le site web public
 
 `Eupfass.Web` sert le site en **rendu statique** (chaque page est du HTML simple, sans connexion SignalR
-permanente) et l'API `/api/...` des postes. La mise en page de la Suite est reprise (`Layout/MainLayout.razor`,
-`wwwroot/app.css`, menu mobile dans `wwwroot/site.js`). Les pages Offres et Transparence ne sont **pas** reprises.
+permanente) et l'API `/api/...` des postes. L'apparence est **identique au site de la Suite** : même feuille de style
+(`Style.css` de `Fass.Components`, avec le thème clair/sombre de `Theme.js`), même barre du haut (`Layout/MenuSite.razor`),
+même pied de page (`Layout/MainLayout.razor`), mêmes pages recopiées puis branchées sur `ServiceVitrine`. Le menu mobile
+et le bouton de thème viennent de `Script.js` ; `wwwroot/site.js` ne garde que les zones du formulaire de plainte.
+Les pages Offres et Transparence ne sont **pas** reprises ; « Plaintes » prend leur place dans le menu.
 
 ### Les chiffres du site (décision du 16/12/2026)
 

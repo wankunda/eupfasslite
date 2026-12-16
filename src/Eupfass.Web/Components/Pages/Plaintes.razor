@@ -24,8 +24,7 @@
         <p class="site-eyebrow">Plaintes</p>
         <h1>Déposer une plainte</h1>
         <p>Patients, structures de santé, prestataires, partenaires et communautés : signalez ici un problème lié à la vérification, aux paiements,
-            aux soins ou au comportement d'un agent. Votre plainte est enregistrée et traitée dans les délais. Vous pouvez rester anonyme.
-            Déjà une plainte ? <a href="plaintes/suivi">Suivre ma plainte</a>.</p>
+            aux soins ou au comportement d'un agent. Votre plainte est enregistrée et traitée dans les délais. Vous pouvez rester anonyme.</p>
     </div>
 </section>
 
@@ -34,10 +33,10 @@
         @if (_resultat is { } r)
         {
             <div class="alert alert-success" role="status">
-                <h2>Votre plainte est enregistrée</h2>
+                <h2 class="h5">Votre plainte est enregistrée</h2>
                 <p>Accusé de réception : votre plainte porte le numéro <strong>@r.Numero</strong>. Une réponse vous sera donnée avant le <strong>@r.DateLimiteReponse.ToString("dd/MM/yyyy")</strong>.</p>
                 <p>Votre <strong>code de suivi</strong> (il ne sera plus affiché, notez-le maintenant) : <strong class="site-code-suivi">@r.CodeSuivi</strong></p>
-                <p>Avec ce numéro et ce code, suivez l'avancement sur la page <a href="plaintes/suivi">Suivre ma plainte</a>.</p>
+                <p class="mb-0">Avec ce numéro et ce code, suivez l'avancement sur la page <a href="plaintes/suivi">Suivre ma plainte</a>.</p>
             </div>
         }
         else
@@ -46,6 +45,7 @@
             {
                 <div class="alert alert-danger" role="alert">@_erreur</div>
             }
+            <p class="mb-md">Déjà une plainte ? <a href="plaintes/suivi">Suivre ma plainte</a>.</p>
             <EditForm Model="Saisie" FormName="deposer-plainte" OnSubmit="DeposerAsync" method="post">
                 <div class="site-champ">
                     <label for="categorie">Sujet de la plainte</label>

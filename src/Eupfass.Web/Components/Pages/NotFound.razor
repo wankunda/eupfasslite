@@ -1,5 +1,6 @@
 @page "/not-found"
 
+@* Page affichée quand l'adresse tapée n'existe pas (code 404). Avant, le visiteur voyait un écran blanc. *@
 <PageTitle>Page introuvable - FASS KORLS</PageTitle>
 <HeadContent>
     <meta name="robots" content="noindex" />
@@ -14,9 +15,16 @@
 </section>
 
 <section class="site-section">
-    <div class="site-container site-narrow site-hero-actions">
-        <a class="btn btn-primary" href="">Accueil</a>
-        <a class="btn btn-primary" href="plaintes">Déposer une plainte</a>
-        <a class="btn btn-primary" href="contact">Contact</a>
+    <div class="site-container site-narrow">
+        <div class="empty-state-card">
+            <div class="empty-state-icon"><Icon IconName="@Icons.Material.Outlined.SearchOff" /></div>
+            <div class="empty-state-title">Que cherchiez-vous ?</div>
+            <div class="empty-state-description d-flex gap-sm justify-center" style="flex-wrap:wrap">
+                <FassButton Variant="ButtonVariant.Primary" Href="">Accueil</FassButton>
+                <FassButton Variant="ButtonVariant.Primary" Appearance="ButtonAppearance.Outline" Href="activites">Nos activités</FassButton>
+                <FassButton Variant="ButtonVariant.Primary" Appearance="ButtonAppearance.Outline" Href="experiences">Nos expériences</FassButton>
+                <FassButton Variant="ButtonVariant.Primary" Appearance="ButtonAppearance.Outline" Href="plaintes">Déposer une plainte</FassButton>
+            </div>
+        </div>
     </div>
 </section>

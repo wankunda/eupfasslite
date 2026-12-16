@@ -2,19 +2,28 @@
 @inject ServiceVitrine Vitrine
 @inject ILogger<ProjetFiche> Logger
 
-@* Fiche d'un projet : ses chiffres, puis ses missions de vérification, ses contrats, ses paiements et ses structures.
-   L'adresse contient le CODE du projet, calculé depuis son nom (« projet-sante-2024 »). *@
+@* Fiche d'un projet : ses chiffres, puis ses dossiers vérifiés, ses contrats, ses paiements et ses structures.
+   Port de la fiche de la Suite ; l'adresse contient le CODE du projet, calculé depuis son nom.
+   Tout vient des statistiques publiées (historique + calcul Lite) ; un projet inconnu ou non publié affiche « introuvable ». *@
 
-<PageTitle>@(_projet?.Designation ?? "Projet") - FASS KORLS</PageTitle>
-@if (_projet is not null)
+@if (_projet != null)
 {
-    <HeadContent><meta name="description" content="@($"{_projet.Designation} : budget, exécution, missions de vérification, contrats, paiements et structures concernées.")" /></HeadContent>
+    <PageTitle>@_projet.Designation - FASS KORLS</PageTitle>
+    <HeadContent>
+        <meta name="description" content="@Resume" />
+        <meta property="og:title" content="@_projet.Designation" />
+        <meta property="og:description" content="@Resume" />
+    </HeadContent>
+}
+else
+{
+    <PageTitle>Projet - FASS KORLS</PageTitle>
 }
 
 <section class="site-page-head">
     <div class="site-container">
-        <a class="site-back" href="experiences">← Tous les projets</a>
-        @if (_projet is not null)
+        <a class="site-back" href="experiences"><Icon IconName="@Icons.Material.Filled.ArrowBack" Size="Icon.IconSize.ExtraSmall" /> Tous les projets</a>
+        @if (_projet != null)
         {
             <p class="site-eyebrow">@(_projet.Bailleur ?? "Projet")</p>
             <h1>@_projet.Designation</h1>
@@ -29,38 +38,43 @@
 
 <section class="site-section">
     <div class="site-container">
-        @if (_projet is null || _donnees is null)
+        @if (_projet == null || _donnees is null)
         {
-            <div class="site-vide"><strong>Ce projet n'est pas publié</strong><a href="experiences">Voir tous les projets</a></div>
+            <div class="empty-state-card">
+                <div class="empty-state-icon"><Icon IconName="@Icons.Material.Outlined.SearchOff" /></div>
+                <div class="empty-state-title">Ce projet n'est pas publié</div>
+                <div class="empty-state-description"><a href="experiences">Voir tous les projets</a></div>
+            </div>
         }
         else
         {
             <LienLexique />
+
             <div class="site-grid site-grid-4">
-                <div class="site-card"><span class="site-chiffre">@R.Formater(_projet.Budget, _projet.BudgetTexte, _projet.Monnaie)</span><p>Budget</p></div>
-                <div class="site-card"><span class="site-chiffre">@R.Formater(_projet.Execution, _projet.ExecutionTexte, _projet.Monnaie)</span><p>Exécution</p></div>
-                <div class="site-card"><span class="site-chiffre">@R.Pourcent(_projet.TauxExecution)</span><p>Taux d'exécution</p></div>
-                <div class="site-card"><span class="site-chiffre">@R.Pourcent(_projet.TauxIneligibilite)</span><p>Taux d'inéligibilité</p></div>
+                <div class="site-card"><span class="site-number">@R.Formater(_projet.Budget, _projet.BudgetTexte, _projet.Monnaie)</span><p>Budget</p></div>
+                <div class="site-card"><span class="site-number">@R.Formater(_projet.Execution, _projet.ExecutionTexte, _projet.Monnaie)</span><p>Exécution</p></div>
+                <div class="site-card"><span class="site-number">@R.Pourcent(_projet.TauxExecution)</span><p>Taux d'exécution</p></div>
+                <div class="site-card"><span class="site-number">@R.Pourcent(_projet.TauxIneligibilite)</span><p>Taux d'inéligibilité</p></div>
             </div>
+
             <p class="mt-md">Dépenses inéligibles : <strong>@R.Formater(_projet.Ineligibles, _projet.IneligiblesTexte, _projet.Monnaie)</strong>.</p>
 
-            <h3 class="site-sous-titre">Missions de vérification</h3>
+            <h2 class="h5 mt-lg mb-md">Missions de vérification</h2>
             @if (_dossiers.Count == 0)
             {
                 <p>Aucune mission publiée pour ce projet.</p>
             }
             else
             {
-                var d = _dossiers[0];
                 <div class="site-grid site-grid-4">
-                    <div class="site-card"><span class="site-chiffre">@R.Nombre(d.Missions)</span><p>Missions</p></div>
-                    <div class="site-card"><span class="site-chiffre">@R.Nombre(d.DossiersVerifies)</span><p>Dossiers vérifiés</p></div>
-                    <div class="site-card"><span class="site-chiffre">@R.Nombre(d.DossiersValides)</span><p>Dossiers validés</p></div>
-                    <div class="site-card"><span class="site-chiffre">@R.Pourcent(d.TauxValidation)</span><p>Taux de validation</p></div>
+                    <div class="site-card"><span class="site-number">@R.Nombre(_dossiers.Sum(d => d.Missions))</span><p>Missions</p></div>
+                    <div class="site-card"><span class="site-number">@R.Nombre(_dossiers.Sum(d => d.DossiersVerifies))</span><p>Dossiers vérifiés</p></div>
+                    <div class="site-card"><span class="site-number">@R.Nombre(_dossiers.Sum(d => d.DossiersValides))</span><p>Dossiers validés</p></div>
+                    <div class="site-card"><span class="site-number">@R.Pourcent(_dossiers.Sum(d => d.DossiersVerifies) > 0 ? Math.Round((decimal)_dossiers.Sum(d => d.DossiersValides) / _dossiers.Sum(d => d.DossiersVerifies) * 100, 1) : null)</span><p>Taux de validation</p></div>
                 </div>
             }
 
-            <h3 class="site-sous-titre">Contrats signés</h3>
+            <h2 class="h5 mt-lg mb-md">Contrats signés</h2>
             @if (_contrats.Count == 0)
             {
                 <p>Aucun contrat publié pour ce projet.</p>
@@ -75,25 +89,32 @@
                 </ul>
             }
 
-            <h3 class="site-sous-titre">Paiements</h3>
+            <h2 class="h5 mt-lg mb-md">Paiements</h2>
             @if (_paiements.Count == 0)
             {
                 <p>Aucun paiement publié pour ce projet.</p>
             }
             else
             {
-                <div class="site-table-zone">
-                    <table class="site-table">
-                        <caption class="sr-only">Montants déclarés, validés et écart pour ce projet</caption>
-                        <thead><tr><th scope="col">Monnaie</th><th scope="col" class="num">Montant déclaré</th><th scope="col" class="num">Montant validé</th><th scope="col" class="num">Écart</th></tr></thead>
+                <div class="glass-table-container">
+                    <table class="glass-table">
+                        <caption class="sr-only">Montants déclarés, validés et écart pour ce projet, par monnaie</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Monnaie</th>
+                                <th scope="col" class="num">Montant déclaré</th>
+                                <th scope="col" class="num">Montant validé</th>
+                                <th scope="col" class="num">Écart</th>
+                            </tr>
+                        </thead>
                         <tbody>
                             @foreach (var p in _paiements)
                             {
                                 <tr>
-                                    <td>@p.Monnaie</td>
-                                    <td class="num">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
-                                    <td class="num">@R.Formater(p.MontantValide, p.Monnaie)</td>
-                                    <td class="num">@R.Formater(p.Ecart, p.Monnaie)</td>
+                                    <td data-label="Monnaie">@p.Monnaie</td>
+                                    <td class="num" data-label="Montant déclaré">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
+                                    <td class="num" data-label="Montant validé">@R.Formater(p.MontantValide, p.Monnaie)</td>
+                                    <td class="num" data-label="Écart">@R.Formater(p.Ecart, p.Monnaie)</td>
                                 </tr>
                             }
                         </tbody>
@@ -101,31 +122,38 @@
                 </div>
             }
 
-            <h3 class="site-sous-titre">Structures concernées (@_structures.Count)</h3>
+            <h2 class="h5 mt-lg mb-md">Structures concernées (@_structures.Count)</h2>
             @if (_structures.Count == 0)
             {
                 <p>Aucune structure publiée pour ce projet.</p>
             }
             else
             {
-                <div class="site-table-zone">
-                    <table class="site-table">
+                <div class="glass-table-container">
+                    <table class="glass-table">
                         <caption class="sr-only">Structures de soins concernées par ce projet</caption>
-                        <thead><tr><th scope="col">Structure</th><th scope="col">Type</th><th scope="col" class="num">Dossiers validés</th><th scope="col" class="num">Montants validés</th></tr></thead>
+                        <thead>
+                            <tr>
+                                <th scope="col">Structure</th>
+                                <th scope="col">Type</th>
+                                <th scope="col" class="num">Dossiers validés</th>
+                                <th scope="col" class="num">Montants validés</th>
+                            </tr>
+                        </thead>
                         <tbody>
-                            @foreach (var s in _structures.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                            @foreach (var s in _structures.Skip((_page - 1) * _taille).Take(_taille))
                             {
                                 <tr>
-                                    <td><strong>@s.Designation</strong></td>
-                                    <td>@(s.TypeStructure ?? "—")</td>
-                                    <td class="num">@R.Nombre(s.DossiersValides)</td>
-                                    <td class="num">@(s.MontantsValides.Count == 0 ? "—" : string.Join(" + ", s.MontantsValides.Select(m => R.Formater(m.Valeur, m.Monnaie))))</td>
+                                    <td data-label="Structure"><strong>@s.Designation</strong></td>
+                                    <td data-label="Type">@(s.TypeStructure ?? "—")</td>
+                                    <td class="num" data-label="Dossiers validés">@R.Nombre(s.DossiersValides)</td>
+                                    <td class="num" data-label="Montants validés">@(s.MontantsValides.Count == 0 ? "—" : string.Join(" + ", s.MontantsValides.Select(m => R.Formater(m.Valeur, m.Monnaie))))</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                <PaginationLiens Page="_page" TotalLignes="_structures.Count" />
+                <PaginationLiens Page="_page" TotalLignes="_structures.Count" Taille="_taille" />
             }
             <MiseAJourStatistiques Donnees="_donnees" />
         }
@@ -135,6 +163,7 @@
 @code {
     [Parameter] public string Code { get; set; } = string.Empty;
     [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+    [SupplyParameterFromQuery(Name = "taille")] public string? TailleQ { get; set; }
 
     private DonneesVitrine? _donnees;
     private ProjetVitrine? _projet;
@@ -143,6 +172,9 @@
     private List<MontantsParLigne> _paiements = [];
     private List<StructureVitrine> _structures = [];
     private int _page = 1;
+
+    private string Resume => $"{_projet?.Designation}{(string.IsNullOrWhiteSpace(_projet?.Bailleur) ? "" : " (" + _projet!.Bailleur + ")")} : budget, exécution, missions de vérification, contrats, paiements et structures concernées.";
+    private int _taille = PaginationLiens.TailleParDefaut;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -156,7 +188,8 @@
             _contrats = R.ContratsParProjet(_donnees, filtre);
             _paiements = R.PaiementsParProjet(_donnees, filtre);
             _structures = R.Structures(_donnees, filtre);
-            _page = PaginationLiens.Lire(PageQ, _structures.Count);
+            _taille = PaginationLiens.LireTaille(TailleQ);
+            _page = PaginationLiens.Lire(PageQ, _structures.Count, _taille);
         }
         catch (Exception ex)
         {

@@ -17,17 +17,19 @@
     <div class="site-container">
         <div class="site-grid site-grid-2">
             <div class="site-card">
-                <h2>Par e-mail</h2>
+                <span class="site-icon"><Icon IconName="@Icons.Material.Outlined.Email" /></span>
+                <h2 class="h5">Par e-mail</h2>
                 <p>Cliquez sur une adresse : votre messagerie s'ouvre avec l'objet déjà rempli.</p>
                 <ul class="site-list">
-                    @foreach (var adresse in Adresses)
-                    {
-                        <li><a href="mailto:@adresse?subject=Demande%20d%27information%20-%20FASS%20KORLS">@adresse</a></li>
-                    }
+                    <li><a href="mailto:eupfass.korls@gmail.com?subject=Demande%20d%27information%20-%20FASS%20KORLS">eupfass.korls@gmail.com</a></li>
+                    <li><a href="mailto:eupfasskor.raf@gmail.com?subject=Demande%20d%27information%20-%20FASS%20KORLS">eupfasskor.raf@gmail.com</a></li>
+                    <li><a href="mailto:eupfasskor.dm@gmail.com?subject=Demande%20d%27information%20-%20FASS%20KORLS">eupfasskor.dm@gmail.com</a></li>
                 </ul>
             </div>
+
             <div class="site-card">
-                <h2>Par téléphone</h2>
+                <span class="site-icon"><Icon IconName="@Icons.Material.Outlined.Phone" /></span>
+                <h2 class="h5">Par téléphone</h2>
                 <ul class="site-list">
                     <li><a href="tel:+243812718688">+243 812 718 688</a></li>
                     <li><a href="tel:+243816664169">+243 816 664 169</a></li>
@@ -44,10 +46,12 @@
             <p class="site-eyebrow">Nos bureaux</p>
             <h2>Trois bureaux, trois provinces</h2>
         </header>
+
         <div class="site-grid">
             @foreach (var b in Bureaux)
             {
                 <div class="site-card">
+                    <span class="site-icon"><Icon IconName="@Icons.Material.Outlined.LocationOn" /></span>
                     <h3>@b.Ville</h3>
                     <p>@b.Adresse<br /><span class="text-muted">@b.Province, RDC</span></p>
                     <p><a href="@Carte(b)" target="_blank" rel="noopener">Voir sur la carte <span class="sr-only">de @b.Ville (s'ouvre dans un nouvel onglet)</span></a></p>
@@ -58,15 +62,13 @@
 </section>
 
 @code {
-    private static readonly string[] Adresses = ["eupfass.korls@gmail.com", "eupfasskor.raf@gmail.com", "eupfasskor.dm@gmail.com"];
-
     private sealed record Bureau(string Ville, string Adresse, string Province);
 
     private static readonly Bureau[] Bureaux =
     [
         new("Mbujimayi", "7329, Biamako, Q. Kashala Bonzola, C. Kanshi, Mbujimayi", "Kasaï-Oriental"),
         new("Kabinda", "53, Makolo, Q. Shidika, C. Kabondo, Kabinda", "Lomami"),
-        new("Lusambo", "1, Muana Tshiabu, C. Kabondo, Lusambo", "Sankuru"),
+        new("Lusambo", "1, Muana Tshiabu, C. Kabondo, Lusambo", "Sankuru")
     ];
 
     /// <summary>Recherche de l'adresse dans une carte en ligne (aucun traceur n'est chargé par notre site).</summary>

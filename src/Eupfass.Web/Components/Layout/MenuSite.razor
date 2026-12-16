@@ -1,0 +1,53 @@
+@* Barre du haut du site public (reprise de NavMenu de la Suite, menu adapté à Lite) : logo, liens, bouton de thème, menu « hamburger » sur petit écran.
+   Le site est rendu « statique » (pas de connexion permanente avec le serveur) : le menu hamburger et le bouton de thème
+   sont donc pilotés par Script.js (attributs data-menu-toggle, data-menu-close et data-theme-toggle), pas par Blazor.
+   Le menu ouvert est signalé par l'attribut data-menu-open sur <html> (voir Style.css). *@
+<div class="navbar-overlay" data-menu-close></div>
+<div class="navbar-container">
+    <a class="navbar-brand" href="">
+        <span class="navbar-brand-mark">
+            <img class="navbar-brand-logo" src="_content/Fass.Components/Images/logo-site.png" alt="Logo EUP KORLS" />
+        </span>
+        <span class="navbar-brand-text">
+            FASS KORLS
+            <small>Fonds d'Achat des Services de Santé</small>
+        </span>
+    </a>
+
+    <nav id="menu-principal" class="nav-links" aria-label="Navigation principale">
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <Icon IconName="@Icons.Material.Outlined.Home" Size="Icon.IconSize.Small" /> Accueil
+        </NavLink>
+        <NavLink class="nav-link" href="activites" Match="NavLinkMatch.Prefix">
+            <Icon IconName="@Icons.Material.Outlined.VolunteerActivism" Size="Icon.IconSize.Small" /> Activités
+        </NavLink>
+        <NavLink class="nav-link" href="experiences" Match="NavLinkMatch.Prefix">
+            <Icon IconName="@Icons.Material.Outlined.WorkspacePremium" Size="Icon.IconSize.Small" /> Expériences
+        </NavLink>
+        <NavLink class="nav-link" href="vision" Match="NavLinkMatch.Prefix">
+            <Icon IconName="@Icons.Material.Outlined.Visibility" Size="Icon.IconSize.Small" /> Vision
+        </NavLink>
+        <NavLink class="nav-link" href="plaintes" Match="NavLinkMatch.Prefix">
+            <Icon IconName="@Icons.Material.Outlined.Feedback" Size="Icon.IconSize.Small" /> Plaintes
+        </NavLink>
+        <NavLink class="nav-link" href="contact" Match="NavLinkMatch.Prefix">
+            <Icon IconName="@Icons.Material.Outlined.ContactMail" Size="Icon.IconSize.Small" /> Contact
+        </NavLink>
+    </nav>
+
+    @* Les trois icônes (automatique, clair, sombre) sont dans la page ; le CSS montre celle du mode choisi (attribut data-theme-mode de <html>) *@
+    <FassTooltip Texte="Changer de thème (automatique, clair, sombre)" Position="PositionInfoBulle.Bas">
+        <button type="button" class="fass-theme-toggle compact navbar-theme-toggle" data-theme-toggle aria-label="Changer de thème (automatique, clair, sombre)">
+            <span class="theme-icon theme-icon-auto"><Icon IconName="@Icons.Material.Filled.BrightnessAuto" Width="20" Height="20" /></span>
+            <span class="theme-icon theme-icon-light"><Icon IconName="@Icons.Material.Filled.LightMode" Width="20" Height="20" /></span>
+            <span class="theme-icon theme-icon-dark"><Icon IconName="@Icons.Material.Filled.DarkMode" Width="20" Height="20" /></span>
+        </button>
+    </FassTooltip>
+
+    <FassTooltip Texte="Menu" Position="PositionInfoBulle.Bas">
+        <button type="button" class="btn btn-secondary mobile-menu-toggle" data-menu-toggle aria-label="Menu" aria-expanded="false" aria-controls="menu-principal">
+            <span class="menu-icon menu-icon-closed"><Icon IconName="@Icons.Material.Outlined.Menu" /></span>
+            <span class="menu-icon menu-icon-open"><Icon IconName="@Icons.Material.Outlined.MenuOpen" /></span>
+        </button>
+    </FassTooltip>
+</div>

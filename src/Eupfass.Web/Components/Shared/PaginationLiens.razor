@@ -1,34 +1,117 @@
 @inject NavigationManager Navigation
 
-@* Pagination faite de simples liens (?page=2) : la page reste du HTML statique, sans connexion permanente. *@
-@if (TotalPages > 1)
-{
-    <nav class="site-pagination" aria-label="Pagination">
-        @if (Page > 1)
-        {
-            <a href="@Lien(Page - 1)">← Précédente</a>
-        }
-        <span>Page <strong>@Page</strong> sur <strong>@TotalPages</strong> (@TotalLignes lignes)</span>
-        @if (Page < TotalPages)
-        {
-            <a href="@Lien(Page + 1)">Suivante →</a>
-        }
-    </nav>
-}
+@* Pagination du site, faite de simples liens (?page=2&taille=50) : pas de connexion permanente avec le serveur.
+   Mêmes classes CSS que la pagination de la Suite (Style.css de Fass.Components), pour garder le même aspect. *@
+
+<nav class="pagination-container mb-xs" aria-label="Pagination">
+    @if (TotalPages > 1)
+    {
+        <ul class="pagination">
+            @Bouton(1, "Première page", Icons.Material.Filled.FirstPage, Page == 1)
+            @Bouton(Page - 1, "Page précédente", Icons.Material.Filled.NavigateBefore, Page == 1)
+            @foreach (var numero in Visibles())
+            {
+                if (numero == -1)
+                {
+                    <li class="pagination-item pagination-ellipsis"><span class="pagination-dots">...</span></li>
+                }
+                else
+                {
+                    <li class="pagination-item @(numero == Page ? "active" : "")">
+                        <a class="pagination-btn pagination-number" href="@Lien(numero, null)" aria-label="@($"Page {numero}")" aria-current="@(numero == Page ? "page" : null)">@numero</a>
+                    </li>
+                }
+            }
+            @Bouton(Page + 1, "Page suivante", Icons.Material.Filled.NavigateNext, Page == TotalPages)
+            @Bouton(TotalPages, "Dernière page", Icons.Material.Filled.LastPage, Page == TotalPages)
+        </ul>
+        <div class="pagination-info">
+            @* Blazor supprime les espaces seuls entre deux balises : on les écrit dans des expressions @(" "). *@
+            Page <strong>@Page</strong>@(" ")sur@(" ")<strong>@TotalPages</strong>
+            <span class="pagination-separator">@(" • ")</span>
+            <strong>@TotalLignes</strong>@(TotalLignes > 1 ? " éléments au total" : " élément au total")
+        </div>
+    }
+
+    @if (TotalLignes > 0)
+    {
+        <div class="pagination-pagesize pagination-pagesize-liens">
+            <span>Afficher</span>
+            <ul class="pagination" aria-label="Nombre de lignes par page">
+                @foreach (var t in Tailles)
+                {
+                    <li class="pagination-item @(t == Taille ? "active" : "")">
+                        <a class="pagination-btn pagination-number" href="@Lien(1, t)" aria-current="@(t == Taille ? "true" : null)">@t</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</nav>
 
 @code {
     public const int TailleParDefaut = 25;
+    /// <summary>Les tailles de page proposées, comme dans la Suite.</summary>
+    public static readonly int[] Tailles = [10, 25, 50, 100];
 
     [Parameter] public int Page { get; set; } = 1;
     [Parameter] public int TotalLignes { get; set; }
     [Parameter] public int Taille { get; set; } = TailleParDefaut;
+    /// <summary>Nombre maximum de numéros de page affichés.</summary>
+    [Parameter] public int MaxVisiblePages { get; set; } = 7;
 
     private int TotalPages => Math.Max(1, (TotalLignes + Taille - 1) / Taille);
 
-    // La page 1 n'apparaît pas dans l'adresse ; les autres paramètres (projet, année, recherche) sont gardés
-    private string Lien(int page) => Navigation.GetUriWithQueryParameter("page", page == 1 ? null : page);
+    // La page 1 et la taille par défaut n'apparaissent pas dans l'adresse ; les autres paramètres (projet, année, recherche) sont gardés
+    private string Lien(int page, int? taille) => Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        ["page"] = page <= 1 ? null : page,
+        ["taille"] = (taille ?? Taille) == TailleParDefaut ? null : taille ?? Taille,
+    });
+
+    /// <summary>Taille de page lue dans l'adresse (?taille=50) ; une valeur non proposée donne la taille par défaut.</summary>
+    public static int LireTaille(string? texte) =>
+        int.TryParse(texte, out var t) && Tailles.Contains(t) ? t : TailleParDefaut;
 
     /// <summary>Numéro de page lu dans l'adresse, ramené entre 1 et la dernière page.</summary>
     public static int Lire(string? texte, int totalLignes, int taille = TailleParDefaut) =>
         Math.Clamp(int.TryParse(texte, out var p) ? p : 1, 1, Math.Max(1, (totalLignes + taille - 1) / taille));
+
+    private RenderFragment Bouton(int page, string libelle, string icone, bool inactif) => __builder =>
+    {
+        <li class="pagination-item @(inactif ? "disabled" : "")">
+            @if (inactif)
+            {
+                <span class="pagination-btn" aria-disabled="true" aria-label="@libelle"><Icon IconName="@icone" Width="18" Height="18" UseFill="true" UseStroke="false" /></span>
+            }
+            else
+            {
+                <FassTooltip Texte="@libelle">
+                    <a class="pagination-btn" href="@Lien(page, null)" aria-label="@libelle"><Icon IconName="@icone" Width="18" Height="18" UseFill="true" UseStroke="false" /></a>
+                </FassTooltip>
+            }
+        </li>
+    };
+
+    /// <summary>Numéros à afficher ; -1 = points de suspension.</summary>
+    private List<int> Visibles()
+    {
+        var pages = new List<int>();
+        if (TotalPages <= MaxVisiblePages)
+        {
+            for (var i = 1; i <= TotalPages; i++) pages.Add(i);
+            return pages;
+        }
+        var moitie = MaxVisiblePages / 2;
+        pages.Add(1);
+        var debut = Math.Max(2, Page - moitie);
+        var fin = Math.Min(TotalPages - 1, Page + moitie);
+        if (Page <= moitie + 1) { debut = 2; fin = Math.Min(TotalPages - 1, MaxVisiblePages - 1); }
+        else if (Page >= TotalPages - moitie) { debut = Math.Max(2, TotalPages - MaxVisiblePages + 2); fin = TotalPages - 1; }
+        if (debut > 2) pages.Add(-1);
+        for (var i = debut; i <= fin; i++) pages.Add(i);
+        if (fin < TotalPages - 1) pages.Add(-1);
+        pages.Add(TotalPages);
+        return pages;
+    }
 }

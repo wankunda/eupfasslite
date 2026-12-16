@@ -1,23 +1,21 @@
 @page "/Error"
-@using System.Diagnostics
 
-<PageTitle>Erreur</PageTitle>
+@* Page affichée en production quand une erreur inattendue survient sur le serveur (le détail est dans les journaux). *@
+<PageTitle>Erreur - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
 
-<h1>Erreur</h1>
-<p>Une erreur est survenue pendant le traitement de votre demande.</p>
+<section class="site-page-head">
+    <div class="site-container">
+        <p class="site-eyebrow">Erreur</p>
+        <h1>Une erreur est survenue</h1>
+        <p>Nous n'avons pas pu afficher cette page. Réessayez dans quelques instants.</p>
+    </div>
+</section>
 
-@if (ShowRequestId)
-{
-    <p><strong>Identifiant de la requête :</strong> <code>@RequestId</code></p>
-}
-
-@code {
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
-    private string? RequestId { get; set; }
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    protected override void OnInitialized() =>
-        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
-}
+<section class="site-section">
+    <div class="site-container site-narrow">
+        <p><a href="">Retour à l'accueil</a></p>
+    </div>
+</section>
