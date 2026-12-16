@@ -4,30 +4,114 @@
 @inject NavigationManager Navigation
 
 @*
-    Le cadre commun à tous les layouts de module : barre du haut, menu de gauche (facultatif), contenu.
+    Le cadre commun à tous les layouts de module, repris du layout de la Suite (AppMainLayout) :
+      - à gauche, le menu latéral : marque, Accueil, les rubriques du module, les autres modules,
+        et en bas le bloc utilisateur (initiale, nom, menu ⋮ : mot de passe, synchronisation, déconnexion) ;
+      - en haut, la barre blanche : bouton menu, nom du module, badge de l'utilisateur ;
+      - au centre, le contenu de la page.
+    Sur grand écran, le bouton ☰ réduit le menu à ses icônes ; sur petit écran, il l'ouvre par-dessus la page.
+    Sans menu (accueil), il n'y a pas de menu latéral, comme l'accueil de la Suite.
+
     Il fait aussi le « garde » : pas connecté → page de connexion ; pas la permission → message.
     Chaque module a SON layout (LayoutAchat, LayoutPresence...) qui utilise ce cadre avec son titre,
-    son thème et son menu. Chaque module a UN thème de la Suite, fixé (pas de choix par l'utilisateur).
+    son thème et son menu. Chaque module a UN thème de la Suite, fixé (pas de choix par l'utilisateur) :
+    toutes les couleurs viennent des jetons du thème (wwwroot/themes.css).
 *@
 
 @if (Session.EstConnecte && !Session.Utilisateur!.DoitChangerMotDePasse)
 {
-    <div class="cadre theme-@Theme">
-        <header class="barre">
-            <a class="marque" href="">EUPFASS Lite</a>
-            <span class="titre">@Titre</span>
-            <span class="espace"></span>
-            <a href="synchronisation">Synchroniser</a>
-            <a class="utilisateur" href="mot-de-passe" title="Changer mon mot de passe">@Session.Utilisateur!.NomComplet</a>
-            <button class="lien" @onclick="SeDeconnecter">Se déconnecter</button>
-        </header>
+    <div class="admin-layout theme-@Theme @(Menu is null ? "sans-menu" : "") @(_menuReduit && Menu is not null ? "menu-reduit" : "")">
+        @if (Menu is not null)
+        {
+            @* Petit écran : voile sombre derrière le menu ouvert ; un clic dessus le referme *@
+            <div class="drawer-overlay @(_menuOuvert ? "open" : "")" @onclick="BasculerMenu"></div>
 
-        <div class="corps">
-            @if (Menu is not null)
+            @* Fond invisible derrière le menu du bloc utilisateur : un clic à l'extérieur le ferme *@
+            @if (_menuUtilisateur)
             {
-                <nav class="menu">@Menu</nav>
+                <div class="drawer-user-fond" @onclick="() => _menuUtilisateur = false"></div>
             }
-            <main class="contenu">
+
+            <aside class="admin-drawer @(_menuOuvert ? "open" : "")">
+                <div class="drawer-header">
+                    <a href="" class="drawer-brand">EUPFASS Lite</a>
+                </div>
+
+                <nav class="drawer-nav">
+                    <LienMenu Href="" Texte="Accueil" Icone="@Icones.Home" Match="NavLinkMatch.All" />
+
+                    <div class="drawer-section-title">@Titre</div>
+                    @Menu
+
+                    @* Les autres modules ouverts à ce compte, pour passer de l'un à l'autre sans revenir à l'accueil *@
+                    @{ var autres = ModulesUi.Accessibles(Session.APermission).Where(m => m.Code + ".Acceder" != Permission).ToList(); }
+                    @if (autres.Count > 0)
+                    {
+                        <div class="drawer-section-title">Modules</div>
+                        @foreach (var module in autres)
+                        {
+                            <LienMenu Href="@module.Adresse" Texte="@module.Nom" Icone="@module.Icone" />
+                        }
+                    }
+                </nav>
+
+                @* Bloc utilisateur en bas du menu : initiale, nom, modules ; le bouton ⋮ ouvre son petit menu *@
+                <div class="drawer-user" @onclick="() => _menuUtilisateur = !_menuUtilisateur">
+                    @if (_menuUtilisateur)
+                    {
+                        <div class="drawer-user-menu" @onclick:stopPropagation="true">
+                            <a href="mot-de-passe" @onclick="FermerMenus"><Icone Nom="@Icones.Lock" Taille="18" /> Changer mon mot de passe</a>
+                            <a href="synchronisation" @onclick="FermerMenus"><Icone Nom="@Icones.Sync" Taille="18" /> Synchronisation</a>
+                            <hr />
+                            <a class="deconnexion" href="" @onclick="SeDeconnecter" @onclick:preventDefault="true"><Icone Nom="@Icones.Logout" Taille="18" /> Se déconnecter</a>
+                        </div>
+                    }
+                    <div class="user-avatar" title="@Session.Utilisateur!.NomComplet">@Initiale</div>
+                    <div class="drawer-user-textes">
+                        <div class="drawer-user-nom">@Session.Utilisateur!.NomComplet</div>
+                        <div class="drawer-user-role">@ResumeModules</div>
+                    </div>
+                    <button type="button" class="drawer-user-bouton" aria-label="Menu du compte"><Icone Nom="@Icones.MoreVert" /></button>
+                </div>
+            </aside>
+        }
+
+        <div class="admin-main">
+            <header class="admin-appbar">
+                <div class="appbar-gauche">
+                    @if (Menu is not null)
+                    {
+                        @* Petit écran : ouvre le menu ; grand écran : le réduit aux icônes (ou le déplie) *@
+                        <button type="button" class="drawer-toggle-btn" @onclick="BasculerMenu" aria-label="Menu" title="Menu"><Icone Nom="@Icones.Menu" /></button>
+                        <button type="button" class="drawer-reduire-btn" @onclick="BasculerReduit"
+                                aria-label="@(_menuReduit ? "Déplier le menu" : "Réduire le menu")"
+                                title="@(_menuReduit ? "Déplier le menu" : "Réduire le menu")"><Icone Nom="@Icones.Menu" /></button>
+                    }
+                    else
+                    {
+                        <a href="" class="appbar-brand">EUPFASS Lite</a>
+                    }
+                    <span class="appbar-titre">@Titre</span>
+                </div>
+
+                <div class="appbar-actions">
+                    @if (Menu is null)
+                    {
+                        @* Sans menu latéral : accès direct à la synchronisation et à la déconnexion *@
+                        <a class="appbar-icone" href="synchronisation" title="Synchronisation" aria-label="Synchronisation"><Icone Nom="@Icones.Sync" /></a>
+                        <button type="button" class="appbar-icone" @onclick="SeDeconnecter" title="Se déconnecter" aria-label="Se déconnecter"><Icone Nom="@Icones.Logout" /></button>
+                    }
+                    <a class="admin-user-badge" href="mot-de-passe" title="Changer mon mot de passe">
+                        <div class="user-avatar">@Initiale</div>
+                        <div class="badge-textes">
+                            <div class="badge-nom">@Session.Utilisateur!.NomComplet</div>
+                            <div class="badge-role">@ResumeModules</div>
+                        </div>
+                    </a>
+                </div>
+            </header>
+
+            <main class="admin-content-body">
                 @if (Permission is null || Session.APermission(Permission))
                 {
                     @ChildContent
@@ -42,7 +126,7 @@
 }
 
 @code {
-    /// <summary>Nom du module affiché dans la barre du haut.</summary>
+    /// <summary>Nom du module, affiché dans la barre du haut et en titre de section du menu.</summary>
     [Parameter, EditorRequired] public string Titre { get; set; } = "";
 
     /// <summary>
@@ -54,19 +138,48 @@
     /// <summary>Permission demandée pour ouvrir le module (null = tout utilisateur connecté).</summary>
     [Parameter] public string? Permission { get; set; }
 
-    /// <summary>Liens du menu de gauche (null = pas de menu).</summary>
+    /// <summary>Les liens (LienMenu) des rubriques du module. Null = pas de menu latéral (accueil).</summary>
     [Parameter] public RenderFragment? Menu { get; set; }
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    // Petit écran : menu ouvert par-dessus la page
+    private bool _menuOuvert;
+    // Petit menu du bloc utilisateur (mot de passe, synchronisation, déconnexion)
+    private bool _menuUtilisateur;
+
+    // Grand écran : menu réduit aux icônes. « static » : le choix est gardé quand on change de module
+    // (chaque module a son layout, donc son propre CadreModule) tant que l'application reste ouverte.
+    private static bool _menuReduit;
+
+    private string Initiale => string.IsNullOrEmpty(Session.Utilisateur?.NomComplet)
+        ? "?" : Session.Utilisateur!.NomComplet[..1].ToUpperInvariant();
+
+    // Sous le nom : les modules ouverts à ce compte (la Lite n'a pas de « rôle » attaché à la session)
+    private string ResumeModules => string.Join(", ", ModulesUi.Accessibles(Session.APermission).Select(m => m.Nom));
+
     protected override void OnInitialized()
     {
         Session.AChange += Redessiner;
+        Navigation.LocationChanged += SurChangementAdresse;
         if (!Session.EstConnecte)
             Navigation.NavigateTo("connexion");
         else if (Session.Utilisateur!.DoitChangerMotDePasse)
             Navigation.NavigateTo("mot-de-passe"); // mot de passe provisoire : à changer avant tout
     }
+
+    private void BasculerMenu() => _menuOuvert = !_menuOuvert;
+    private void BasculerReduit() => _menuReduit = !_menuReduit;
+
+    private void FermerMenus()
+    {
+        _menuUtilisateur = false;
+        _menuOuvert = false;
+    }
+
+    // Après un clic sur un lien, le menu ouvert sur petit écran se referme
+    private void SurChangementAdresse(object? expediteur, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+        => InvokeAsync(() => { FermerMenus(); StateHasChanged(); });
 
     private void SeDeconnecter()
     {
@@ -78,5 +191,9 @@
     private void Redessiner() => InvokeAsync(StateHasChanged);
 
     // On se désabonne quand le cadre disparaît, sinon la session garderait une référence vers lui
-    public void Dispose() => Session.AChange -= Redessiner;
+    public void Dispose()
+    {
+        Session.AChange -= Redessiner;
+        Navigation.LocationChanged -= SurChangementAdresse;
+    }
 }

@@ -1,0 +1,16 @@
+@*
+    Un lien du menu latéral, comme dans la Suite : icône + texte. Quand le menu est réduit aux icônes,
+    le texte est caché ; l'attribut « title » le montre au survol.
+*@
+<NavLink class="drawer-link" href="@Href" Match="@Match" title="@Texte">
+    <Icone Nom="@Icone" /> <span>@Texte</span>
+</NavLink>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter, EditorRequired] public string Texte { get; set; } = "";
+    [Parameter, EditorRequired] public string Icone { get; set; } = "";
+
+    /// <summary>All = actif seulement sur cette adresse exacte (utile pour la page d'accueil d'un module).</summary>
+    [Parameter] public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+}

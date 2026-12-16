@@ -1,35 +1,41 @@
 @inherits LayoutComponentBase
 
-@* Layout du module Administration. Les liens n'apparaissent que si l'on a la permission correspondante. *@
+@* Layout du module Administration : thème « Lavande ». Les liens n'apparaissent que si l'on a la permission correspondante. *@
 <CadreModule Titre="Administration" Theme="lavande" Permission="@CatalogueDroits.Admin.Acceder">
     <Menu>
-        <NavLink href="administration" Match="NavLinkMatch.All">Vue d'ensemble</NavLink>
+        <LienMenu Href="administration" Texte="Tableau de bord" Icone="@Icones.Dashboard" Match="NavLinkMatch.All" />
+        @if (Session.APermission(CatalogueDroits.Admin.GererComptes) || Session.APermission(CatalogueDroits.Admin.GererRoles) || Session.APermission(CatalogueDroits.Admin.GererPostes))
+        {
+            <div class="drawer-section-title">Accès</div>
+        }
         @if (Session.APermission(CatalogueDroits.Admin.GererComptes))
         {
-            <NavLink href="administration/comptes">Comptes</NavLink>
+            <LienMenu Href="administration/comptes" Texte="Comptes" Icone="@Icones.People" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererRoles))
         {
-            <NavLink href="administration/roles">Rôles et permissions</NavLink>
+            <LienMenu Href="administration/roles" Texte="Rôles et permissions" Icone="@Icones.AdminPanelSettings" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererPostes))
         {
-            <NavLink href="administration/postes">Postes</NavLink>
+            <LienMenu Href="administration/postes" Texte="Postes" Icone="@Icones.Computer" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererDonneesSocle))
         {
-            <NavLink href="administration/projets">Projets</NavLink>
-            <NavLink href="administration/zones">Zones de santé</NavLink>
-            <NavLink href="administration/structures">Structures</NavLink>
-            <NavLink href="administration/succursales">Succursales</NavLink>
-            <NavLink href="administration/agents">Agents</NavLink>
-            <NavLink href="administration/contrats">Contrats et tarifs</NavLink>
-            <NavLink href="administration/performance">Indicateurs et paliers</NavLink>
-            <NavLink href="administration/import">Import Excel</NavLink>
+            <div class="drawer-section-title">Données du socle</div>
+            <LienMenu Href="administration/projets" Texte="Projets" Icone="@Icones.Folder" />
+            <LienMenu Href="administration/zones" Texte="Zones de santé" Icone="@Icones.Map" />
+            <LienMenu Href="administration/structures" Texte="Structures" Icone="@Icones.LocalHospital" />
+            <LienMenu Href="administration/succursales" Texte="Succursales" Icone="@Icones.Business" />
+            <LienMenu Href="administration/agents" Texte="Agents" Icone="@Icones.Person" />
+            <LienMenu Href="administration/contrats" Texte="Contrats et tarifs" Icone="@Icones.Description" />
+            <LienMenu Href="administration/performance" Texte="Indicateurs et paliers" Icone="@Icones.Insights" />
+            <LienMenu Href="administration/import" Texte="Import Excel" Icone="@Icones.GridOn" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))
         {
-            <NavLink href="administration/statistiques-site">Chiffres du site</NavLink>
+            <div class="drawer-section-title">Site public</div>
+            <LienMenu Href="administration/statistiques-site" Texte="Chiffres du site" Icone="@Icones.BarChart" />
         }
     </Menu>
     <ChildContent>@Body</ChildContent>

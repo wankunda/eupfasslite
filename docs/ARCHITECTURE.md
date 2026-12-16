@@ -279,7 +279,7 @@ dotnet user-secrets set "PremierAdministrateur:MotDePasse" "UnMotDePasse8"
 ```
 
 En production, les mêmes valeurs vont dans des variables d'environnement (`Jetons__CleSignature`...).
-Le paramétrage complet d'une base vide (rôles types, socle, modèles Excel, mise en route) est décrit dans
+Le paramétrage complet d'une base vide (rôles types, socle, modèles Excel) est décrit dans
 `docs/PARAMETRAGE.md` (lot 7).
 Au démarrage, le serveur applique les migrations, crée le rôle **Administrateur** (toutes les permissions, et
 celles ajoutées plus tard au catalogue) et, si la base n'a **aucun** compte, le premier administrateur.

@@ -30,22 +30,6 @@ public class ParametrageTests
     }
 
     [Fact]
-    public void La_mise_en_route_suit_l_ordre_et_tolere_le_hors_ligne()
-    {
-        var vide = new EtatParametrage(null, null, null, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        var etapes = ReglesMiseEnRoute.Etapes(vide);
-        Assert.False(ReglesMiseEnRoute.Terminee(etapes));
-        Assert.Null(etapes.Single(e => e.Titre == "Comptes").Nombre);                // hors ligne : inconnu
-        Assert.True(etapes.Single(e => e.Titre == "Planning de garde").Faite);      // pas de gardien : rien à planifier
-
-        var plein = new EtatParametrage(4, 6, 3, 1, 2, 1, 5, 20, 5, 30, 2, 0);
-        etapes = ReglesMiseEnRoute.Etapes(plein);
-        Assert.True(ReglesMiseEnRoute.Terminee(etapes));                            // le planning est facultatif
-        Assert.False(etapes.Single(e => e.Titre == "Planning de garde").Faite);
-        Assert.False(ReglesMiseEnRoute.Terminee(ReglesMiseEnRoute.Etapes(plein with { Roles = 1 }))); // seulement « Administrateur »
-    }
-
-    [Fact]
     public async Task Chaque_modele_excel_vide_est_relu_par_l_import_sans_erreur()
     {
         using var serveur = Outils.CreerServeur();
