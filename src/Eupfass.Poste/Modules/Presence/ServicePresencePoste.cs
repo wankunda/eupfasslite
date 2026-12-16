@@ -1,0 +1,138 @@
+using Eupfass.Domaine.Administration;
+using Eupfass.Domaine.Commun;
+using Eupfass.Domaine.Presence;
+using Eupfass.Domaine.Synchro;
+using Eupfass.Poste.Donnees;
+using Eupfass.Poste.Modules.Prestations;
+using Eupfass.Poste.Session;
+using Microsoft.EntityFrameworkCore;
+
+namespace Eupfass.Poste.Modules.Presence;
+
+/// <summary>Une ligne de l'écran « Présences du jour ».</summary>
+public sealed record LignePresence(Agent Agent, string? Succursale, EtatJourAgent Etat, DateTime? Arrivee, DateTime? Depart);
+
+/// <summary>Une ligne du journal : un passage (arrivée + départ) avec le nom de l'agent.</summary>
+public sealed record LigneJournal(PassagePointage Passage, string Agent);
+
+/// <summary>Une journée passée restée sans départ (à compléter ou supprimer par la RH).</summary>
+public sealed record JourneeIncomplete(Guid IdAgent, string Agent, DateOnly Jour, DateTime DerniereArrivee);
+
+/// <summary>
+/// Le module Présence sur le poste (hors ligne). Chaque action : contrôle de la permission, règle du Domaine,
+/// changement dans la base locale, puis mise en file de l'opération (envoyée à la prochaine synchronisation).
+/// </summary>
+public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, TimeProvider horloge)
+{
+    /// <summary>Heure locale du poste : c'est elle qui est notée sur le pointage (même hors ligne).</summary>
+    public DateTime Maintenant => horloge.GetLocalNow().DateTime;
+    public DateOnly Aujourdhui => DateOnly.FromDateTime(Maintenant);
+
+    public bool PeutPointer => session.APermission(CatalogueDroits.Presence.Pointer);
+    public bool PeutCorriger => session.APermission(CatalogueDroits.Presence.CorrigerPointages);
+
+    public Task<List<Succursale>> SuccursalesAsync(CancellationToken ct = default)
+        => db.Succursales.AsNoTracking().Where(s => !s.EstSupprime).OrderBy(s => s.Nom).ToListAsync(ct);
+
+    /// <summary>Les agents actifs et leur état du jour (pas encore arrivé, présent, parti), triés par nom.</summary>
+    public async Task<List<LignePresence>> PresencesDuJourAsync(DateOnly jour, Guid? idSuccursale = null, CancellationToken ct = default)
+    {
+        var agents = await db.Agents.AsNoTracking()
+            .Where(a => !a.EstSupprime && a.EstActif && (idSuccursale == null || a.IdSuccursale == idSuccursale))
+            .ToListAsync(ct);
+        var succursales = await db.Succursales.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Nom, ct);
+        var pointages = (await db.Pointages.AsNoTracking().Where(p => p.Jour == jour && !p.EstSupprime).ToListAsync(ct))
+            .ToLookup(p => p.IdAgent);
+
+        return [.. agents.OrderBy(a => a.NomComplet).Select(a =>
+        {
+            var duJour = pointages[a.Id].ToList();
+            return new LignePresence(a,
+                a.IdSuccursale is { } id && succursales.TryGetValue(id, out var nom) ? nom : null,
+                ReglesPresence.Etat(duJour),
+                duJour.Where(p => p.Type == TypePointage.Entree).Select(p => (DateTime?)p.HeurePoste).Min(),
+                duJour.Where(p => p.Type == TypePointage.Sortie).Select(p => (DateTime?)p.HeurePoste).Max());
+        })];
+    }
+
+    /// <summary>Pointe l'arrivée ou le départ de l'agent, à l'heure du poste.</summary>
+    /// <returns>null si c'est fait, sinon la raison du refus.</returns>
+    public async Task<string?> PointerAsync(Guid idAgent, TypePointage type, string? observation = null, CancellationToken ct = default)
+    {
+        if (!PeutPointer) return "Vous n'avez pas la permission de pointer.";
+        var maintenant = Maintenant;
+        var saisie = new SaisiePointage(Guid.CreateVersion7(), idAgent, type, maintenant, null, observation);
+        var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == idAgent, ct);
+        var duJour = await db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == DateOnly.FromDateTime(maintenant) && !p.EstSupprime).ToListAsync(ct);
+        if (ReglesPresence.RaisonRefusPointage(saisie, agent, ReglesPresence.ADejaUnDepart(duJour, maintenant), maintenant) is { } refus)
+            return refus;
+
+        db.Pointages.Add(ReglesPresence.Creer(saisie, session.Utilisateur!.Id, session.Utilisateur.NomComplet));
+        return await Outils.EnfilerAsync(db, OperationsPresence.Pointer, saisie.IdPointage, saisie, ct, global::Eupfass.Domaine.Commun.Modules.Presence);
+    }
+
+    /// <summary>Le journal des pointages d'une période, regroupés en passages (le plus récent d'abord).</summary>
+    public async Task<List<LigneJournal>> JournalAsync(DateOnly du, DateOnly au, CancellationToken ct = default)
+    {
+        var pointages = await db.Pointages.AsNoTracking().Where(p => p.Jour >= du && p.Jour <= au && !p.EstSupprime).ToListAsync(ct);
+        var noms = await NomsAgentsAsync(ct);
+        return [.. ReglesPresence.Regrouper(pointages).Select(p => new LigneJournal(p, noms.GetValueOrDefault(p.IdAgent, "Agent inconnu")))];
+    }
+
+    /// <summary>Les journées passées (60 derniers jours) dont le dernier pointage est une arrivée.</summary>
+    public async Task<List<JourneeIncomplete>> JourneesIncompletesAsync(CancellationToken ct = default)
+    {
+        var debut = Aujourdhui.AddDays(-60);
+        var pointages = await db.Pointages.AsNoTracking().Where(p => p.Jour >= debut && p.Jour < Aujourdhui && !p.EstSupprime).ToListAsync(ct);
+        var noms = await NomsAgentsAsync(ct);
+        return [.. pointages.GroupBy(p => (p.IdAgent, p.Jour))
+            .Where(g => ReglesPresence.JourneeIncomplete(g))
+            .Select(g => new JourneeIncomplete(g.Key.IdAgent, noms.GetValueOrDefault(g.Key.IdAgent, "Agent inconnu"), g.Key.Jour,
+                g.Where(p => p.Type == TypePointage.Entree).Max(p => p.HeurePoste)))
+            .OrderByDescending(j => j.Jour).ThenBy(j => j.Agent)];
+    }
+
+    /// <returns>null si c'est fait, sinon la raison du refus.</returns>
+    public async Task<string?> CorrigerDepartAsync(Guid idDepart, DateTime? nouvelleHeure, string motif, CancellationToken ct = default)
+    {
+        if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
+        var c = new CorrectionDepart(idDepart, nouvelleHeure, nouvelleHeure is null ? null : Guid.CreateVersion7(), motif);
+        var depart = await db.Pointages.FirstOrDefaultAsync(p => p.Id == idDepart && !p.EstSupprime, ct);
+        var arrivee = depart is null ? null : await db.Pointages
+            .Where(p => p.IdAgent == depart.IdAgent && p.Jour == depart.Jour && p.Type == TypePointage.Entree && !p.EstSupprime)
+            .OrderBy(p => p.HeurePoste).Select(p => (DateTime?)p.HeurePoste).FirstOrDefaultAsync(ct);
+        if (ReglesPresence.RaisonRefusCorrection(c, depart, arrivee, Maintenant) is { } refus) return refus;
+
+        if (ReglesPresence.Appliquer(c, depart!, session.Utilisateur!.Id, session.Utilisateur.NomComplet) is { } nouveau)
+            db.Pointages.Add(nouveau);
+        return await Outils.EnfilerAsync(db, OperationsPresence.CorrigerDepart, idDepart, c, ct, global::Eupfass.Domaine.Commun.Modules.Presence);
+    }
+
+    /// <returns>null si c'est fait, sinon la raison du refus.</returns>
+    public async Task<string?> AjouterDepartOublieAsync(Guid idAgent, DateOnly jour, TimeOnly heure, string motif, CancellationToken ct = default)
+    {
+        if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
+        var a = new AjoutDepartOublie(Guid.CreateVersion7(), idAgent, jour, jour.ToDateTime(heure), motif);
+        var agent = await db.Agents.FirstOrDefaultAsync(x => x.Id == idAgent, ct);
+        var duJour = await db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == jour && !p.EstSupprime).ToListAsync(ct);
+        if (ReglesPresence.RaisonRefusAjout(a, agent, duJour, Maintenant) is { } refus) return refus;
+
+        db.Pointages.Add(ReglesPresence.Creer(a, session.Utilisateur!.Id, session.Utilisateur.NomComplet));
+        return await Outils.EnfilerAsync(db, OperationsPresence.AjouterDepartOublie, a.IdPointage, a, ct, global::Eupfass.Domaine.Commun.Modules.Presence);
+    }
+
+    /// <returns>null si c'est fait, sinon la raison du refus.</returns>
+    public async Task<string?> SupprimerJourneeIncompleteAsync(Guid idAgent, DateOnly jour, string motif, CancellationToken ct = default)
+    {
+        if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
+        var s = new SuppressionIncomplet(idAgent, jour, motif);
+        var duJour = await db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == jour && !p.EstSupprime).ToListAsync(ct);
+        if (ReglesPresence.RaisonRefusSuppression(s, duJour, Maintenant) is { } refus) return refus;
+
+        ReglesPresence.Appliquer(s, duJour, session.Utilisateur!.NomComplet);
+        return await Outils.EnfilerAsync(db, OperationsPresence.SupprimerPointageIncomplet, idAgent, s, ct, global::Eupfass.Domaine.Commun.Modules.Presence);
+    }
+
+    private Task<Dictionary<Guid, string>> NomsAgentsAsync(CancellationToken ct)
+        => db.Agents.AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.NomComplet, ct);
+}

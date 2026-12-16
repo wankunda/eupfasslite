@@ -1,0 +1,112 @@
+@page "/presence/jour"
+@inject ServicePresencePoste Presence
+
+@*
+    Présences du jour (écran « gardien » de la Suite). Décision du 16/12/2026 : c'est l'accueil qui tient le
+    registre. Le compte qui a la permission PRES.Pointer choisit l'agent et clique « Arrivée » ou « Départ » :
+    l'heure notée est celle du poste, même hors ligne. Le gardien est pointé comme les autres agents.
+*@
+
+<h1>Présences du jour</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <select @bind="IdSuccursale" @bind:after="ChargerAsync">
+        <option value="">Toutes les succursales</option>
+        @foreach (var s in _succursales) { <option value="@s.Id">@s.Nom</option> }
+    </select>
+    <input placeholder="Rechercher un agent" @bind="_recherche" @bind:event="oninput" />
+    <select @bind="_filtre">
+        <option value="">Tous les états</option>
+        <option value="@EtatJourAgent.NonArrive">Pas encore arrivés</option>
+        <option value="@EtatJourAgent.Present">Présents</option>
+        <option value="@EtatJourAgent.Parti">Partis</option>
+    </select>
+</div>
+
+@if (_lignes.Count == 0)
+{
+    <p class="discret">Aucun agent actif. Les agents se saisissent dans Administration › Agents.</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Agent</th><th>Fonction</th><th>Succursale</th><th>État</th><th>Arrivée</th><th>Départ</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var l in Filtrees())
+            {
+                <tr>
+                    <td>@l.Agent.NomComplet</td>
+                    <td>@l.Agent.Fonction</td>
+                    <td>@l.Succursale</td>
+                    <td><span class="badge @Couleur(l.Etat)">@Libelle(l.Etat)</span></td>
+                    <td>@l.Arrivee?.ToString("HH:mm")</td>
+                    <td>@l.Depart?.ToString("HH:mm")</td>
+                    <td>
+                        @if (Presence.PeutPointer)
+                        {
+                            @if (l.Etat == EtatJourAgent.NonArrive)
+                            {
+                                <button @onclick="() => PointerAsync(l, TypePointage.Entree)">Arrivée</button>
+                            }
+                            else if (l.Etat == EtatJourAgent.Present)
+                            {
+                                <button class="secondaire" @onclick="() => PointerAsync(l, TypePointage.Sortie)">Départ</button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Succursale> _succursales = [];
+    private List<LignePresence> _lignes = [];
+    private string _recherche = "";
+    private string _filtre = "";
+    private string? _message;
+    private bool _succes;
+
+    // Guid? lié à un <select> : la valeur vide "" donne null (toutes les succursales)
+    private Guid? IdSuccursale { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _succursales = await Presence.SuccursalesAsync();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync() => _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui, IdSuccursale);
+
+    private IEnumerable<LignePresence> Filtrees() => _lignes
+        .Where(l => _filtre == "" || l.Etat.ToString() == _filtre)
+        .Where(l => string.IsNullOrWhiteSpace(_recherche) || l.Agent.NomComplet.Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private async Task PointerAsync(LignePresence l, TypePointage type)
+    {
+        var refus = await Presence.PointerAsync(l.Agent.Id, type);
+        _succes = refus is null;
+        _message = refus ?? $"{(type == TypePointage.Entree ? "Arrivée" : "Départ")} de {l.Agent.NomComplet} notée à {Presence.Maintenant:HH:mm}.";
+        await ChargerAsync();
+    }
+
+    internal static string Libelle(EtatJourAgent e) => e switch
+    {
+        EtatJourAgent.Present => "Présent",
+        EtatJourAgent.Parti => "Parti",
+        _ => "Pas encore arrivé",
+    };
+
+    internal static string Couleur(EtatJourAgent e) => e switch
+    {
+        EtatJourAgent.Present => "vert",
+        EtatJourAgent.Parti => "bleu",
+        _ => "",
+    };
+}

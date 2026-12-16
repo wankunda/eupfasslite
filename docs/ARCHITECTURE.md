@@ -56,9 +56,23 @@ et **garde l'entrée** : pas connecté, retour à la connexion ; pas la permissi
 `Pages/Prestations/_Imports.razor` contient `@layout LayoutAchat`, et toutes les pages de ce dossier l'utilisent.
 Une nouvelle page placée dans le bon dossier a donc le bon layout sans rien écrire.
 
-**Plus de thèmes.** La Suite laissait chaque utilisateur choisir un style (Ardoise, Clinique, Lavande...).
-Lite a un seul style, écrit dans les fichiers `.razor.css` (CSS « isolé » : chaque fichier ne s'applique
-qu'à son composant). Chaque module a seulement sa couleur d'accent (`module-achat`, `module-presence`, `module-admin`).
+**Un thème de la Suite par module (décision du 16/12/2026).** La Suite laissait chaque utilisateur choisir
+un style. Lite reprend les 4 styles de la Suite, mais chaque module a le SIEN, fixé (l'utilisateur ne choisit rien) :
+
+| Écrans | Thème | Allure |
+|---|---|---|
+| Connexion, accueil, synchronisation | Institution | marine et or, IBM Plex Sans |
+| Achat de prestations | Ardoise | gris et bleu, menu blanc, Inter |
+| Présence | Clinique | vert d'eau, menu vert foncé, Plus Jakarta Sans |
+| Administration | Lavande | violet doux, coins arrondis, Manrope |
+
+Comment ça marche :
+- `Eupfass.Ui/wwwroot/themes.css` définit, pour chaque thème, des **jetons** (variables CSS comme
+  `--accent-color`, `--sidebar-bg`, `--radius-md`) avec les valeurs de la Suite (mode clair) ;
+- le layout du module donne le thème au cadre : `<CadreModule Theme="clinique" ...>` pose la classe
+  `theme-clinique` ;
+- les `.razor.css` n'écrivent **jamais** une couleur en dur, seulement `var(--jeton)`. Changer le thème
+  d'un module = changer un mot dans son layout.
 
 **La connexion.** La page ne connaît que l'interface `IAuthentification` (`Eupfass.Poste/Session`).
 La version branchée est `AuthentificationServeur` : voir la section 5 bis. Pour travailler sur les écrans
@@ -458,6 +472,30 @@ But : vérifier auprès des patients eux-mêmes qu'ils ont bien reçu les soins 
 Fichiers : règles dans `Domaine/Prestations/Enquetes/Enquete.cs`, 7 opérations dans
 `Serveur/Modules/Prestations/GestionnairesEnquetes.cs`, service poste `ServiceEnquetesPoste`, écrans
 `Ui/Pages/Prestations/Enquetes/`.
+
+## 5 nonies. La Présence (lot 6)
+
+Mêmes règles que la Suite, avec une différence voulue (décision du 16/12/2026) : **le registre est tenu par
+l'accueil**. Les comptes ne sont pas liés aux agents, donc le compte qui a `PRES.Pointer` choisit l'agent
+dans la liste (le gardien compris) et clique « Arrivée » ou « Départ ». Pas de pointage automatique à la
+connexion, pas de bouton « Je suis arrivé ».
+
+Les pointages (`Domaine/Presence/Pointage.cs`) :
+- **ajout seul** : un pointage n'est jamais modifié. On garde l'heure du POSTE (moment réel, même hors
+  ligne) et l'heure de réception par le serveur (`RecuLe`) ;
+- un agent **parti** ne revient pas le même jour ; un départ après minuit peut compter pour la veille
+  (garde de nuit) ;
+- l'écran regroupe une arrivée et son départ en un **passage** (`ReglesPresence.Regrouper`) ;
+- la RH (`PRES.CorrigerPointages`) peut annuler ou corriger l'heure d'un départ, ajouter le départ oublié
+  d'une journée passée, ou supprimer les pointages d'une journée passée restée sans départ. **Motif
+  obligatoire** : il est écrit dans l'observation avec le nom de la RH. Une correction supprime
+  (logiquement) l'ancien pointage et en ajoute un nouveau.
+
+Le serveur se place à l'heure de Lubumbashi (UTC+2, la plus en avance de la RDC) pour juger « aujourd'hui » :
+il ne refuse jamais un pointage qu'un poste a pu noter honnêtement.
+
+À venir : absences, sorties et visites (partie 2), planning de garde et arbitrage des journées de moins de
+8 heures (partie 3).
 
 ## 6. L'injection de dépendances : un branchement par projet
 

@@ -7,12 +7,12 @@
     Le cadre commun à tous les layouts de module : barre du haut, menu de gauche (facultatif), contenu.
     Il fait aussi le « garde » : pas connecté → page de connexion ; pas la permission → message.
     Chaque module a SON layout (LayoutAchat, LayoutPresence...) qui utilise ce cadre avec son titre,
-    sa couleur et son menu. Plus de thèmes au choix : un seul style, défini dans CadreModule.razor.css.
+    son thème et son menu. Chaque module a UN thème de la Suite, fixé (pas de choix par l'utilisateur).
 *@
 
 @if (Session.EstConnecte && !Session.Utilisateur!.DoitChangerMotDePasse)
 {
-    <div class="cadre @ClasseModule">
+    <div class="cadre theme-@Theme">
         <header class="barre">
             <a class="marque" href="">EUPFASS Lite</a>
             <span class="titre">@Titre</span>
@@ -45,8 +45,11 @@
     /// <summary>Nom du module affiché dans la barre du haut.</summary>
     [Parameter, EditorRequired] public string Titre { get; set; } = "";
 
-    /// <summary>Classe CSS du module (couleur de la barre), ex. « module-achat ».</summary>
-    [Parameter] public string ClasseModule { get; set; } = "";
+    /// <summary>
+    /// Thème de la Suite utilisé par le module : « institution », « ardoise », « clinique » ou « lavande »
+    /// (voir wwwroot/themes.css). Fixé par le layout du module : l'utilisateur ne le choisit pas.
+    /// </summary>
+    [Parameter] public string Theme { get; set; } = "institution";
 
     /// <summary>Permission demandée pour ouvrir le module (null = tout utilisateur connecté).</summary>
     [Parameter] public string? Permission { get; set; }

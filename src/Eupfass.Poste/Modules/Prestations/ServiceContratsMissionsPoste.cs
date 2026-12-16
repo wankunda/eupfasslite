@@ -160,11 +160,12 @@ public sealed class ServiceMissionsPoste(BaseLocale db, SessionPoste session, Ti
 /// <summary>La fin commune de toute action hors ligne : l'opération dans la file, puis un seul SaveChanges.</summary>
 internal static class Outils
 {
-    public static async Task<string?> EnfilerAsync<T>(BaseLocale db, string type, Guid idEntite, T donnees, CancellationToken ct)
+    public static async Task<string?> EnfilerAsync<T>(BaseLocale db, string type, Guid idEntite, T donnees, CancellationToken ct,
+        string module = global::Eupfass.Domaine.Commun.Modules.AchatPrestations)
     {
         db.OperationsEnAttente.Add(new OperationEnAttente
         {
-            Module = global::Eupfass.Domaine.Commun.Modules.AchatPrestations,
+            Module = module,
             TypeOperation = type,
             EntiteId = idEntite,
             DonneesJson = JsonSerializer.Serialize(donnees),

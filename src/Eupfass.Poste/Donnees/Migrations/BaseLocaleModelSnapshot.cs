@@ -164,16 +164,16 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<TimeOnly?>("Arrivee")
-                        .HasColumnType("TEXT");
-
-                    b.Property<TimeOnly?>("Depart")
-                        .HasColumnType("TEXT");
-
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("HeurePoste")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("IdAgent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdSaisiPar")
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly>("Jour")
@@ -181,6 +181,18 @@ namespace Eupfass.Poste.Donnees.Migrations
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("NomSaisiPar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Observation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RecuLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("Version")
                         .HasColumnType("INTEGER");

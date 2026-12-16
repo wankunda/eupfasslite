@@ -1,7 +1,7 @@
 @inherits LayoutComponentBase
 
 @* Layout du module Administration. Les liens n'apparaissent que si l'on a la permission correspondante. *@
-<CadreModule Titre="Administration" ClasseModule="module-admin" Permission="@CatalogueDroits.Admin.Acceder">
+<CadreModule Titre="Administration" Theme="lavande" Permission="@CatalogueDroits.Admin.Acceder">
     <Menu>
         <NavLink href="administration" Match="NavLinkMatch.All">Vue d'ensemble</NavLink>
         @if (Session.APermission(CatalogueDroits.Admin.GererComptes))

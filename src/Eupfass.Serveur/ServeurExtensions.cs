@@ -1,3 +1,4 @@
+using Eupfass.Serveur.Modules.Presence;
 using Eupfass.Domaine.Commun;
 using Eupfass.Domaine.Prestations.Contrats;
 using Eupfass.Domaine.Prestations.Performances;
@@ -74,6 +75,11 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireSaisirIdentite>();
         services.AddScoped<IGestionnaireOperation, GestionnaireSaisirReponses>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
+        // Présence (pointages)
+        services.AddScoped<IGestionnaireOperation, GestionnairePointer>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireCorrigerDepart>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireAjouterDepartOublie>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSupprimerPointageIncomplet>();
 
         // Site public : plaintes déposées sans compte
         services.AddScoped<ServicePlaintesPubliques>();

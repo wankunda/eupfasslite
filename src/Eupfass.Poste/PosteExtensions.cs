@@ -68,6 +68,7 @@ public static class PosteExtensions
         services.AddScoped<ServicePerformancePoste>();
         services.AddScoped<ServicePlaintesPoste>();
         services.AddScoped<ServiceEnquetesPoste>();
+        services.AddScoped<Eupfass.Poste.Modules.Presence.ServicePresencePoste>();
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();

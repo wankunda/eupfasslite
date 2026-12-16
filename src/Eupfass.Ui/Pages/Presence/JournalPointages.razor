@@ -1,0 +1,199 @@
+@page "/presence/pointages"
+@inject ServicePresencePoste Presence
+
+@*
+    Journal des pointages (règle « ajout seul » de la Suite : rien ne s'écrase). Une ligne = un passage
+    (arrivée + départ). La RH (PRES.CorrigerPointages) peut :
+    - annuler, ou corriger l'heure, d'un départ noté par erreur (bouton « Corriger » sur la ligne) ;
+    - compléter une journée passée restée sans départ, ou supprimer ses pointages (encadré du haut).
+    Chaque correction demande un motif ; il est gardé dans l'observation, avec le nom de la RH.
+*@
+
+<h1>Journal des pointages</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+@if (_incompletes.Count > 0)
+{
+    <div class="alerte">
+        <strong>@_incompletes.Count journée(s) passée(s) sans départ.</strong>
+        @if (Presence.PeutCorriger)
+        {
+            <span> Ajoutez le départ oublié, ou supprimez les pointages si l'agent n'aurait pas dû être pointé.</span>
+        }
+    </div>
+    <table>
+        <thead><tr><th>Jour</th><th>Agent</th><th>Dernière arrivée</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var j in _incompletes)
+            {
+                <tr>
+                    <td>@j.Jour.ToString("dd/MM/yyyy")</td>
+                    <td>@j.Agent</td>
+                    <td>@j.DerniereArrivee.ToString("HH:mm")</td>
+                    <td>
+                        @if (Presence.PeutCorriger)
+                        {
+                            <button class="secondaire" @onclick="() => OuvrirIncomplete(j)">Traiter</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_incomplete is not null)
+{
+    <div class="formulaire">
+        <strong>@_incomplete.Agent, @_incomplete.Jour.ToString("dd/MM/yyyy")</strong>
+        <label>Heure du départ oublié <input type="time" @bind="_heure" /></label>
+        <label>Motif (obligatoire) <input @bind="_motif" /></label>
+        <div class="actions">
+            <button @onclick="AjouterDepartAsync">Ajouter le départ</button>
+            <button class="danger" @onclick="SupprimerJourneeAsync">Supprimer les pointages du jour</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+<div class="actions">
+    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
+    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
+    <input placeholder="Rechercher un agent" @bind="_recherche" @bind:event="oninput" />
+</div>
+
+@if (_correction is not null)
+{
+    <div class="formulaire">
+        <strong>Départ de @_correction.Agent le @_correction.Passage.Jour.ToString("dd/MM/yyyy") à @_correction.Passage.Sortie!.HeurePoste.ToString("HH:mm")</strong>
+        <label>Nouvelle heure (vide = annuler le départ) <input type="time" @bind="_nouvelleHeure" /></label>
+        <label>Motif (obligatoire) <input @bind="_motif" /></label>
+        <div class="actions">
+            <button @onclick="CorrigerAsync">@(_nouvelleHeure is null ? "Annuler ce départ" : "Corriger l'heure")</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+<table>
+    <thead><tr><th>Jour</th><th>Agent</th><th>Arrivée</th><th>Départ</th><th>Durée</th><th>Noté par</th><th>Observation</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var l in _journal.Where(l => string.IsNullOrWhiteSpace(_recherche) || l.Agent.Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            var p = l.Passage;
+            <tr>
+                <td>@p.Jour.ToString("dd/MM/yyyy")</td>
+                <td>@l.Agent</td>
+                <td>@p.Entree?.HeurePoste.ToString("HH:mm")</td>
+                <td>
+                    @if (p.Sortie is not null)
+                    {
+                        @p.Sortie.HeurePoste.ToString("HH:mm")
+                        @if (p.DepartLendemain) { <span class="badge"> lendemain</span> }
+                    }
+                    else if (p.DepartManquant) { <span class="badge orange">sans départ</span> }
+                </td>
+                <td>@(p.Duree is { } d ? $"{(int)d.TotalHours} h {d.Minutes:00}" : "")</td>
+                <td>@NotePar(p)</td>
+                <td class="discret">@Observation(p)</td>
+                <td>
+                    @if (Presence.PeutCorriger && p.Sortie is not null)
+                    {
+                        <button class="secondaire" @onclick="() => OuvrirCorrection(l)">Corriger</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<LigneJournal> _journal = [];
+    private List<JourneeIncomplete> _incompletes = [];
+    private DateOnly _du;
+    private DateOnly _au;
+    private string _recherche = "";
+    private string? _message;
+    private bool _succes;
+
+    // Formulaires ouverts (un seul à la fois)
+    private LigneJournal? _correction;
+    private JourneeIncomplete? _incomplete;
+    private TimeOnly? _nouvelleHeure;
+    private TimeOnly _heure = new(16, 0);
+    private string _motif = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _au = Presence.Aujourdhui;
+        _du = _au.AddDays(-7);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _journal = await Presence.JournalAsync(_du, _au);
+        _incompletes = await Presence.JourneesIncompletesAsync();
+    }
+
+    private void OuvrirCorrection(LigneJournal l)
+    {
+        Fermer();
+        _correction = l;
+        _nouvelleHeure = TimeOnly.FromDateTime(l.Passage.Sortie!.HeurePoste);
+    }
+
+    private void OuvrirIncomplete(JourneeIncomplete j)
+    {
+        Fermer();
+        _incomplete = j;
+    }
+
+    private void Fermer()
+    {
+        _correction = null;
+        _incomplete = null;
+        _motif = "";
+    }
+
+    private async Task CorrigerAsync()
+    {
+        var depart = _correction!.Passage.Sortie!;
+        DateTime? heure = _nouvelleHeure is { } h ? DateOnly.FromDateTime(depart.HeurePoste).ToDateTime(h) : null;
+        await TerminerAsync(await Presence.CorrigerDepartAsync(depart.Id, heure, _motif), heure is null ? "Départ annulé." : "Heure du départ corrigée.");
+    }
+
+    private async Task AjouterDepartAsync()
+        => await TerminerAsync(await Presence.AjouterDepartOublieAsync(_incomplete!.IdAgent, _incomplete.Jour, _heure, _motif), "Départ oublié ajouté.");
+
+    private async Task SupprimerJourneeAsync()
+        => await TerminerAsync(await Presence.SupprimerJourneeIncompleteAsync(_incomplete!.IdAgent, _incomplete.Jour, _motif), "Pointages du jour supprimés : la journée compte 0.");
+
+    private async Task TerminerAsync(string? refus, string succes)
+    {
+        _succes = refus is null;
+        _message = refus ?? succes;
+        if (refus is null)
+        {
+            Fermer();
+            await ChargerAsync();
+        }
+    }
+
+    /// <summary>« X » si la même personne a noté l'arrivée et le départ, sinon les deux noms.</summary>
+    private static string? NotePar(PassagePointage p)
+    {
+        var a = p.Entree?.NomSaisiPar;
+        var d = p.Sortie?.NomSaisiPar;
+        if (p.Entree is null) return d;
+        if (p.Sortie is null || a == d) return a;
+        return $"arrivée : {a ?? "—"} · départ : {d ?? "—"}";
+    }
+
+    private static string Observation(PassagePointage p)
+        => string.Join(" · ", new[] { p.Entree?.Observation, p.Sortie?.Observation }.Where(o => !string.IsNullOrWhiteSpace(o)).Distinct());
+}
