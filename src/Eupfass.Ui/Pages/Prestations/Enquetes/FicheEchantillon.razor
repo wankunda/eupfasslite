@@ -1,160 +1,212 @@
 @page "/prestations/enquetes/echantillons/{Id:guid}"
 @inject ServiceEnquetesPoste Enquetes
 @inject DossierFichiers Fichiers
+@inject ToastService Toasts
 
 @*
-    Un échantillon : ses fiches (une par dossier tiré), l'identité de chaque patient, l'impression des fiches,
-    la saisie des réponses, puis la clôture. Les identités sont confidentielles : elles sont effacées
-    (anonymisation) 12 mois après la clôture ; les réponses, le sexe et la tranche d'âge restent pour les résultats.
+    Un échantillon : port de EchantillonEnqueteDetailPage de la Suite (en-tête, cartes « Suivi » et « Fiches à imprimer »,
+    tableau des fiches, correction de l'identité et saisie des réponses dans une carte sous le tableau).
+    Lite : les fiches (une par dossier tiré), l'identité de chaque patient, l'impression, la saisie des réponses, puis
+    la clôture. Les identités sont confidentielles : effacées (anonymisation) 12 mois après la clôture ; les réponses,
+    le sexe et la tranche d'âge restent pour les résultats.
 *@
 
-<p><a href="prestations/enquetes">← Retour aux enquêtes</a></p>
+<FassEnTetePage Titre="@(_d is null ? "Échantillon" : $"Échantillon — {_d.Echantillon.NumFacture}")" Icone="@Icons.Material.Filled.Casino"
+                SousTitre="@(_d is null ? null : $"{_d.Structure} · {_d.Echantillon.Periode} · questionnaire « {_d.Questionnaire.Intitule} »")"
+                RetourHref="prestations/enquetes" RetourTexte="Échantillons" />
 
 @if (_d is null)
 {
-    <p>Échantillon introuvable.</p>
+    <div class="empty-state-card">
+        <div class="empty-state-title">Échantillon introuvable</div>
+        <div class="empty-state-description">Il n'est pas (ou plus) sur ce poste : synchronisez.</div>
+    </div>
     return;
 }
 
-<h1>Échantillon · @_d.Structure · @_d.Echantillon.Periode</h1>
-<p>
-    Facture @_d.Echantillon.NumFacture · questionnaire « @_d.Questionnaire.Intitule » ·
-    @_d.Echantillon.NbTires dossiers tirés sur @_d.Echantillon.NbEligibles validés ·
-    <strong>@ReglesEnquete.Libelle(_d.Echantillon.Statut)</strong>@(_d.Echantillon.EstAnonymise ? " (anonymisé)" : "")
-    @if (_d.Echantillon.Motif is not null) { <span> · motif : @_d.Echantillon.Motif</span> }
-</p>
+@{ var e = _d.Echantillon; }
 
-@if (_message is not null)
+<div class="cartes-chiffres">
+    <FassCarteChiffre Valeur="@($"{e.NbTires} / {e.NbEligibles}")" Libelle="dossiers tirés / validés" Icone="@Icons.Material.Filled.Casino" Ton="TonCarte.Info" />
+    <FassCarteChiffre Valeur="@($"{_d.Fiches.Count(f => f.Statut != StatutFiche.AComplete)} / {_d.Fiches.Count}")" Libelle="fiches prêtes" Icone="@Icons.Material.Filled.Print" Ton="TonCarte.Info" />
+    <FassCarteChiffre Valeur="@($"{_d.Fiches.Count(f => f.Statut == StatutFiche.Repondue)} / {_d.Fiches.Count}")" Libelle="fiches répondues" Icone="@Icons.Material.Filled.Assignment" Ton="TonCarte.Succes" />
+</div>
+
+@if (e.Statut == StatutEchantillon.Annule)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="alert alert-danger mb-md"><Icon IconName="@Icons.Material.Filled.Block" /><p>Échantillon annulé@(string.IsNullOrWhiteSpace(e.Motif) ? "" : $" : {e.Motif}")</p></div>
+}
+else if (e.EstAnonymise)
+{
+    <div class="alert alert-info mb-md"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Échantillon anonymisé : les identités des patients sont effacées, les réponses restent pour les résultats.</p></div>
 }
 
-@if (Enquetes.PeutGerer && !_d.Echantillon.EstAnonymise)
+@if (Enquetes.PeutGerer && !e.EstAnonymise && e.Statut != StatutEchantillon.Annule)
 {
-    <div class="formulaire">
-        @if (_d.Echantillon.Statut == StatutEchantillon.EnCours)
+    <div class="glass-card p-md mb-md">
+        <h3>Suivi de l'échantillon <span class="badge @EchantillonsEnquete.Badge(e.Statut)">@ReglesEnquete.Libelle(e.Statut)</span></h3>
+        @if (e.Statut == StatutEchantillon.EnCours)
         {
-            <label>Enquêteur
-                <select @bind="_idEnqueteur">
-                    <option value="@Guid.Empty">Personne</option>
-                    @foreach (var a in _agents) { <option value="@a.Id">@a.NomComplet</option> }
-                </select>
-            </label>
-            <button class="secondaire" @onclick="AffecterAsync">Confier à cet enquêteur</button>
+            <div class="d-flex gap-sm flex-wrap align-end mb-sm">
+                <FassInputSelect TValue="Guid?" Label="Enquêteur" Placeholder="Personne" HelpText="Agent qui va rencontrer les patients." @bind-Value="_idEnqueteur">
+                    @foreach (var a in _agents)
+                    {
+                        <FassSelectOption Value="@((Guid?)a.Id)">@a.NomComplet</FassSelectOption>
+                    }
+                </FassInputSelect>
+                <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.AssignmentInd" IconSize="16" Disabled="_occupe"
+                            OnClick="AffecterAsync">Confier à cet enquêteur</FassButton>
+            </div>
         }
-        <label>Motif (pour annuler ou rouvrir) <input @bind="_motif" maxlength="250" /></label>
-        <div class="actions">
-            @if (_d.Echantillon.Statut == StatutEchantillon.EnCours)
+        <div class="d-flex gap-sm flex-wrap align-center">
+            <FassInputText style="max-width:420px" placeholder="Motif (obligatoire pour annuler ou rouvrir)" MaxLength="250" @bind-Value="_motif" />
+            @if (e.Statut == StatutEchantillon.EnCours)
             {
-                <button @onclick="() => ChangerAsync(ActionEchantillon.Cloturer)">Clôturer l'échantillon</button>
-                <button class="secondaire" @onclick="() => ChangerAsync(ActionEchantillon.Annuler)">Annuler l'échantillon</button>
+                <FassButton Size="ButtonSize.Small" Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.Done" IconSize="16" Disabled="_occupe"
+                            OnClick="() => ChangerAsync(ActionEchantillon.Cloturer)">Clôturer l'échantillon</FassButton>
+                <FassButton Size="ButtonSize.Small" Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Block" IconSize="16" Disabled="_occupe"
+                            OnClick="() => ChangerAsync(ActionEchantillon.Annuler)">Annuler l'échantillon</FassButton>
             }
-            @if (_d.Echantillon.Statut == StatutEchantillon.Cloture)
+            @if (e.Statut == StatutEchantillon.Cloture)
             {
-                <button class="secondaire" @onclick="() => ChangerAsync(ActionEchantillon.Rouvrir)">Rouvrir</button>
-                <button class="secondaire" @onclick="() => ChangerAsync(ActionEchantillon.Anonymiser)">Effacer les identités (anonymiser)</button>
+                <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Undo" IconSize="16" Disabled="_occupe"
+                            OnClick="() => ChangerAsync(ActionEchantillon.Rouvrir)">Rouvrir</FassButton>
+                <FassButton Size="ButtonSize.Small" Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Delete" IconSize="16" Disabled="_occupe"
+                            OnClick="() => ChangerAsync(ActionEchantillon.Anonymiser)">Effacer les identités (anonymiser)</FassButton>
             }
         </div>
+        @if (e.Statut == StatutEchantillon.Cloture)
+        {
+            <p class="text-muted mt-sm mb-0">Clôturé le @e.DateCloture?.ToString("dd/MM/yyyy") : ses fiches répondues comptent pour la publication des résultats.</p>
+        }
     </div>
 }
 
-<div class="actions">
-    <button class="secondaire" @onclick="ImprimerAsync" disabled="@(!_d.Fiches.Any(f => f.Statut != StatutFiche.AComplete))">Imprimer les fiches prêtes (PDF)</button>
-</div>
+@if (e.Statut != StatutEchantillon.Annule && !e.EstAnonymise)
+{
+    <div class="glass-card p-md mb-md">
+        <h3>Fiches à imprimer</h3>
+        <p class="text-muted">@_d.Fiches.Count(f => f.Statut != StatutFiche.AComplete) fiche(s) prête(s) (identité complète) sur @_d.Fiches.Count. Le PDF est rangé dans « Documents\EUPFASS Lite ».</p>
+        <FassButton Icon="@Icons.Material.Filled.Print" Loading="_occupe" Disabled="@(!_d.Fiches.Any(f => f.Statut != StatutFiche.AComplete))"
+                    OnClick="ImprimerAsync">Imprimer toutes les fiches prêtes</FassButton>
+    </div>
+}
 
-<table>
-    <thead><tr><th>Fiche</th><th>Dossier</th><th>Patient</th><th>Sexe</th><th>Tranche d'âge</th><th>État</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var f in _d.Fiches)
-        {
-            <tr>
-                <td>@f.Numero</td>
-                <td>@f.NumDossier</td>
-                <td>@(f.NomPatient ?? "—")</td>
-                <td>@(f.Sexe ?? "—")</td>
-                <td>@(f.TrancheAge ?? "—")</td>
-                <td>@ReglesEnquete.Libelle(f.Statut)</td>
-                <td>
-                    @if (Enquetes.PeutSaisir && _d.Echantillon.Statut == StatutEchantillon.EnCours && !_d.Echantillon.EstAnonymise)
-                    {
-                        <button class="secondaire" @onclick="() => OuvrirIdentite(f)">Identité</button>
-                        @if (f.Statut != StatutFiche.AComplete)
-                        {
-                            <button class="secondaire" @onclick="() => OuvrirReponses(f)">Réponses</button>
-                        }
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+<FassListePaginee Items="_d.Fiches" Context="page">
+    <div class="glass-table-container">
+        <table class="glass-table">
+            <thead><tr><th>Fiche</th><th>N° dossier</th><th>Patient</th><th>Sexe</th><th>Tranche d'âge</th><th>État</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var f in page)
+                {
+                    <tr>
+                        <td data-label="Fiche">@f.Numero</td>
+                        <td data-label="N° dossier">@f.NumDossier</td>
+                        <td data-label="Patient">@(f.NomPatient ?? "—")</td>
+                        <td data-label="Sexe">@(f.Sexe ?? "—")</td>
+                        <td data-label="Tranche d'âge">@(f.TrancheAge ?? "—")</td>
+                        <td data-label="État"><span class="badge @BadgeFiche(f.Statut)">@ReglesEnquete.Libelle(f.Statut)</span></td>
+                        <td>
+                            @if (Enquetes.PeutSaisir && e.Statut == StatutEchantillon.EnCours && !e.EstAnonymise)
+                            {
+                                <div class="d-flex gap-sm">
+                                    <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Edit" IconSize="16" OnClick="() => OuvrirIdentite(f)">Identité</FassButton>
+                                    @if (f.Statut != StatutFiche.AComplete)
+                                    {
+                                        <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Assignment" IconSize="16" OnClick="() => OuvrirReponses(f)">Réponses</FassButton>
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</FassListePaginee>
 
 @if (_identite is not null)
 {
-    <div class="formulaire">
-        <h2>Identité du patient · fiche @_identite.Numero</h2>
-        <label>Nom complet <input @bind="_identite.Nom" maxlength="100" /></label>
-        <label>Sexe
-            <select @bind="_identite.Sexe">
-                <option value="">Choisir...</option>
-                <option value="M">Homme</option>
-                <option value="F">Femme</option>
-            </select>
-        </label>
-        <label>Date de naissance <input type="date" @bind="_identite.DateNaissance" /></label>
-        <label>ou âge estimé (ans) <input type="number" min="0" max="120" @bind="_identite.Age" /></label>
-        <label>Adresse <input @bind="_identite.Adresse" maxlength="250" /></label>
-        <label>Point de repère <input @bind="_identite.Repere" maxlength="150" /></label>
-        <label>Téléphone <input @bind="_identite.Telephone" maxlength="25" /></label>
-        <div class="actions">
-            <button @onclick="EnregistrerIdentiteAsync">Enregistrer</button>
-            <button class="secondaire" @onclick="() => _identite = null">Fermer</button>
+    <div class="glass-card mt-md p-md">
+        <h3>Identité du patient — fiche @_identite.Numero</h3>
+        <div class="grid grid-2 gap-md">
+            <FassInputText Label="Nom complet" MaxLength="100" @bind-Value="_identite.Nom" />
+            <FassInputSelect TValue="string" Label="Sexe" @bind-Value="_identite.Sexe">
+                <FassSelectOption Value="@("")">—</FassSelectOption>
+                <FassSelectOption Value="@("M")">Masculin</FassSelectOption>
+                <FassSelectOption Value="@("F")">Féminin</FassSelectOption>
+            </FassInputSelect>
+            <FassInputDate TValue="DateTime?" Label="Date de naissance" HelpText="Si elle est inconnue, indiquez l'âge estimé." @bind-Value="_identite.DateNaissance" />
+            <FassInputNumber TValue="int?" Label="Âge estimé (années)" Min="0" Max="120" @bind-Value="_identite.Age" />
+            <FassInputText Label="Adresse" MaxLength="250" @bind-Value="_identite.Adresse" />
+            <FassInputText Label="Point de repère" HelpText="Facultatif." MaxLength="150" @bind-Value="_identite.Repere" />
+            <FassInputText Label="Téléphone" HelpText="Facultatif." MaxLength="25" @bind-Value="_identite.Telephone" />
+        </div>
+        <div class="d-flex gap-sm mt-md">
+            <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerIdentiteAsync">Enregistrer</FassButton>
+            <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="() => _identite = null">Annuler</FassButton>
         </div>
     </div>
 }
 
 @if (_reponses is not null)
 {
-    <div class="formulaire">
-        <h2>Réponses · fiche @_reponses.Fiche.Numero</h2>
-        <label>Date de l'entretien <input type="date" @bind="_reponses.DateReponse" /></label>
-        @foreach (var q in _d.Questions)
+    <div class="glass-card mt-md p-md">
+        <h3>Réponses — fiche @_reponses.Fiche.Numero</h3>
+        <div style="max-width:260px">
+            <FassInputDate TValue="DateTime?" Label="Date de l'entretien" @bind-Value="_reponses.DateReponse" />
+        </div>
+        @for (var i = 0; i < _d.Questions.Count; i++)
         {
+            var q = _d.Questions[i];
             var r = _reponses.Lignes[q.Id];
-            <fieldset>
-                <legend>@q.Libelle@(q.Obligatoire ? " *" : "")</legend>
+            <div class="glass-card p-md mb-sm">
+                <strong>@(i + 1). @q.Libelle</strong>@(q.Obligatoire ? " *" : "")
+                @if (q.Aide is not null) { <div><small class="text-muted">@q.Aide</small></div> }
                 @switch (q.Type)
                 {
                     case TypeQuestion.OuiNon:
-                        <select @bind="r.Texte"><option value="">—</option><option>Oui</option><option>Non</option></select>
+                        <FassInputSelect TValue="string" @bind-Value="r.Texte">
+                            <FassSelectOption Value="@("")">—</FassSelectOption>
+                            <FassSelectOption Value="@("Oui")">Oui</FassSelectOption>
+                            <FassSelectOption Value="@("Non")">Non</FassSelectOption>
+                        </FassInputSelect>
                         break;
                     case TypeQuestion.ChoixUnique:
                     case TypeQuestion.ChoixMultiple:
-                        @for (var i = 0; i < q.LesOptions.Count; i++)
-                        {
-                            var index = i;
-                            <label><input type="checkbox" checked="@r.Choix.Contains(index)" @onchange="e => Cocher(r, q, index, (bool)e.Value!)" /> @q.LesOptions[index]</label>
-                        }
+                        <div class="d-flex flex-wrap gap-md mt-xs">
+                            @for (var j = 0; j < q.LesOptions.Count; j++)
+                            {
+                                var index = j;
+                                <label class="d-flex align-center gap-xs">
+                                    <input type="@(q.Type == TypeQuestion.ChoixUnique ? "radio" : "checkbox")" name="@($"q{q.Id}")" checked="@r.Choix.Contains(index)"
+                                           @onchange="@(ev => Cocher(r, q, index, EstCoche(ev)))" /> @q.LesOptions[index]
+                                </label>
+                            }
+                        </div>
                         break;
                     case TypeQuestion.Echelle:
-                        <label>@q.LibelleMin <input type="number" min="@q.EchelleMin" max="@q.EchelleMax" @bind="r.Texte" /> @q.LibelleMax</label>
+                        <div class="d-flex gap-sm align-center">
+                            <span class="text-muted">@q.LibelleMin</span>
+                            <div style="max-width:140px"><FassInputText Type="number" @bind-Value="r.Texte" /></div>
+                            <span class="text-muted">@q.LibelleMax (de @q.EchelleMin à @q.EchelleMax)</span>
+                        </div>
                         break;
                     case TypeQuestion.Nombre:
-                        <input @bind="r.Texte" inputmode="decimal" />
+                        <div style="max-width:200px"><FassInputText InputMode="decimal" @bind-Value="r.Texte" /></div>
                         break;
                     case TypeQuestion.Date:
-                        <input type="date" value="@r.Texte" @onchange="e => r.Texte = e.Value?.ToString()" />
+                        <div style="max-width:200px"><FassInputText Type="date" @bind-Value="r.Texte" /></div>
                         break;
                     default:
-                        <textarea rows="3" @bind="r.Texte" maxlength="2000"></textarea>
+                        <FassInputTextArea Rows="3" MaxLength="2000" @bind-Value="r.Texte" />
                         break;
                 }
-                @if (q.Aide is not null) { <small>@q.Aide</small> }
-            </fieldset>
+            </div>
         }
-        <div class="actions">
-            <button @onclick="EnregistrerReponsesAsync">Enregistrer les réponses</button>
-            <button class="secondaire" @onclick="() => _reponses = null">Fermer</button>
+        <div class="d-flex gap-sm mt-md">
+            <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerReponsesAsync">Enregistrer les réponses</FassButton>
+            <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="() => _reponses = null">Annuler</FassButton>
         </div>
     </div>
 }
@@ -168,7 +220,7 @@
         public string Numero { get; init; } = "";
         public string? Nom { get; set; }
         public string? Sexe { get; set; }
-        public DateOnly? DateNaissance { get; set; }
+        public DateTime? DateNaissance { get; set; }
         public int? Age { get; set; }
         public string? Adresse { get; set; }
         public string? Repere { get; set; }
@@ -185,18 +237,17 @@
     private sealed class SaisieEnCours
     {
         public required FicheEnquete Fiche { get; init; }
-        public DateOnly? DateReponse { get; set; }
+        public DateTime? DateReponse { get; set; }
         public Dictionary<Guid, LigneReponse> Lignes { get; init; } = [];
     }
 
     private DetailEchantillon? _d;
     private List<Agent> _agents = [];
-    private Guid _idEnqueteur;
+    private Guid? _idEnqueteur;
+    private bool _occupe;
     private string? _motif;
     private Identite? _identite;
     private SaisieEnCours? _reponses;
-    private string? _message;
-    private bool _succes;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -207,21 +258,34 @@
     private async Task ChargerAsync()
     {
         _d = await Enquetes.DetailAsync(Id);
-        _idEnqueteur = _d?.Echantillon.IdEnqueteur ?? Guid.Empty;
+        _idEnqueteur = _d?.Echantillon.IdEnqueteur;
     }
 
     private Task AffecterAsync() => FaireAsync(Enquetes.ChangerEchantillonAsync(new ChangementEchantillon(Id, ActionEchantillon.Affecter,
-        _idEnqueteur == Guid.Empty ? null : _idEnqueteur)), "Enquêteur enregistré.");
+        _idEnqueteur)), "Enquêteur enregistré.");
 
     private Task ChangerAsync(ActionEchantillon action) =>
-        FaireAsync(Enquetes.ChangerEchantillonAsync(new ChangementEchantillon(Id, action, Motif: _motif)), "C'est fait.");
+        FaireAsync(Enquetes.ChangerEchantillonAsync(new ChangementEchantillon(Id, action, Motif: _motif)), action switch
+        {
+            ActionEchantillon.Cloturer => "Échantillon clôturé.",
+            ActionEchantillon.Rouvrir => "Échantillon rouvert.",
+            ActionEchantillon.Annuler => "Échantillon annulé : la facture peut recevoir un nouvel échantillon.",
+            _ => "Identités effacées.",
+        });
+
+    private static string BadgeFiche(StatutFiche s) => s switch
+    {
+        StatutFiche.Repondue => "badge-success",
+        StatutFiche.Complete => "badge-info",
+        _ => "badge-secondary",
+    };
 
     private void OuvrirIdentite(FicheEnquete f)
     {
         _reponses = null;
         _identite = new Identite
         {
-            IdFiche = f.Id, Numero = f.Numero, Nom = f.NomPatient, Sexe = f.Sexe, DateNaissance = f.DateNaissance, Age = f.AgeEstime,
+            IdFiche = f.Id, Numero = f.Numero, Nom = f.NomPatient, Sexe = f.Sexe, DateNaissance = f.DateNaissance?.ToDateTime(TimeOnly.MinValue), Age = f.AgeEstime,
             Adresse = f.Adresse, Repere = f.Repere, Telephone = f.Telephone,
         };
     }
@@ -229,7 +293,7 @@
     private async Task EnregistrerIdentiteAsync()
     {
         var i = _identite!;
-        var s = new SaisieIdentite(i.IdFiche, i.Nom, string.IsNullOrEmpty(i.Sexe) ? null : i.Sexe, i.DateNaissance, i.Age, i.Adresse, i.Repere, i.Telephone);
+        var s = new SaisieIdentite(i.IdFiche, i.Nom, string.IsNullOrEmpty(i.Sexe) ? null : i.Sexe, i.DateNaissance is DateTime n ? DateOnly.FromDateTime(n) : null, i.Age, i.Adresse, i.Repere, i.Telephone);
         if (await FaireAsync(Enquetes.SaisirIdentiteAsync(s), "Identité enregistrée.")) _identite = null;
     }
 
@@ -239,11 +303,14 @@
         var existantes = ReglesEnquete.Reponses(f);
         _reponses = new SaisieEnCours
         {
-            Fiche = f, DateReponse = f.DateReponse,
+            Fiche = f, DateReponse = f.DateReponse?.ToDateTime(TimeOnly.MinValue),
             Lignes = _d!.Questions.ToDictionary(q => q.Id, q => existantes.TryGetValue(q.Id, out var r)
                 ? new LigneReponse { Texte = r.Texte, Choix = r.Choix ?? [] } : new LigneReponse()),
         };
     }
+
+    /// <summary>Une case à cocher envoie true/false ; un bouton radio envoie « on » quand il est choisi.</summary>
+    private static bool EstCoche(ChangeEventArgs ev) => ev.Value is true || ev.Value as string == "on";
 
     /// <summary>Choix unique : cocher une option décoche les autres.</summary>
     private static void Cocher(LigneReponse r, QuestionEnquete q, int index, bool coche)
@@ -255,7 +322,7 @@
     private async Task EnregistrerReponsesAsync()
     {
         var s = new SaisieReponses(_reponses!.Fiche.Id,
-            _reponses.Lignes.ToDictionary(x => x.Key, x => new ReponseFiche(x.Value.Texte, [.. x.Value.Choix])), _reponses.DateReponse);
+            _reponses.Lignes.ToDictionary(x => x.Key, x => new ReponseFiche(x.Value.Texte, [.. x.Value.Choix])), _reponses.DateReponse is DateTime dr ? DateOnly.FromDateTime(dr) : null);
         if (await FaireAsync(Enquetes.SaisirReponsesAsync(s), "Réponses enregistrées.")) _reponses = null;
     }
 
@@ -263,13 +330,16 @@
     {
         var pdf = PdfFichesEnquete.Generer(_d!, _d!.Fiches.Where(f => f.Statut != StatutFiche.AComplete));
         var chemin = await Fichiers.EnregistrerAsync($"Fiches enquete {_d.Echantillon.NumFacture}.pdf", pdf);
-        (_message, _succes) = ($"Fiches enregistrées : {chemin}", true);
+        Toasts.ShowSuccess($"Fiches enregistrées : {chemin}", "Impression");
     }
 
     private async Task<bool> FaireAsync(Task<string?> action, string reussite)
     {
+        _occupe = true;
         var refus = await action;
-        (_message, _succes) = (refus ?? reussite, refus is null);
+        _occupe = false;
+        if (refus is not null) Toasts.ShowWarning(refus, "Échantillon");
+        else Toasts.ShowSuccess(reussite, "Échantillon");
         await ChargerAsync();
         return refus is null;
     }

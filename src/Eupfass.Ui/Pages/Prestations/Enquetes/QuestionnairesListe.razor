@@ -1,0 +1,68 @@
+@page "/prestations/enquetes/questionnaires"
+@inject ServiceEnquetesPoste Enquetes
+@inject NavigationManager Navigation
+
+@*
+    Les questionnaires d'enquête : port de QuestionnairesPage de la Suite (en-tête avec « Nouveau questionnaire » et
+    « Créer un questionnaire exemple », tableau paginé ; un clic ouvre l'éditeur). Tout se fait hors ligne.
+*@
+
+<FassEnTetePage Titre="Questionnaires d'enquête" Icone="@Icons.Material.Filled.Quiz" SousTitre="Questions posées aux patients lors de l'enquête communautaire"
+                RetourHref="prestations/enquetes" RetourTexte="Enquêtes">
+    <Actions>
+        @if (Enquetes.PeutGerer)
+        {
+            <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.AutoAwesome" IconSize="16"
+                        Href="prestations/enquetes/questionnaires/nouveau?exemple=1">Créer un questionnaire exemple</FassButton>
+            <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16"
+                        Href="prestations/enquetes/questionnaires/nouveau">Nouveau questionnaire</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
+
+@if (_liste is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (_liste.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Quiz" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucun questionnaire</div>
+        <div class="empty-state-description">Créez un questionnaire, ou partez du questionnaire exemple, puis modifiez-le.</div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="_liste" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Intitulé</th><th>Questions</th><th>Statut</th><th>Sur le site</th></tr></thead>
+                <tbody>
+                    @foreach (var q in page)
+                    {
+                        <tr style="cursor:pointer" @onclick="@(() => Navigation.NavigateTo($"prestations/enquetes/questionnaires/{q.Id}"))">
+                            <td data-label="Intitulé"><strong>@q.Intitule</strong></td>
+                            <td data-label="Questions">@ReglesQuestionnaire.Questions(q).Count</td>
+                            <td data-label="Statut"><span class="badge @Badge(q.Statut)">@ReglesQuestionnaire.Libelle(q.Statut)</span></td>
+                            <td data-label="Sur le site">@(q.ResultatsPublics ? "Résultats publiés" : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
+
+@code {
+    private List<Questionnaire>? _liste;
+
+    protected override async Task OnInitializedAsync() => _liste = await Enquetes.ListerQuestionnairesAsync();
+
+    public static string Badge(StatutQuestionnaire statut) => statut switch
+    {
+        StatutQuestionnaire.Publie => "badge-success",
+        StatutQuestionnaire.Archive => "badge-secondary",
+        _ => "badge-warning",
+    };
+}

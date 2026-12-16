@@ -1,95 +1,134 @@
 @page "/prestations/enquetes/resultats"
 @inject ServiceEnquetesPoste Enquetes
+@inject ToastService Toasts
 
 @*
-    Dépouillement d'un questionnaire : toutes les fiches répondues des échantillons non annulés (textes libres compris).
-    La publication sur le site ne montre que les échantillons CLÔTURÉS, jamais les textes libres, et seulement à partir
-    de 10 fiches répondues : sous ce seuil, un résultat pourrait désigner un patient.
+    Dépouillement d'un questionnaire : port de ResultatsEnquetePage de la Suite (choix du questionnaire, bandeau de
+    publication, une carte par question avec des barres). Lite : calculé sur le poste, hors ligne.
+    Toutes les fiches répondues des échantillons non annulés comptent ici (textes libres compris). La publication sur
+    le site ne montre que les échantillons CLÔTURÉS, jamais les textes libres, et seulement à partir de 10 fiches.
 *@
 
-<p><a href="prestations/enquetes">← Retour aux enquêtes</a></p>
-<h1>Résultats des enquêtes</h1>
+<FassEnTetePage Titre="Résultats de l'enquête" Icone="@Icons.Material.Filled.BarChart" SousTitre="Réponses saisies, sans identité des patients"
+                RetourHref="prestations/enquetes" RetourTexte="Enquêtes" />
 
-@if (_message is not null)
+@if (_questionnaires is null)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
 }
-
-<label>Questionnaire
-    <select value="@_idQuestionnaire" @onchange="ChoisirAsync">
-        <option value="@Guid.Empty">Choisir...</option>
-        @foreach (var q in _questionnaires.Where(q => q.Statut != StatutQuestionnaire.Brouillon))
-        {
-            <option value="@q.Id">@q.Intitule (@ReglesQuestionnaire.Libelle(q.Statut))</option>
-        }
-    </select>
-</label>
-
-@if (_resultats is { } r)
+else if (_questionnaires.Count == 0)
 {
-    <p>
-        <strong>@r.Resultats.NbFiches</strong> fiche(s) répondue(s) dans @r.Resultats.NbEchantillons échantillon(s) ·
-        <strong>@r.NbPubliables</strong> comptent pour le site (échantillons clôturés, il en faut @ReglesEnquete.SeuilPublication).
-        Sur le site : <strong>@(r.Resultats.Questionnaire.ResultatsPublics ? "publiés" : "non publiés")</strong>.
-    </p>
-    @if (Enquetes.PeutPublier)
-    {
-        <div class="actions">
-            @if (r.Resultats.Questionnaire.ResultatsPublics)
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.BarChart" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Rien à dépouiller</div>
+        <div class="empty-state-description">Aucun questionnaire n'a encore été publié.</div>
+    </div>
+}
+else
+{
+    <div style="max-width:520px">
+        <FassInputSelect TValue="Guid?" Label="Questionnaire" Placeholder="Choisir un questionnaire" @bind-Value="_idQuestionnaire" @bind-Value:after="ChargerAsync">
+            @foreach (var q in _questionnaires)
             {
-                <button class="secondaire" @onclick="() => PublierAsync(false)">Retirer du site</button>
+                <FassSelectOption Value="@((Guid?)q.Id)">@q.Intitule (@ReglesQuestionnaire.Libelle(q.Statut))</FassSelectOption>
             }
-            else
+        </FassInputSelect>
+    </div>
+
+    @if (_resultats is { } r)
+    {
+        <div class="cartes-chiffres mt-md">
+            <FassCarteChiffre Valeur="@r.Resultats.NbFiches.ToString()" Libelle="fiche(s) répondue(s)" Icone="@Icons.Material.Filled.Assignment" Ton="TonCarte.Info" />
+            <FassCarteChiffre Valeur="@r.Resultats.NbEchantillons.ToString()" Libelle="échantillon(s)" Icone="@Icons.Material.Filled.Casino" Ton="TonCarte.Info" />
+            <FassCarteChiffre Valeur="@r.Resultats.ParSexe[0].Nombre.ToString()" Libelle="Hommes" Icone="@Icons.Material.Filled.Person" Ton="TonCarte.Info" />
+            <FassCarteChiffre Valeur="@r.Resultats.ParSexe[1].Nombre.ToString()" Libelle="Femmes" Icone="@Icons.Material.Filled.Person" Ton="TonCarte.Info" />
+        </div>
+        @if (r.Resultats.ParTranche.Any(t => t.Nombre > 0))
+        {
+            <p class="text-muted">Tranches d'âge : @string.Join(" · ", r.Resultats.ParTranche.Select(t => $"{t.Libelle} : {t.Nombre}"))</p>
+        }
+
+        <div class="alert @(r.Resultats.Questionnaire.ResultatsPublics ? "alert-success" : "alert-info") mb-md">
+            <Icon IconName="@Icons.Material.Filled.Public" />
+            <p>
+                @if (r.Resultats.Questionnaire.ResultatsPublics)
+                {
+                    <span>Ces résultats sont <strong>publiés sur le site</strong> (échantillons clôturés seulement, sans identité ni texte libre).</span>
+                }
+                else
+                {
+                    <span>Non publié sur le site. Publication possible quand au moins @ReglesEnquete.SeuilPublication fiches répondues sont dans des échantillons <strong>clôturés</strong> (@r.NbPubliables actuellement).</span>
+                }
+            </p>
+            @if (Enquetes.PeutPublier)
             {
-                <button @onclick="() => PublierAsync(true)" disabled="@(r.NbPubliables < ReglesEnquete.SeuilPublication)">Publier sur le site</button>
+                <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Loading="_occupe"
+                            Disabled="@(!r.Resultats.Questionnaire.ResultatsPublics && r.NbPubliables < ReglesEnquete.SeuilPublication)"
+                            OnClick="() => PublierAsync(!r.Resultats.Questionnaire.ResultatsPublics)">@(r.Resultats.Questionnaire.ResultatsPublics ? "Retirer du site" : "Publier sur le site")</FassButton>
             }
         </div>
-    }
 
-    <p>Hommes : @r.Resultats.ParSexe[0].Nombre · Femmes : @r.Resultats.ParSexe[1].Nombre ·
-        @string.Join(" · ", r.Resultats.ParTranche.Select(t => $"{t.Libelle} : {t.Nombre}"))</p>
-
-    @foreach (var q in r.Resultats.Questions)
-    {
-        <h3>@q.Question.Libelle</h3>
-        <p>@q.NbReponses réponse(s) sur @q.NbFiches fiche(s)@(q.Moyenne is { } m ? $" · moyenne {m}" : "")@(q.Minimum is { } mi ? $" · de {mi} à {q.Maximum}" : "")</p>
-        @if (q.Repartition.Count > 0)
+        @for (var i = 0; i < r.Resultats.Questions.Count; i++)
         {
-            <table>
-                <tbody>
+            var q = r.Resultats.Questions[i];
+            <div class="glass-card p-md mb-sm">
+                <strong>@(i + 1). @q.Question.Libelle</strong>
+                <div class="text-muted">@ReglesQuestionnaire.Libelle(q.Question.Type) · @q.NbReponses réponse(s) sur @q.NbFiches fiche(s)</div>
+                @if (q.Repartition.Count > 0)
+                {
+                    var max = Math.Max(1, q.Repartition.Max(c => c.Nombre));
                     @foreach (var c in q.Repartition)
                     {
-                        <tr><td>@c.Libelle</td><td>@c.Nombre</td><td>@(q.NbReponses == 0 ? "—" : $"{Math.Round(100m * c.Nombre / q.NbReponses)} %")</td></tr>
+                        <div class="d-flex gap-sm align-center">
+                            <span style="min-width:12rem">@c.Libelle</span>
+                            <div style="flex:1;background:var(--surface-2, #eee);border-radius:4px;height:0.9rem">
+                                <div style="width:@(c.Nombre * 100 / max)%;height:100%;background:var(--accent, #1f3a5f);border-radius:4px"></div>
+                            </div>
+                            <strong style="min-width:3rem;text-align:right">@c.Nombre</strong>
+                            <span class="text-muted" style="min-width:3rem;text-align:right">@(q.NbReponses == 0 ? "—" : $"{Math.Round(100m * c.Nombre / q.NbReponses)} %")</span>
+                        </div>
                     }
-                </tbody>
-            </table>
-        }
-        @if (q.Textes.Count > 0)
-        {
-            <ul>@foreach (var t in q.Textes) { <li>@t</li> }</ul>
+                }
+                @if (q.Moyenne is { } moyenne)
+                {
+                    <div>Moyenne : <strong>@moyenne.ToString("0.##")</strong>@(q.Minimum is { } mi ? $" (de {mi:0.##} à {q.Maximum:0.##})" : "")</div>
+                }
+                @if (q.Textes.Count > 0)
+                {
+                    <ul class="mt-sm">
+                        @foreach (var t in q.Textes) { <li>@t</li> }
+                    </ul>
+                }
+            </div>
         }
     }
 }
 
 @code {
-    private List<Questionnaire> _questionnaires = [];
-    private Guid _idQuestionnaire;
+    private List<Questionnaire>? _questionnaires;
+    private Guid? _idQuestionnaire;
     private (ResultatsQuestionnaire Resultats, int NbPubliables)? _resultats;
-    private string? _message;
-    private bool _succes;
+    private bool _occupe;
 
-    protected override async Task OnInitializedAsync() => _questionnaires = await Enquetes.ListerQuestionnairesAsync();
-
-    private async Task ChoisirAsync(ChangeEventArgs e)
+    protected override async Task OnInitializedAsync()
     {
-        _idQuestionnaire = Guid.TryParse(e.Value?.ToString(), out var id) ? id : Guid.Empty;
-        _resultats = _idQuestionnaire == Guid.Empty ? null : await Enquetes.ResultatsAsync(_idQuestionnaire);
+        _questionnaires = (await Enquetes.ListerQuestionnairesAsync()).Where(q => q.Statut != StatutQuestionnaire.Brouillon).ToList();
+        if (_questionnaires.Count == 1)
+        {
+            _idQuestionnaire = _questionnaires[0].Id;
+            await ChargerAsync();
+        }
     }
+
+    private async Task ChargerAsync() => _resultats = _idQuestionnaire is Guid id ? await Enquetes.ResultatsAsync(id) : null;
 
     private async Task PublierAsync(bool publier)
     {
-        var refus = await Enquetes.PublierResultatsAsync(new PublicationResultats(_idQuestionnaire, publier));
-        (_message, _succes) = (refus ?? (publier ? "Résultats publiés : ils apparaissent sur le site après la synchronisation." : "Résultats retirés du site."), refus is null);
-        _resultats = await Enquetes.ResultatsAsync(_idQuestionnaire);
+        _occupe = true;
+        var refus = await Enquetes.PublierResultatsAsync(new PublicationResultats(_idQuestionnaire!.Value, publier));
+        _occupe = false;
+        if (refus is not null) Toasts.ShowWarning(refus, "Publication");
+        else Toasts.ShowSuccess(publier ? "Résultats publiés : ils apparaissent sur le site après la synchronisation." : "Résultats retirés du site.", "Publication");
+        await ChargerAsync();
     }
 }
