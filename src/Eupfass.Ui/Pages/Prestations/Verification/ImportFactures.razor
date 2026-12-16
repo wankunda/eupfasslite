@@ -1,122 +1,253 @@
 @page "/prestations/verification/import"
+@using System.Globalization
 @inject ImportFacturesPoste Import
 @inject DossierFichiers Fichiers
 @inject SessionPoste Session
 @inject ServiceSoclePoste Socle
+@inject ToastService Toasts
 
 @*
-    1) Fabriquer le modèle Excel d'une structure pour un mois (la liste des services vient de ses tarifs).
-    2) Importer le fichier rempli : lecture et contrôle d'abord, puis confirmation.
+    Modèle et import des factures : port de l'écran ImportPage de la Suite.
+    1) Fabriquer le modèle Excel d'une structure pour un mois (Lite : sur le poste, la liste des services vient des tarifs du contrat).
+    2) Importer le fichier rempli : il est d'abord contrôlé (rien n'est écrit), puis « Importer » crée la facture (tout ou rien).
     Tout fonctionne hors ligne ; le serveur refait le contrôle à la synchronisation.
 *@
 
-<h1>Import des factures</h1>
+<FassEnTetePage Titre="Modèle et import des factures" Icone="@Icons.Material.Filled.UploadFile"
+                SousTitre="Le fichier Excel envoyé à la structure, puis rempli par elle" RetourHref="prestations/verification" RetourTexte="Factures" />
 
 @if (!Session.APermission(CatalogueDroits.Achat.ImporterFactures))
 {
-    <p class="alerte">Vous n'avez pas la permission d'importer des factures.</p>
+    <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez pas la permission d'importer des factures.</p></div>
     return;
 }
 
-@if (_message is not null)
+@* ----- 1. Modèle vierge ----- *@
+<div class="glass-panel mb-md">
+    <h4>1. Modèle de facture à envoyer à la structure</h4>
+    <p class="text-muted">
+        Fichier Excel à trois feuilles : Accueil (structure, mois), Liste des patients (le service se choisit
+        dans une liste, TP et TM se remplissent tout seuls) et Paramètre (tarifs du contrat, protégés).
+    </p>
+    <div class="d-flex gap-sm align-end flex-wrap">
+        <FassInputSelect TValue="Guid?" Label="Structure" style="min-width:280px" Placeholder="Choisir la structure…"
+                         @bind-Value="_idStructure" @bind-Value:after="StructureChoisieAsync">
+            @foreach (var s in _structures)
+            {
+                <FassSelectOption Value="@((Guid?)s.Id)">@s.Nom</FassSelectOption>
+            }
+        </FassInputSelect>
+        <FassInputSelect TValue="Guid?" Label="Contrat" style="min-width:200px" Placeholder="Choisir le contrat…" @bind-Value="_idContrat"
+                         Disabled="@(_contrats.Count == 0)">
+            @foreach (var c in _contrats)
+            {
+                <FassSelectOption Value="@((Guid?)c.Id)">@c.Numero</FassSelectOption>
+            }
+        </FassInputSelect>
+        <FassInputSelect TValue="string" Label="Mois déclaré" style="min-width:180px" @bind-Value="_moisChoisi">
+            @foreach (var (valeur, libelle) in _mois)
+            {
+                <FassSelectOption Value="@valeur">@libelle</FassSelectOption>
+            }
+        </FassInputSelect>
+        <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Download" IconSize="16"
+                    Disabled="@(_fabrication || _idContrat is null)" Loading="_fabrication"
+                    OnClick="FabriquerAsync">Générer le modèle</FassButton>
+    </div>
+    @if (_idStructure is not null && _contrats.Count == 0)
+    {
+        <p class="text-muted mt-sm mb-0">Cette structure n'a pas de contrat « achat de prestations » : ajoutez-le dans Référentiel › Contrats et tarifs.</p>
+    }
+    @if (_cheminModele is not null)
+    {
+        <p class="text-muted mt-sm mb-0">Modèle enregistré : @_cheminModele</p>
+    }
+</div>
+
+@* ----- 2. Import du fichier rempli ----- *@
+<div class="glass-panel mb-md">
+    <h4>2. Importer le fichier rempli</h4>
+    <p class="text-muted">
+        Le fichier est d'abord contrôlé, sans rien enregistrer. S'il n'y a aucune erreur, le bouton « Importer » crée
+        la facture (état « Normal », confiée à personne). Une seule ligne en erreur et rien n'est importé.
+        Une seule facture par structure et par mois.
+    </p>
+    <div class="d-flex flex-wrap align-center gap-sm">
+        @* InputFile est caché dans un bouton : le clic sur l'étiquette ouvre la fenêtre « Ouvrir » *@
+        <label class="btn btn-secondary btn-sm @(_occupe ? "disabled" : "")" style="cursor:pointer">
+            Choisir le fichier Excel...
+            <InputFile OnChange="LireAsync" accept=".xlsx" style="display:none" disabled="@_occupe" />
+        </label>
+        @if (_nomFichier is not null)
+        {
+            <span class="text-muted">@_nomFichier</span>
+        }
+    </div>
+</div>
+
+@if (_occupe)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
 }
-
-<h2>1. Préparer le modèle à envoyer à la structure</h2>
-<div class="formulaire">
-    <label>Structure
-        <select value="@_idStructure" @onchange="ChoisirStructureAsync">
-            <option value="">(choisir)</option>
-            @foreach (var s in _structures) { <option value="@s.Id">@s.Nom</option> }
-        </select>
-    </label>
-    <label>Contrat
-        <select @bind="_idContrat">
-            <option value="@Guid.Empty">(choisir)</option>
-            @foreach (var c in _contrats) { <option value="@c.Id">@c.Numero</option> }
-        </select>
-    </label>
-    <label>Mois déclaré <input type="month" @bind="_mois" /></label>
-    <div class="actions"><button @onclick="FabriquerAsync" disabled="@(_idContrat == Guid.Empty)">Fabriquer le modèle Excel</button></div>
-</div>
-
-<h2>2. Importer un fichier rempli</h2>
-<div class="formulaire">
-    @* InputFile : le sélecteur de fichier de Blazor. On lit le fichier dans OnChange. *@
-    <InputFile OnChange="LireAsync" accept=".xlsx" />
-</div>
 
 @if (_rapport is not null)
 {
-    <p>
-        @(_rapport.Structure ?? "Structure inconnue") · @(_rapport.Periode ?? "mois inconnu") ·
-        @_rapport.LignesLues ligne(s) lue(s)
-        @if (_rapport.Enregistrable) { <span> · total TP @_rapport.TotalTp.ToString("N2")</span> }
-    </p>
+    <div class="glass-panel">
+        <h4>Rapport @(_nomFichier is null ? "" : $"— {_nomFichier}")</h4>
+        <div class="alert @ClasseRapport mb-sm">
+            <p>@MessageRapport</p>
+        </div>
+        <div class="d-flex gap-md flex-wrap mb-sm">
+            <span>Structure : <strong>@(_rapport.Structure ?? "—")</strong></span>
+            <span>Mois : <strong>@(_rapport.Periode ?? "—")</strong></span>
+            <span>Dossiers lus : <strong>@_rapport.LignesLues</strong></span>
+            <span>Lignes en erreur : <strong>@_rapport.Rejets.Count</strong></span>
+            <span>Total TP : <strong>@_rapport.TotalTp.ToString("#,##0.##", CultureInfo.GetCultureInfo("fr-FR"))</strong></span>
+        </div>
 
-    @foreach (var erreur in _rapport.Erreurs) { <p class="alerte">@erreur</p> }
+        @foreach (var erreur in _rapport.Erreurs)
+        {
+            <p class="text-danger mb-xs">• @erreur</p>
+        }
 
-    @if (_rapport.Rejets.Count > 0)
-    {
-        <table>
-            <thead><tr><th>Ligne Excel</th><th>Dossier</th><th>Problème</th></tr></thead>
-            <tbody>
-                @foreach (var r in _rapport.Rejets)
-                {
-                    <tr><td>@r.NumeroLigne</td><td>@r.NumDossier</td><td>@r.Raison</td></tr>
-                }
-            </tbody>
-        </table>
-    }
+        @if (_rapport.Rejets.Count > 0)
+        {
+            <h5 class="mt-sm">Erreurs à corriger dans le fichier</h5>
+            <FassListePaginee Items="_rapport.Rejets" Context="lignesPage">
+                <div class="glass-table-container mt-xs">
+                    <table class="glass-table">
+                        <thead><tr><th>Ligne Excel</th><th>N° dossier</th><th>Erreur</th></tr></thead>
+                        <tbody>
+                            @foreach (var l in lignesPage)
+                            {
+                                <tr><td>@l.NumeroLigne</td><td>@l.NumDossier</td><td>@l.Raison</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </FassListePaginee>
+        }
 
-    @if (_rapport.Enregistrable)
-    {
-        <button @onclick="ConfirmerAsync">Importer cette facture (@_rapport.LignesLues dossiers)</button>
-    }
+        @if (_rapport.Enregistrable && _idImportee is null)
+        {
+            <FassButton Size="ButtonSize.Small" Class="mt-md" Icon="@Icons.Material.Filled.UploadFile" IconSize="16"
+                        Disabled="_occupe" OnClick="ImporterAsync">Importer la facture (@_rapport.LignesLues dossiers)</FassButton>
+        }
+        @if (_idImportee is Guid id)
+        {
+            <FassButton Size="ButtonSize.Small" Class="mt-md" Href="@($"prestations/factures/{id}")">Voir la facture importée</FassButton>
+        }
+    </div>
 }
 
 @code {
+    private const long TailleMaximale = 20 * 1024 * 1024; // 20 Mo
+
+    // Modèle vierge
     private List<Structure> _structures = [];
     private List<Eupfass.Domaine.Prestations.Contrats.Contrat> _contrats = [];
     private Guid? _idStructure;
-    private Guid _idContrat;
-    private DateTime _mois = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private Guid? _idContrat;
+    private List<(string Valeur, string Libelle)> _mois = [];
+    private string? _moisChoisi;
+    private bool _fabrication;
+    private string? _cheminModele;
+
+    // Import
+    private bool _occupe;
     private RapportImportFacture? _rapport;
-    private string? _message;
-    private bool _succes;
+    private string? _nomFichier;
+    private Guid? _idImportee;
 
-    protected override async Task OnInitializedAsync() => _structures = await Socle.ListerAsync<Structure>();
+    private string ClasseRapport => _idImportee is not null ? "alert-success" : _rapport?.Enregistrable == true ? "alert-info" : "alert-danger";
 
-    private async Task ChoisirStructureAsync(ChangeEventArgs e)
+    private string MessageRapport => _idImportee is not null
+        ? "Facture importée sur ce poste. Le chef de cellule peut maintenant l'affecter à un vérificateur."
+        : _rapport?.Enregistrable == true
+            ? "Le fichier est correct : vous pouvez importer la facture."
+            : "Le fichier contient des erreurs : corrigez-les dans Excel puis choisissez-le à nouveau. Rien n'a été importé.";
+
+    protected override async Task OnInitializedAsync()
     {
-        _idStructure = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
-        _contrats = _idStructure is { } s ? await Import.ContratsAsync(s) : [];
-        _idContrat = _contrats.Count == 1 ? _contrats[0].Id : Guid.Empty; // un seul contrat : choisi d'office
+        _structures = (await Socle.ListerAsync<Structure>()).OrderBy(s => s.Nom).ToList();
+        // Le mois dernier par défaut (on déclare le mois écoulé), et les 12 mois précédents
+        var fr = CultureInfo.GetCultureInfo("fr-FR");
+        var debut = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        _mois = Enumerable.Range(-1, 14)
+            .Select(i => debut.AddMonths(-i))
+            .Select(m => (m.ToString("yyyy-MM", CultureInfo.InvariantCulture), fr.TextInfo.ToTitleCase(m.ToString("MMMM yyyy", fr))))
+            .ToList();
+        _moisChoisi = _mois[2].Valeur; // le mois dernier (la liste commence au mois prochain)
     }
 
+    private async Task StructureChoisieAsync()
+    {
+        _contrats = _idStructure is Guid s ? await Import.ContratsAsync(s) : [];
+        _idContrat = _contrats.Count == 1 ? _contrats[0].Id : null; // un seul contrat : choisi d'office
+    }
+
+    /// <summary>Fabrique le modèle sur le poste et le range dans « Documents\EUPFASS Lite ».</summary>
     private async Task FabriquerAsync()
     {
-        var (nom, contenu, refus) = await Import.FabriquerModeleAsync(_idContrat, _mois.ToString("yyyy-MM"));
-        if (refus is not null) { (_message, _succes) = (refus, false); return; }
-        var chemin = await Fichiers.EnregistrerAsync(nom!, contenu!);
-        (_message, _succes) = ($"Modèle enregistré : {chemin}", true);
+        if (_idContrat is not Guid idContrat || _moisChoisi is null) return;
+        _fabrication = true;
+        try
+        {
+            var (nom, contenu, refus) = await Import.FabriquerModeleAsync(idContrat, _moisChoisi);
+            if (refus is not null)
+            {
+                Toasts.ShowWarning(refus, "Modèle de facture");
+                return;
+            }
+            _cheminModele = await Fichiers.EnregistrerAsync(nom!, contenu!);
+            Toasts.ShowSuccess($"Modèle enregistré : {nom}", "Modèle de facture");
+        }
+        catch (IOException)
+        {
+            Toasts.ShowError("Impossible d'écrire le fichier : fermez-le dans Excel s'il est ouvert, puis réessayez.", "Modèle de facture");
+        }
+        finally
+        {
+            _fabrication = false;
+        }
     }
 
+    /// <summary>Fichier choisi : on le lit et on le contrôle tout de suite (rien n'est enregistré).</summary>
     private async Task LireAsync(InputFileChangeEventArgs e)
     {
-        _message = null;
-        // ClosedXML a besoin d'un flux « rembobinable » : on copie le fichier en mémoire (20 Mo maximum)
-        using var memoire = new MemoryStream();
-        await e.File.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024).CopyToAsync(memoire);
-        memoire.Position = 0;
-        _rapport = await Import.LireAsync(memoire);
+        if (e.File.Size > TailleMaximale)
+        {
+            Toasts.ShowError("Le fichier dépasse 20 Mo.", "Import");
+            return;
+        }
+        _occupe = true;
+        (_rapport, _idImportee, _nomFichier) = (null, null, e.File.Name);
+        try
+        {
+            // ClosedXML a besoin d'un flux « rembobinable » : on copie le fichier en mémoire
+            using var memoire = new MemoryStream();
+            await e.File.OpenReadStream(maxAllowedSize: TailleMaximale).CopyToAsync(memoire);
+            memoire.Position = 0;
+            _rapport = await Import.LireAsync(memoire);
+        }
+        finally
+        {
+            _occupe = false;
+        }
     }
 
-    private async Task ConfirmerAsync()
+    private async Task ImporterAsync()
     {
-        var refus = await Import.EnregistrerAsync(_rapport!.Donnees!);
-        (_message, _succes) = (refus ?? "Facture importée sur ce poste. Le chef de cellule peut maintenant l'affecter.", refus is null);
-        if (refus is null) _rapport = null;
+        if (_rapport?.Donnees is not { } donnees) return;
+        _occupe = true;
+        var refus = await Import.EnregistrerAsync(donnees);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Import");
+            return;
+        }
+        _idImportee = donnees.IdFacture;
+        Toasts.ShowSuccess($"Facture importée ({donnees.Lignes.Count} dossiers).", "Import");
     }
 }
