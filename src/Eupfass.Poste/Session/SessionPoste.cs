@@ -1,6 +1,6 @@
 namespace Eupfass.Poste.Session;
 
-/// <summary>L'utilisateur connecté sur ce poste et ses permissions (ex. « ACHAT.Acceder »).</summary>
+/// <summary>L'utilisateur connecté sur ce poste et ses permissions (ex. « VERIF.Acceder »).</summary>
 /// <param name="DoitChangerMotDePasse">Vrai tant que le mot de passe est provisoire : les écrans
 /// renvoient alors vers la page « Changer mon mot de passe ».</param>
 public sealed record UtilisateurConnecte(Guid Id, string NomComplet, IReadOnlySet<string> Permissions, bool DoitChangerMotDePasse = false);

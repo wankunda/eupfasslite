@@ -127,7 +127,7 @@ public class NotificationsTests : IDisposable
         Assert.Equal("Facture affectée", Assert.Single(pourVerificateur).Titre);
 
         // Celui qui valide
-        Connecter(CatalogueDroits.Achat.ValiderFacture);
+        Connecter(CatalogueDroits.Validation.ValiderFacture);
         await VerifierRappelsAsync();
         var pourValideur = await Centre.ListerAsync();
         Assert.Contains("F2", Assert.Single(pourValideur).Message);

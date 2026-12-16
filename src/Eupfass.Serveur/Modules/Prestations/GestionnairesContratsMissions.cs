@@ -24,7 +24,7 @@ internal static class Contenu
 public sealed class GestionnaireEnregistrerAvenant : IGestionnaireOperation
 {
     public string TypeOperation => OperationsContratsMissions.EnregistrerAvenant;
-    public string Permission => CatalogueDroits.Achat.GererAvenants;
+    public string Permission => CatalogueDroits.Contrats.AjouterAvenant;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -67,12 +67,14 @@ public sealed class GestionnaireEnregistrerAvenant : IGestionnaireOperation
 public sealed class GestionnaireEnregistrerMission : IGestionnaireOperation
 {
     public string TypeOperation => OperationsContratsMissions.EnregistrerMission;
-    public string Permission => CatalogueDroits.Achat.GererMissions;
+    public string Permission => ""; // créer ou modifier : vérifiée plus bas
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<SaisieMission>(operation) is not { } s) return "Contenu de l'opération illisible.";
         var mission = await db.Missions.Include(m => m.Participants).FirstOrDefaultAsync(m => m.Id == s.IdMission, ct);
+        var droit = mission is null ? CatalogueDroits.Missions.AjouterMission : CatalogueDroits.Missions.ModifierMission;
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
 
         var refus = ReglesMissions.RaisonRefusSaisie(s, mission);
         if (refus is not null) return refus;
@@ -91,7 +93,7 @@ public sealed class GestionnaireEnregistrerMission : IGestionnaireOperation
 public sealed class GestionnaireChangerStatutMission : IGestionnaireOperation
 {
     public string TypeOperation => OperationsContratsMissions.ChangerStatutMission;
-    public string Permission => CatalogueDroits.Achat.Acceder; // la permission exacte dépend du statut visé
+    public string Permission => ""; // la permission exacte dépend du statut visé (ReglesMissions.PermissionPour)
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {

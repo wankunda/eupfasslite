@@ -16,12 +16,12 @@ public static class EndpointsPrestations
 {
     public static IEndpointRouteBuilder MapEndpointsPrestations(this IEndpointRouteBuilder routes)
     {
-        // Les vérificateurs = comptes actifs dont un rôle donne « décider un dossier ».
+        // Les vérificateurs = comptes actifs dont un rôle donne « consulter mes factures » (VERIF.ConsulterMesFactures).
         // Lu par l'écran d'affectation du chef de cellule.
         routes.MapGet("/api/prestations/verificateurs", async (EupfassDbContext db, CancellationToken ct) =>
             {
                 var rolesVerificateurs = db.RoleClaims
-                    .Where(c => c.ClaimType == ConstantesConnexion.TypePermission && c.ClaimValue == CatalogueDroits.Achat.DeciderDossier)
+                    .Where(c => c.ClaimType == ConstantesConnexion.TypePermission && c.ClaimValue == CatalogueDroits.Verification.ConsulterMesFactures)
                     .Select(c => c.RoleId);
 
                 // Jointure comptes ↔ rôles (table d'Identity UserRoles), triée par nom
@@ -30,7 +30,7 @@ public static class EndpointsPrestations
                               orderby u.NomComplet
                               select new VerificateurResume(u.Id, u.NomComplet)).ToListAsync(ct);
             })
-            .RequireAuthorization(Politiques.Exiger(CatalogueDroits.Achat.AffecterFacture));
+            .RequireAuthorization(Politiques.Exiger(CatalogueDroits.Verification.AffecterFacture));
         return routes;
     }
 }

@@ -87,7 +87,7 @@
 }
 
 @* Avance déjà payée : le data manager la saisit AVANT de valider la facture (elle est retirée du solde à payer) *@
-@if (Session.APermission(CatalogueDroits.Achat.SaisirAvance) && ReglesFactures.RaisonRefusAvance(f, 0) is null)
+@if (Session.APermission(CatalogueDroits.Paiement.PreparerPaiementFacture) && ReglesFactures.RaisonRefusAvance(f, 0) is null)
 {
     <div class="glass-panel mb-md">
         <h4>Avance déjà payée</h4>
@@ -102,7 +102,7 @@
 }
 
 @* Affectation (chef de cellule) : la liste des vérificateurs vient du serveur (en ligne), l'affectation part par la synchro *@
-@if (Session.APermission(CatalogueDroits.Achat.AffecterFacture) && ReglesFactures.RaisonRefusAffectation(f) is null)
+@if (Session.APermission(CatalogueDroits.Verification.AffecterFacture) && ReglesFactures.RaisonRefusAffectation(f) is null)
 {
     <div class="glass-panel mb-md">
         <h4>@(f.IdVerificateur is null ? "Affecter la facture à un vérificateur" : "Réaffecter la facture")</h4>
@@ -161,7 +161,7 @@
 }
 
 @* Paiement (Lite, décision du 15/12/2026) : une facture validée passe « Payée » quand on saisit son paiement *@
-@if (f.Etat == EtatFacture.Validee && Session.APermission(CatalogueDroits.Achat.PayerFacture))
+@if (f.Etat == EtatFacture.Validee && Session.APermission(CatalogueDroits.Paiement.MarquerPaiementPaye))
 {
     <div class="glass-panel mb-md">
         <h4>Saisir le paiement</h4>
@@ -394,8 +394,9 @@
 
     /// <summary>Les boutons de décision : le vérificateur sur sa facture ouverte, le data manager sur une facture vérifiée.</summary>
     private bool PeutDecider =>
-        (_detail?.Facture.Etat == EtatFacture.Ouverte && EstMonVerificateur && Session.APermission(CatalogueDroits.Achat.DeciderDossier))
-        || (_detail?.Facture.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Achat.ModifierFactureVerifiee));
+        (_detail?.Facture.Etat == EtatFacture.Ouverte && EstMonVerificateur
+            && new[] { CatalogueDroits.Verification.ValiderDossier, CatalogueDroits.Verification.EcarterDossier, CatalogueDroits.Verification.AjournerDossier }.Any(Session.APermission))
+        || (_detail?.Facture.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Validation.ModifierDossierVerifie));
 
     private bool DossierModifiable(Dossier d) =>
         _detail!.Facture.Etat == EtatFacture.Verifiee || d.Etat is EtatDossier.Declare or EtatDossier.Ajourne;

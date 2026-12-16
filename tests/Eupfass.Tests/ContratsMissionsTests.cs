@@ -103,8 +103,8 @@ public class ContratsMissionsTests
     public void Refuser_une_mission_demande_un_motif_et_la_permission()
     {
         var mission = new Mission { Statut = StatutMission.Soumise };
-        var chef = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Achat.ApprouverMission);
-        var agent = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Achat.GererMissions);
+        var chef = new Acteur(Guid.NewGuid(), p => p is CatalogueDroits.Missions.ApprouverMission or CatalogueDroits.Missions.RefuserMission);
+        var agent = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Missions.AjouterMission);
 
         Assert.NotNull(ReglesMissions.RaisonRefusChangement(mission, new(mission.Id, StatutMission.Refusee, null), chef));
         Assert.NotNull(ReglesMissions.RaisonRefusChangement(mission, new(mission.Id, StatutMission.Approuvee, null), agent));
@@ -147,7 +147,7 @@ public class ContratsMissionsTests
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Chef",
-            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.GererAvenants, CatalogueDroits.Achat.GererMissions }));
+            new HashSet<string> { CatalogueDroits.Verification.Acceder, CatalogueDroits.Contrats.AjouterAvenant, CatalogueDroits.Missions.AjouterMission, CatalogueDroits.Missions.SoumettreMission }));
 
         var effet = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
         Assert.Null(await poste.GetRequiredService<ServiceContratsPoste>().EnregistrerAvenantAsync(

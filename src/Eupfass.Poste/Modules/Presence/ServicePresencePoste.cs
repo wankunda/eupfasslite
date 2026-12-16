@@ -47,8 +47,9 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
     public DateTime Maintenant => horloge.GetLocalNow().DateTime;
     public DateOnly Aujourdhui => DateOnly.FromDateTime(Maintenant);
 
-    public bool PeutPointer => session.APermission(CatalogueDroits.Presence.Pointer);
-    public bool PeutCorriger => session.APermission(CatalogueDroits.Presence.CorrigerPointages);
+    // Codes de la Suite : PRES.PointerArrivee / PointerDepart pour l'accueil ; CorrigerDepart, SupprimerPointageJournee pour la RH
+    public bool PeutPointer => session.APermission(CatalogueDroits.Presence.PointerArrivee) || session.APermission(CatalogueDroits.Presence.PointerDepart);
+    public bool PeutCorriger => session.APermission(CatalogueDroits.Presence.CorrigerDepart) || session.APermission(CatalogueDroits.Presence.SupprimerPointageJournee);
 
     public Task<List<Succursale>> SuccursalesAsync(CancellationToken ct = default)
         => db.Succursales.AsNoTracking().Where(s => !s.EstSupprime).OrderBy(s => s.Nom).ToListAsync(ct);
@@ -119,7 +120,8 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> PointerAsync(Guid idAgent, TypePointage type, string? observation = null, CancellationToken ct = default)
     {
-        if (!PeutPointer) return "Vous n'avez pas la permission de pointer.";
+        if (!session.APermission(ReglesPresence.PermissionPointage(type)))
+            return type == TypePointage.Entree ? "Vous n'avez pas la permission de noter une arrivée." : "Vous n'avez pas la permission de noter un départ.";
         var maintenant = Maintenant;
         var saisie = new SaisiePointage(Guid.CreateVersion7(), idAgent, type, maintenant, null, observation);
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == idAgent, ct);
@@ -159,7 +161,7 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> CorrigerDepartAsync(Guid idDepart, DateTime? nouvelleHeure, string motif, CancellationToken ct = default)
     {
-        if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
+        if (!session.APermission(CatalogueDroits.Presence.CorrigerDepart)) return "Vous n'avez pas la permission de corriger les départs.";
         var c = new CorrectionDepart(idDepart, nouvelleHeure, nouvelleHeure is null ? null : Guid.CreateVersion7(), motif);
         var depart = await db.Pointages.FirstOrDefaultAsync(p => p.Id == idDepart && !p.EstSupprime, ct);
         var arrivee = depart is null ? null : await db.Pointages
@@ -175,7 +177,7 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> AjouterDepartOublieAsync(Guid idAgent, DateOnly jour, TimeOnly heure, string motif, CancellationToken ct = default)
     {
-        if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
+        if (!session.APermission(CatalogueDroits.Presence.CorrigerDepart)) return "Vous n'avez pas la permission de corriger les départs.";
         var a = new AjoutDepartOublie(Guid.CreateVersion7(), idAgent, jour, jour.ToDateTime(heure), motif);
         var agent = await db.Agents.FirstOrDefaultAsync(x => x.Id == idAgent, ct);
         var duJour = await db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == jour && !p.EstSupprime).ToListAsync(ct);
@@ -188,7 +190,7 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> SupprimerJourneeIncompleteAsync(Guid idAgent, DateOnly jour, string motif, CancellationToken ct = default)
     {
-        if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
+        if (!session.APermission(CatalogueDroits.Presence.SupprimerPointageJournee)) return "Vous n'avez pas la permission de supprimer une journée.";
         var s = new SuppressionIncomplet(idAgent, jour, motif);
         var duJour = await db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == jour && !p.EstSupprime).ToListAsync(ct);
         var arbitree = await db.ArbitragesJournees.AnyAsync(a => a.Id == ReglesJournee.IdArbitrage(idAgent, jour) && !a.EstSupprime, ct);

@@ -116,13 +116,13 @@ public class SocleTests
             DateTime.UtcNow);
 
         // Le chef de cellule Achat gère projets et bailleurs, pas les agents ; la RH l'inverse
-        var achat = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Achat.GererReferentiel);
-        var rh = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Presence.GererReferentiel);
+        var achat = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Projets.AjouterBailleur);
+        var rh = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Personnel.AjouterFonction);
         var reponse = await synchro.EnvoyerAsync(new DemandeEnvoi([Ligne(new Bailleur { Sigle = "BM", Nom = "Banque mondiale" }),
             Ligne(new Agent { NomComplet = "Kalala" })]), achat);
         Assert.True(reponse.Resultats[0].Acceptee);
         Assert.False(reponse.Resultats[1].Acceptee);
-        Assert.Contains(CatalogueDroits.Presence.GererReferentiel, reponse.Resultats[1].Message);
+        Assert.Contains(CatalogueDroits.Personnel.AjouterAgent, reponse.Resultats[1].Message);
 
         reponse = await synchro.EnvoyerAsync(new DemandeEnvoi([Ligne(new Fonction { Nom = "Gardien" }), Ligne(new Projet { Nom = "PDSS" })]), rh);
         Assert.True(reponse.Resultats[0].Acceptee);

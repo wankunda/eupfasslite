@@ -186,7 +186,8 @@ else
     private int _versionFormulaire;   // change après un enregistrement : le formulaire repart des valeurs à jour
 
     /// <summary>Le droit de gérer le référentiel de la Présence (agents, fonctions, succursales).</summary>
-    private bool PeutModifier => Session.APermission(CatalogueDroits.Presence.GererReferentiel);
+    private const string TypeSocle = "Agent";
+    private bool PeutModifier => Eupfass.Domaine.Commun.ReglesSocle.PeutGerer(TypeSocle, Session.APermission);
 
     private int NombreActifs => _tous?.Count(a => a.EstActif) ?? 0;
     private int NombreInactifs => _tous?.Count(a => !a.EstActif) ?? 0;

@@ -20,7 +20,7 @@ internal static class JourServeur
 public sealed class GestionnaireEnregistrerQuestionnaire : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.EnregistrerQuestionnaire;
-    public string Permission => CatalogueDroits.Achat.GererEnquetes;
+    public string Permission => CatalogueDroits.Enquete.GererQuestionnairesEnquete;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -35,7 +35,7 @@ public sealed class GestionnaireEnregistrerQuestionnaire : IGestionnaireOperatio
 public sealed class GestionnaireChangerQuestionnaire : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.ChangerQuestionnaire;
-    public string Permission => CatalogueDroits.Achat.GererEnquetes;
+    public string Permission => CatalogueDroits.Enquete.PublierQuestionnaireEnquete; // publier ou archiver
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -50,7 +50,7 @@ public sealed class GestionnaireChangerQuestionnaire : IGestionnaireOperation
 public sealed class GestionnairePublierResultats(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.PublierResultats;
-    public string Permission => CatalogueDroits.Achat.PublierEnquete;
+    public string Permission => CatalogueDroits.Enquete.PublierResultatsEnquete;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -69,7 +69,7 @@ public sealed class GestionnairePublierResultats(TimeProvider horloge) : IGestio
 public sealed class GestionnaireTirerEchantillon(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.TirerEchantillon;
-    public string Permission => CatalogueDroits.Achat.GererEnquetes;
+    public string Permission => CatalogueDroits.Enquete.GenererFichesEnquete;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -92,11 +92,13 @@ public sealed class GestionnaireTirerEchantillon(TimeProvider horloge) : IGestio
 public sealed class GestionnaireChangerEchantillon(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.ChangerEchantillon;
-    public string Permission => CatalogueDroits.Achat.GererEnquetes;
+    public string Permission => ""; // une permission par action : vérifiée plus bas
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<ChangementEchantillon>(operation) is not { } c) return "Contenu de l'opération illisible.";
+        var droit = ReglesEnquete.PermissionPour(c.Action);
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
         var e = await db.Echantillons.FirstOrDefaultAsync(x => x.Id == c.IdEchantillon, ct);
         var enqueteurExiste = c.IdEnqueteur is { } id && await db.Agents.AnyAsync(a => a.Id == id && !a.EstSupprime, ct);
         var aujourdhui = JourServeur.Aujourdhui(horloge);
@@ -110,7 +112,7 @@ public sealed class GestionnaireChangerEchantillon(TimeProvider horloge) : IGest
 public sealed class GestionnaireSaisirIdentite(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.SaisirIdentite;
-    public string Permission => CatalogueDroits.Achat.SaisirFichesEnquete;
+    public string Permission => CatalogueDroits.Enquete.CorrigerIdentiteEnquete;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -128,7 +130,7 @@ public sealed class GestionnaireSaisirIdentite(TimeProvider horloge) : IGestionn
 public sealed class GestionnaireSaisirReponses(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsEnquetes.SaisirReponses;
-    public string Permission => CatalogueDroits.Achat.SaisirFichesEnquete;
+    public string Permission => CatalogueDroits.Enquete.SaisirReponses;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {

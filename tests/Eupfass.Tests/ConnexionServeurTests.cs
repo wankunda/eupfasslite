@@ -42,7 +42,7 @@ public class ConnexionServeurTests
         });
         Assert.True(verification.IsValid);
         Assert.Contains(verification.ClaimsIdentity.FindAll(ConstantesConnexion.TypePermission),
-            c => c.Value == CatalogueDroits.Achat.DeciderDossier);
+            c => c.Value == CatalogueDroits.Verification.ValiderDossier);
     }
 
     [Fact]

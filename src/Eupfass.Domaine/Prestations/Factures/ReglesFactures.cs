@@ -99,17 +99,25 @@ public static class ReglesFactures
 
     /// <summary>
     /// Qui peut décider : le vérificateur affecté sur une facture OUVERTE ; le data manager
-    /// (ACHAT.Validation.ModifierVerifiee) sur une facture VÉRIFIÉE. Un dossier validé ou écarté n'est plus
+    /// (VALID.ModifierDossierVerifie) sur une facture VÉRIFIÉE. Un dossier validé ou écarté n'est plus
     /// changé par le vérificateur ; le data manager, lui, peut changer la décision.
     /// </summary>
+    /// <summary>Valider, écarter, ajourner : une permission de la Suite par décision.</summary>
+    public static string PermissionDecision(DecisionDossier decision) => decision switch
+    {
+        DecisionDossier.Valider => CatalogueDroits.Verification.ValiderDossier,
+        DecisionDossier.Ecarter => CatalogueDroits.Verification.EcarterDossier,
+        _ => CatalogueDroits.Verification.AjournerDossier,
+    };
+
     public static string? RaisonRefusDecision(Facture facture, Dossier dossier, DecisionDossier decision, string? motif, Acteur acteur)
     {
-        var dataManager = acteur.APermission(CatalogueDroits.Achat.ModifierFactureVerifiee);
+        var dataManager = acteur.APermission(CatalogueDroits.Validation.ModifierDossierVerifie);
         switch (facture.Etat)
         {
             case EtatFacture.Ouverte:
-                if (!acteur.APermission(CatalogueDroits.Achat.DeciderDossier))
-                    return "Vous n'avez pas la permission de décider un dossier.";
+                if (!acteur.APermission(PermissionDecision(decision)))
+                    return "Vous n'avez pas la permission de prendre cette décision sur un dossier.";
                 if (facture.IdVerificateur != acteur.Id)
                     return "Cette facture est confiée à un autre vérificateur.";
                 if (dossier.Etat is EtatDossier.Valide or EtatDossier.Ecarte)
@@ -135,10 +143,10 @@ public static class ReglesFactures
     /// <summary>Permission exigée pour passer d'un état à l'autre ; null si le passage n'existe pas.</summary>
     public static string? PermissionTransition(EtatFacture de, EtatFacture vers) => (de, vers) switch
     {
-        (EtatFacture.Ouverte, EtatFacture.Verifiee) => CatalogueDroits.Achat.PasserVerifiee,
-        (EtatFacture.Verifiee, EtatFacture.Ouverte) => CatalogueDroits.Achat.RenvoyerVerification,
-        (EtatFacture.Verifiee, EtatFacture.Validee) => CatalogueDroits.Achat.ValiderFacture,
-        (EtatFacture.Validee, EtatFacture.Verifiee) => CatalogueDroits.Achat.AnnulerValidation,
+        (EtatFacture.Ouverte, EtatFacture.Verifiee) => CatalogueDroits.Verification.PasserVerifiee,
+        (EtatFacture.Verifiee, EtatFacture.Ouverte) => CatalogueDroits.Validation.RenvoyerVerification,
+        (EtatFacture.Verifiee, EtatFacture.Validee) => CatalogueDroits.Validation.ValiderFacture,
+        (EtatFacture.Validee, EtatFacture.Verifiee) => CatalogueDroits.Validation.AnnulerValidationFacture,
         _ => null, // Payée passe par RaisonRefusPaiement ; Affectée et Ouverte par l'affectation et l'ouverture
     };
 

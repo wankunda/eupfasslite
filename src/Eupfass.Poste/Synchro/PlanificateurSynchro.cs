@@ -183,7 +183,7 @@ public sealed class PlanificateurSynchro(IServiceScopeFactory scopes, SessionPos
     /// </summary>
     private async Task NotifierDemandesMotDePasseAsync(IServiceProvider services, CancellationToken ct)
     {
-        if (!session.APermission(Domaine.Administration.CatalogueDroits.Admin.GererComptes)) return;
+        if (!session.APermission(Domaine.Administration.CatalogueDroits.Admin.ReinitialiserMotDePasse)) return;
         var demandes = await services.GetRequiredService<Modules.Administration.ClientAdministration>().DemandesMotDePasseAsync();
         foreach (var d in demandes.Valeur ?? [])
             await notifications.NotifierUneFoisAsync($"mdp.demande.{d.Id:N}", Notifications.NiveauNotification.Alerte,

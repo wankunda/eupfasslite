@@ -14,7 +14,7 @@ public interface IGestionnaireOperation
     string TypeOperation { get; }
 
     /// <summary>
-    /// Permission demandée pour entrer, ex. « ACHAT.Verification.Decider ». Quand la permission dépend du
+    /// Permission demandée pour entrer, ex. « VERIF.ValiderDossier ». Quand la permission dépend du
     /// contenu (ex. changer l'état d'une facture), on met celle du module et le gestionnaire vérifie le reste.
     /// Chaîne vide : aucune permission commune ne convient (ex. le socle, géré par deux modules) ; le
     /// gestionnaire DOIT alors faire tout le contrôle lui-même dans AppliquerAsync.

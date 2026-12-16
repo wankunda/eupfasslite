@@ -1,5 +1,4 @@
-using A = Eupfass.Domaine.Administration.CatalogueDroits.Achat;
-using P = Eupfass.Domaine.Administration.CatalogueDroits.Presence;
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 
 namespace Eupfass.Domaine.Administration;
 
@@ -19,19 +18,37 @@ public static class RolesTypes
     public static readonly IReadOnlyList<RoleType> Liste =
     [
         new("Vérificateur", "Vérifie les dossiers des factures et remplit les fiches d'enquête",
-            [A.Acceder, A.DeciderDossier, A.PasserVerifiee, A.SaisirFichesEnquete]),
-        new("Chef de cellule Achat", "Affecte et valide les factures, gère le référentiel (projets, structures, contrats...), missions, enquêtes et performance",
-            [A.Acceder, A.GererReferentiel, A.AffecterFacture, A.ImporterFactures, A.ConsulterFactures, A.ModifierFactureVerifiee, A.SaisirAvance,
-             A.RenvoyerVerification, A.ValiderFacture, A.AnnulerValidation, A.GererMissions, A.ApprouverMission,
-             A.GererEnquetes, A.PublierEnquete, A.ConsulterContrats, A.GererAvenants, A.SaisirIndicateurs, A.ConfirmerPerformance]),
+            [D.Verification.Acceder, D.Verification.ConsulterMesFactures, D.Verification.ValiderDossier, D.Verification.EcarterDossier,
+             D.Verification.AjournerDossier, D.Verification.PasserVerifiee, D.Verification.SaisirPrestationsVerifiees,
+             D.Enquete.Acceder, D.Enquete.SaisirReponses, D.Enquete.CorrigerIdentiteEnquete]),
+        new("Chef de cellule Achat", "Affecte et valide les factures, gère les données communes (projets, structures, contrats...), missions, enquêtes et performance",
+            [D.Verification.Acceder, D.Verification.VoirFacturesNonAffectees, D.Verification.AffecterFacture, D.Verification.ConfirmerPerformance,
+             D.Validation.Acceder, D.Validation.ConsulterToutesFactures, D.Validation.ImporterFactures, D.Validation.GenererModeleFactures,
+             D.Validation.ModifierDossierVerifie, D.Validation.RenvoyerVerification, D.Validation.ValiderFacture, D.Validation.AnnulerValidationFacture,
+             D.Validation.TelechargerPdfFacture, D.Validation.ExporterFactures, D.Validation.SaisirPrestationsCS,
+             D.Paiement.Acceder, D.Paiement.PreparerPaiementFacture,
+             D.Missions.Acceder, D.Missions.ConsulterMissions, D.Missions.AjouterMission, D.Missions.ModifierMission, D.Missions.SoumettreMission,
+             D.Missions.ApprouverMission, D.Missions.RefuserMission, D.Missions.CloturerMission,
+             D.Contrats.Acceder, D.Contrats.ConsulterContrats, D.Contrats.AjouterContrat, D.Contrats.ModifierContrat, D.Contrats.AjouterTarif,
+             D.Contrats.ModifierTarif, D.Contrats.AjouterAvenant,
+             D.Enquete.Acceder, D.Enquete.GererQuestionnairesEnquete, D.Enquete.PublierQuestionnaireEnquete, D.Enquete.GenererFichesEnquete, D.Enquete.ConfierEchantillonsOps,
+             D.Enquete.CloturerEnquete, D.Enquete.AnonymiserEnquete, D.Enquete.ConsulterResultatsEnquete, D.Enquete.PublierResultatsEnquete,
+             D.Projets.Acceder, D.Projets.AjouterBailleur, D.Projets.ModifierBailleur, D.Projets.AjouterProjet, D.Projets.ModifierProjet,
+             D.Projets.AjouterZone, D.Projets.ModifierZone, D.Projets.AjouterStructure, D.Projets.ModifierStructure,
+             D.Projets.AjouterIndicateur, D.Projets.ModifierIndicateur, D.Projets.GererPaliers]),
         new("Comptable", "Enregistre les paiements des factures validées et des mensualités",
-            [A.Acceder, A.ConsulterFactures, A.PayerFacture, A.ConsulterContrats, A.PayerMensualite]),
+            [D.Validation.Acceder, D.Validation.ConsulterToutesFactures, D.Paiement.Acceder, D.Paiement.MarquerPaiementPaye,
+             D.Contrats.Acceder, D.Contrats.ConsulterContrats]),
         new("Gestionnaire des plaintes", "Traite les plaintes déposées sur le site, y compris les sensibles",
-            [A.Acceder, A.TraiterPlainte, A.ConsulterPlaintesSensibles]),
+            [D.Registres.Acceder, D.Registres.ConsulterPlaintes, D.Registres.SaisirPlainte, D.Registres.TraiterPlainte, D.Registres.ConsulterPlaintesSensibles]),
         new("Accueil", "Tient le registre : arrivées, départs, sorties, visites, clôture de la journée",
-            [P.Acceder, P.Pointer]),
+            [D.Presence.Acceder, D.Presence.PointerArrivee, D.Presence.PointerDepart, D.Presence.NoterSortie, D.Presence.NoterVisite, D.Presence.NoterDepartVisiteur]),
         new("Ressources humaines", "Agents et fonctions, absences, corrections du registre, planning de garde et arbitrage des journées",
-            [P.Acceder, P.GererReferentiel, P.CorrigerPointages, P.SaisirAbsences, P.ApprouverAbsence, P.PlanifierGardes, P.Arbitrer]),
+            [D.Presence.Acceder, D.Personnel.Acceder, D.Personnel.AjouterAgent, D.Personnel.ModifierAgent, D.Personnel.AjouterFonction, D.Personnel.ModifierFonction,
+             D.Admin.AjouterSuccursale, D.Admin.ModifierSuccursale,
+             D.Presence.CorrigerDepart, D.Presence.CorrigerSortie, D.Presence.SupprimerPointageJournee,
+             D.Presence.SaisirAbsenceApprouvee, D.Presence.ModifierAbsence, D.Presence.AnnulerAbsence, D.Presence.ApprouverAbsence, D.Presence.RefuserAbsence,
+             D.Presence.PlanifierGardes, D.Presence.ArbitrerJourneeComplete, D.Presence.ArbitrerJourneeProrata, D.Presence.InvaliderJournee]),
     ];
 
     /// <summary>Les rôles types qui n'existent pas encore (comparaison du nom sans tenir compte de la casse).</summary>

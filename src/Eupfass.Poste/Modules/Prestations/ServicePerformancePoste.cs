@@ -33,7 +33,7 @@ public sealed class ServicePerformancePoste(BaseLocale db, SessionPoste session,
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> SaisirValeursAsync(SaisieValeursIndicateurs s, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.SaisirIndicateurs)) return "Vous n'avez pas la permission de saisir les indicateurs.";
+        if (!session.APermission(ReglesPerformance.PermissionSaisie(s.Nature))) return "Vous n'avez pas la permission de saisir ces valeurs (déclarées ou constatées).";
         var structure = await db.Structures.AsNoTracking().FirstOrDefaultAsync(x => x.Id == s.IdStructure, ct);
         var indicateurs = await db.Indicateurs.AsNoTracking().ToListAsync(ct);
         var idsContrats = await db.Contrats.Where(c => c.IdStructure == s.IdStructure).Select(c => c.Id).ToListAsync(ct);
@@ -67,7 +67,7 @@ public sealed class ServicePerformancePoste(BaseLocale db, SessionPoste session,
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> ConfirmerAsync(ConfirmationPerformance c, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.ConfirmerPerformance)) return "Vous n'avez pas la permission de confirmer la performance.";
+        if (!session.APermission(CatalogueDroits.Verification.ConfirmerPerformance)) return "Vous n'avez pas la permission de confirmer la performance.";
         var contrat = await db.Contrats.AsNoTracking().FirstOrDefaultAsync(x => x.Id == c.IdContrat, ct);
         var (evaluations, paliers) = await EvaluationsAsync(c.IdContrat, ct);
 

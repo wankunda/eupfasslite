@@ -71,7 +71,7 @@
 }
 
 @* ---------------- Modification du brouillon ---------------- *@
-@if (m.Statut == StatutMission.Brouillon && Session.APermission(CatalogueDroits.Achat.GererMissions))
+@if (m.Statut == StatutMission.Brouillon && Session.APermission(CatalogueDroits.Missions.ModifierMission))
 {
     <div class="mb-md">
         <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Edit" IconSize="16"

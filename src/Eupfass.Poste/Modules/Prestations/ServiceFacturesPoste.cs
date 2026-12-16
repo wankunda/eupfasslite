@@ -38,11 +38,12 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
     /// Un simple vérificateur ne voit que celles qui lui sont confiées, comme dans la Suite.
     /// </summary>
     public bool VoitToutes =>
-        session.APermission(Domaine.Administration.CatalogueDroits.Achat.AffecterFacture)
-        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.ConsulterFactures)
-        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.ModifierFactureVerifiee)
-        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.ValiderFacture)
-        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.PayerFacture);
+        session.APermission(Domaine.Administration.CatalogueDroits.Verification.AffecterFacture)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Verification.VoirFacturesNonAffectees)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Validation.ConsulterToutesFactures)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Validation.ModifierDossierVerifie)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Validation.ValiderFacture)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Paiement.MarquerPaiementPaye);
 
     /// <summary>
     /// La liste des factures (écran « Factures » repris de la Suite), avec le nom de la structure et du projet,
@@ -127,7 +128,7 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
     /// <summary>Le chef de cellule confie la facture à un vérificateur.</summary>
     public async Task<string?> AffecterAsync(Guid idFacture, VerificateurResume verificateur, CancellationToken ct = default)
     {
-        if (!session.APermission(Domaine.Administration.CatalogueDroits.Achat.AffecterFacture))
+        if (!session.APermission(Domaine.Administration.CatalogueDroits.Verification.AffecterFacture))
             return "Vous n'avez pas la permission d'affecter une facture.";
         var facture = await ChargerAsync(idFacture, ct);
         if (facture is null) return Introuvable;
@@ -197,7 +198,7 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
     /// <summary>Le data manager saisit l'avance déjà payée.</summary>
     public async Task<string?> SaisirAvanceAsync(Guid idFacture, decimal avance, CancellationToken ct = default)
     {
-        if (!session.APermission(Domaine.Administration.CatalogueDroits.Achat.SaisirAvance))
+        if (!session.APermission(Domaine.Administration.CatalogueDroits.Paiement.PreparerPaiementFacture))
             return "Vous n'avez pas la permission de saisir l'avance.";
         var facture = await ChargerAsync(idFacture, ct);
         if (facture is null) return Introuvable;
@@ -212,7 +213,7 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
     /// <summary>Le paiement d'une facture validée : elle passe « Payée ».</summary>
     public async Task<string?> PayerAsync(Guid idFacture, decimal montant, DateOnly? date, string? reference, CancellationToken ct = default)
     {
-        if (!session.APermission(Domaine.Administration.CatalogueDroits.Achat.PayerFacture))
+        if (!session.APermission(Domaine.Administration.CatalogueDroits.Paiement.MarquerPaiementPaye))
             return "Vous n'avez pas la permission de saisir un paiement.";
         var facture = await ChargerAsync(idFacture, ct);
         if (facture is null) return Introuvable;

@@ -100,7 +100,7 @@ else
     private CanalPlainte? _canal;
     private bool? _horsDelai;
 
-    private bool PeutTraiter => Session.APermission(CatalogueDroits.Achat.TraiterPlainte);
+    private bool PeutTraiter => Session.APermission(CatalogueDroits.Registres.TraiterPlainte);
 
     protected override async Task OnInitializedAsync()
     {

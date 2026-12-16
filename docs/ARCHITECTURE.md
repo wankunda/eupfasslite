@@ -26,8 +26,21 @@ C'est exactement le principe de la Suite. Lite garde le principe et enlève tout
 
 Dans le code, chaque module a **le même nom de dossier** dans chaque projet : `Prestations/`, `Presence/`,
 `Administration/`. Dans `Prestations/`, un sous-dossier par rubrique (`Factures/`, `Missions/`, `Contrats/`,
-`Enquetes/`, `Plaintes/`). Les permissions suivent la forme `MODULE.Rubrique.Action`, par exemple
-`ACHAT.Verification.Decider` : elles sont toutes listées dans `Eupfass.Domaine/Administration/CatalogueDroits.cs`.
+`Enquetes/`, `Plaintes/`).
+
+**Permissions : les codes de la Suite.** Depuis le 16/12/2026, Lite reprend les codes de permission de la Suite
+(`Fass.CoreDTO/Securite/Permissions.cs`), une permission par action : `VERIF.ValiderDossier`, `VALID.ValiderFacture`,
+`PAIEM.MarquerPaiementPaye`, `MISS.ApprouverMission`, `CONTR.AjouterAvenant`, `ENQ.SaisirReponses`, `REG.TraiterPlainte`,
+`PROJ.AjouterStructure`, `PERS.AjouterAgent`, `PRES.PointerArrivee`, `ADMIN.AjouterCompte`... Elles sont listées dans
+`Eupfass.Domaine/Administration/CatalogueDroits.cs`. L'écran garde ses 3 modules : chaque module de la Suite y est
+rangé dans un module de Lite (`DefinitionModule.ModuleLite`), et un module de Lite s'ouvre dès qu'on a le
+`<CODE>.Acceder` d'un des modules de la Suite qu'il regroupe (`CatalogueDroits.PeutOuvrir`). Un lien de menu ou une
+carte s'affiche si l'on peut faire au moins une action de la rubrique (`Eupfass.Ui/Layout/DroitsEcrans.cs`) ; chaque
+bouton vérifie sa permission exacte, et le serveur refait le contrôle. Ainsi, intégrer plus tard un autre module de la
+Suite ne demande ni de renommer des droits, ni de refaire les rôles.
+
+Les anciens codes de Lite (`ACHAT.Verification.Decider`, `PRES.Pointer`...) sont convertis tout seuls au démarrage
+du serveur (`ServiceInitialisation.RemplacerAnciensCodesAsync`, table `CatalogueDroits.AnciensCodes`).
 
 **Pourquoi fusionner ?** Ces six anciens modules travaillent sur les mêmes données (une structure, son contrat,
 ses factures, les missions qui la vérifient, ses enquêtes, ses plaintes). Les séparer obligeait la Suite à
@@ -297,16 +310,17 @@ Deux familles d'écrans, deux façons de faire :
 | Comptes, Rôles et permissions, Postes | **En ligne** : `ClientAdministration` (poste) appelle `/api/admin/...` (serveur), qui répond tout de suite | Ce sont des réglages de sécurité : on veut savoir immédiatement si c'est accepté (identifiant déjà pris, mot de passe trop faible...) |
 | Données de référence (Achat › Référentiel, Présence › Référentiel), Import Excel | **Hors ligne**, par la synchro : `ServiceSoclePoste` enregistre sur le poste et met l'opération `EnregistrerSocle` en file | Ce sont des données métier comme les factures : on peut les saisir sans réseau |
 
-Côté serveur, chaque groupe d'adresses `/api/admin/...` exige sa permission (`ADMIN.GererComptes`,
-`ADMIN.GererRoles`, `ADMIN.GererPostes`) : sans elle, la réponse est 403. Les règles (rôle Administrateur
+Côté serveur, chaque groupe d'adresses `/api/admin/...` exige la permission de l'action
+(`ADMIN.AjouterCompte`, `ADMIN.ModifierCompte`, `ADMIN.ReinitialiserMotDePasse`, `ADMIN.AjouterRole`, `ADMIN.AutoriserPoste`...) :
+sans elle, la réponse est 403. Les règles (rôle Administrateur
 intouchable, un administrateur ne peut pas se désactiver lui-même...) sont dans `ReglesAdministration` (Domaine).
 
 **Un seul service pour toutes les tables du socle.** `ServiceSoclePoste` est **générique** :
 `EnregistrerAsync<T>(T entite)` marche pour `Bailleur`, `Projet`, `ZoneSante`, `Structure`, `Succursale`,
 `Fonction`, `Agent`, `Contrat`, `Tarif`... Côté serveur, `GestionnaireEnregistrerSocle` retrouve le type grâce à
 `ReglesSocle.Types` (le nom de la classe est envoyé avec la ligne) et vérifie la permission du module qui gère ce
-type (`ReglesSocle.PermissionPour` : `PRES.Referentiel.Gerer` pour agents, fonctions et succursales,
-`ACHAT.Referentiel.Gerer` pour le reste). Ajouter une table au socle = une ligne dans `ReglesSocle` et un écran.
+type (`ReglesSocle.PermissionPour` : la permission « Ajouter » de la Suite pour une nouvelle ligne, « Modifier » pour une
+ligne existante, par exemple `PERS.AjouterAgent`, `PROJ.ModifierStructure`, `CONTR.AjouterTarif`, `ADMIN.AjouterSuccursale`). Ajouter une table au socle = une ligne dans `ReglesSocle` et un écran.
 
 **L'import Excel** (`ImportSocle`) lit la première feuille, repère les colonnes par leur titre et relie les
 structures aux projets et zones (et les agents aux succursales) **par leur nom**. Une ligne dont le nom existe
@@ -329,7 +343,7 @@ Normal ──affecter──▶ Affectée ──ouvrir──▶ Ouverte ──pas
 
 | Qui | Écran | Ce qu'il fait | Permission |
 | --- | --- | --- | --- |
-| Chef de cellule | Factures (filtre « Pas encore affectées ») → page de la facture | Confie la facture à un vérificateur | `ACHAT.Verification.Affecter` |
+| Chef de cellule | Factures (filtre « Pas encore affectées ») → page de la facture | Confie la facture à un vérificateur | `VERIF.AffecterFacture` |
 | Vérificateur | Factures (il ne voit que les siennes) → page de la facture | Ouvre, valide / ajourne / écarte chaque dossier, passe « Vérifiée » | `DeciderDossier`, `PasserVerifiee` |
 | Data manager | Validation et paiement → page de la facture | Corrige une décision, saisit l'avance, valide, renvoie, annule | `ModifierFactureVerifiee`, `SaisirAvance`, `ValiderFacture`... |
 | Comptable / data manager | Idem | Saisit le paiement (montant ≤ solde, date, référence) | `PayerFacture` |
@@ -390,7 +404,7 @@ nouvel avenant plutôt que dans Administration, pour garder l'historique.
 
 **Missions de vérification** (Achat → Missions) : objet, zone de santé, dates et vérificateurs (agents du socle).
 Circuit `Brouillon → Soumise → Approuvée / Refusée → Clôturée` (`ReglesMissions`) ; approuver et refuser
-demandent `ACHAT.Missions.Approuver`, le reste `ACHAT.Missions.Gerer`. Un refus exige un motif ; la clôture
+demandent `MISS.ApprouverMission` / `MISS.RefuserMission`, le reste `MISS.AjouterMission`, `MISS.ModifierMission`, `MISS.SoumettreMission`, `MISS.CloturerMission`. Un refus exige un motif ; la clôture
 accepte un compte rendu.
 
 ---
@@ -413,7 +427,7 @@ dernier mois absorbe le reste. Règle « étaler le reste » : un avenant ne ré
 (« Voir l'effet sur les mensualités ») et refuse un avenant qui ne laisserait rien à étaler.
 
 **Mensualités** : seuls les **paiements** sont stockés (`PaiementMensualite`, opération `PayerMensualite`,
-permission `ACHAT.Contrats.PayerMensualite`). Un paiement ne dépasse jamais le reste de son mois ;
+permission `PAIEM.MarquerPaiementPaye`). Un paiement ne dépasse jamais le reste de son mois ;
 le paiement d'avance d'un forfait est permis. Le suivi utilise les mensualités : « Validé ou dû » = ce qui est dû
 à ce jour, et les alertes portent toujours sur le payé.
 
@@ -422,10 +436,10 @@ le paiement d'avance d'un forfait est permis. Le suivi utilise les mensualités 
 1. Administration → Indicateurs et paliers : par projet, les indicateurs (code, cible de la période, saisie du
    mois ou cumul) et les paliers « à partir de X % de score : Y % payé ».
 2. Achat → Indicateurs de performance : valeurs d'une structure pour un mois, **déclarées** ou **constatées**
-   (`ACHAT.Performance.Saisir`). L'identifiant d'une valeur est calculé (structure + indicateur + mois + nature) :
+   (`VALID.SaisirPrestationsCS` pour la valeur déclarée, `VERIF.SaisirPrestationsVerifiees` pour la valeur vérifiée). L'identifiant d'une valeur est calculé (structure + indicateur + mois + nature) :
    deux postes hors ligne qui saisissent la même case parlent de la même ligne.
 3. Score d'une période = moyenne de « réalisé ÷ cible » plafonné à 100 % (constaté, sinon déclaré, sinon 0).
-4. Le chef de cellule **confirme** une période finie (`ACHAT.Performance.Confirmer`) : le serveur recalcule avec
+4. Le chef de cellule **confirme** une période finie (`VERIF.ConfirmerPerformance`) : le serveur recalcule avec
    ses valeurs puis fige score, pourcentage et montant dû (`EvaluationPerformance`). Les mois de la période
    deviennent payables et leurs valeurs ne changent plus.
 
@@ -440,13 +454,13 @@ Le registre de la Suite est réduit aux **plaintes**. Une plainte arrive de deux
   Le serveur ne garde que l'**empreinte** du code (SHA-256), comme pour un mot de passe : même avec la base,
   on ne peut pas retrouver le code. Avec numéro + code, le plaignant suit sa plainte sur `/plaintes/suivi` ;
   la réponse ne s'affiche qu'une fois donnée.
-- **Par le poste** (téléphone, courrier, boîte à suggestions...) : `ACHAT.Plaintes.Traiter` saisit la plainte
+- **Par le poste** (téléphone, courrier, boîte à suggestions...) : `REG.SaisirPlainte` saisit la plainte
   hors ligne ; le numéro définitif est donné par le serveur à la synchronisation.
 
 Le traitement suit `ReglesPlaintes.Transitions` : Reçue → En cours → Réponse donnée → Clôturée (ou Escaladée,
 Annulée). Un motif est obligatoire pour annuler, escalader ou rouvrir ; « Réponse donnée » exige le texte de la
 réponse au plaignant. Les plaintes **EAS/HS** (exploitation et abus sexuels, harcèlement) sont cachées à qui n'a
-pas `ACHAT.Plaintes.ConsulterSensibles`, sur le poste **et** au serveur.
+pas `REG.ConsulterPlaintesSensibles`, sur le poste **et** au serveur.
 
 Protections du formulaire public : jeton antiforgery, champ piège invisible pour les robots, et au plus
 5 dépôts (ou 5 recherches de suivi) par heure et par adresse IP (`LimiteurDepots`).
@@ -466,7 +480,7 @@ But : vérifier auprès des patients eux-mêmes qu'ils ont bien reçu les soins 
    Une seule enquête active par facture.
 3. **Les fiches** (`FicheEnquete`) : une par dossier tiré, numéro `EC-{facture}-{rang}`.
    On imprime les fiches en PDF, l'enquêteur va sur le terrain, puis on saisit l'identité et les réponses
-   (droit `ACHAT.Enquetes.SaisirFiches`). Une fiche est « Répondue » quand toutes les questions obligatoires le sont.
+   (droit `ENQ.SaisirReponses`, identité : `ENQ.CorrigerIdentiteEnquete`). Une fiche est « Répondue » quand toutes les questions obligatoires le sont.
 4. **Clôture et résultats** : on clôture l'échantillon (ou on l'annule avec un motif).
    Les résultats agrègent les fiches répondues des échantillons clôturés, par sexe et par tranche d'âge.
 5. **Page publique** `/resultats-enquete` : seulement si le questionnaire est publié côté résultats
@@ -482,7 +496,7 @@ Fichiers : règles dans `Domaine/Prestations/Enquetes/Enquete.cs`, 7 opérations
 ## 5 nonies. La Présence (lot 6)
 
 Mêmes règles que la Suite, avec une différence voulue (décision du 16/12/2026) : **le registre est tenu par
-l'accueil**. Les comptes ne sont pas liés aux agents, donc le compte qui a `PRES.Pointer` choisit l'agent
+l'accueil**. Les comptes ne sont pas liés aux agents, donc le compte qui a `PRES.PointerArrivee` / `PRES.PointerDepart` choisit l'agent
 dans la liste (le gardien compris) et clique « Arrivée » ou « Départ ». Pas de pointage automatique à la
 connexion, pas de bouton « Je suis arrivé ».
 
@@ -582,7 +596,7 @@ affichent des chiffres qui viennent de **deux sources**, fusionnées par `Regles
 1. **L'historique importé** (tables `Stat...`, serveur seulement) : Administration > « Chiffres du site ».
    Le poste fabrique le modèle Excel (feuilles PROJET, MISSIONS, PAIEMENTS, CONTRATS), lit le fichier rempli,
    montre les erreurs (`ReglesHistorique.Controler`), puis l'envoie **en ligne** (`/api/admin/statistiques`,
-   droit `ADMIN.GererStatistiquesSite`). Le serveur refait les contrôles. Un import **remplace** tout l'historique :
+   droit `ADMIN.ImporterStatistiques`). Le serveur refait les contrôles. Un import **remplace** tout l'historique :
    on corrige le fichier et on le réimporte, sans doublon.
 2. **Le calcul depuis Lite** (`CalculVitrine.Calculer`) : une facture Validée ou Payée = une mission (dossiers
    déclarés / validés+ajournés) ; une facture Payée = un paiement ; chaque contrat du socle = un contrat.

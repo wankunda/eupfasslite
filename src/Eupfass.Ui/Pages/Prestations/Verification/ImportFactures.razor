@@ -16,7 +16,7 @@
 <FassEnTetePage Titre="Modèle et import des factures" Icone="@Icons.Material.Filled.UploadFile"
                 SousTitre="Le fichier Excel envoyé à la structure, puis rempli par elle" RetourHref="prestations/verification" RetourTexte="Factures" />
 
-@if (!Session.APermission(CatalogueDroits.Achat.ImporterFactures))
+@if (!Session.APermission(CatalogueDroits.Validation.ImporterFactures))
 {
     <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez pas la permission d'importer des factures.</p></div>
     return;

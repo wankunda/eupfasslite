@@ -40,9 +40,7 @@ public sealed class ServiceSoclePoste(BaseLocale db)
         db.OperationsEnAttente.Add(new OperationEnAttente
         {
             // Le module qui gère ce type (Présence pour agents, fonctions et succursales ; Achat pour le reste)
-            Module = ReglesSocle.PermissionPour(typeof(T).Name).StartsWith("PRES.")
-                ? global::Eupfass.Domaine.Commun.Modules.Presence
-                : global::Eupfass.Domaine.Commun.Modules.AchatPrestations,
+            Module = ReglesSocle.ModuleLite(typeof(T).Name),
             TypeOperation = OperationsSocle.EnregistrerSocle,
             EntiteId = entite.Id,
             DonneesJson = JsonSerializer.Serialize(new OperationsSocle.DonneesEnregistrerSocle(typeof(T).Name,

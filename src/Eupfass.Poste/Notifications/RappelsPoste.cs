@@ -28,8 +28,8 @@ public sealed class RappelsPoste(BaseLocale db, SessionPoste session, CentreNoti
         if (session.Utilisateur is not { } u) return;
         var moi = u.Id;
         var limite = horloge.GetUtcNow().UtcDateTime.AddDays(-JoursRecents);
-        var valideur = session.APermission(CatalogueDroits.Achat.ValiderFacture);
-        var approbateur = session.APermission(CatalogueDroits.Achat.ApprouverMission);
+        var valideur = session.APermission(CatalogueDroits.Validation.ValiderFacture);
+        var approbateur = session.APermission(CatalogueDroits.Missions.ApprouverMission);
 
         var factures = await db.Factures.AsNoTracking()
             .Where(f => ((f.Etat == EtatFacture.Affectee || f.Etat == EtatFacture.Ouverte) && f.IdVerificateur == moi)

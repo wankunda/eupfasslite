@@ -22,7 +22,7 @@ public class TableauxDeBordTests
         await connexion.OpenAsync();
         using var poste = SynchroTests.CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
         var moi = Guid.NewGuid();
-        poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(moi, "Vérificateur", new HashSet<string> { CatalogueDroits.Achat.Acceder }));
+        poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(moi, "Vérificateur", new HashSet<string> { CatalogueDroits.Verification.Acceder }));
         var tableau = poste.GetRequiredService<TableauDeBordAchatPoste>();
         var aujourdhui = tableau.Aujourdhui;
 

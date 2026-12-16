@@ -44,7 +44,7 @@ public class SynchroTests
 
         // Agir : le vérificateur, connecté sur le poste, valide le dossier hors ligne
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(IdVerificateur, "Vérificateur",
-            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.DeciderDossier }));
+            new HashSet<string> { CatalogueDroits.Verification.Acceder, CatalogueDroits.Verification.ValiderDossier }));
         var refus = await poste.GetRequiredService<ServiceFacturesPoste>().DeciderDossierAsync(dossier.Id, DecisionDossier.Valider, null);
         Assert.Null(refus);
         Assert.Equal(1, await poste.GetRequiredService<BaseLocale>().OperationsEnAttente.CountAsync());
@@ -109,7 +109,7 @@ public class SynchroTests
 
         // Le vérificateur : seulement sa facture ; sa décision hors ligne la marque « en attente d'envoi »
         session.Ouvrir(new UtilisateurConnecte(IdVerificateur, "Vérificateur",
-            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.DeciderDossier }));
+            new HashSet<string> { CatalogueDroits.Verification.Acceder, CatalogueDroits.Verification.ValiderDossier }));
         Assert.False(factures.VoitToutes);
         Assert.Null(await factures.DeciderDossierAsync(dossier.Id, DecisionDossier.Valider, null));
         var ligne = Assert.Single(await factures.ListerAsync(new FiltreFactures()));
@@ -119,7 +119,7 @@ public class SynchroTests
 
         // Le chef de cellule : tout, et le filtre « pas encore affectées » ne garde que l'autre
         session.Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Chef de cellule",
-            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.AffecterFacture }));
+            new HashSet<string> { CatalogueDroits.Verification.Acceder, CatalogueDroits.Verification.AffecterFacture }));
         Assert.Equal(2, (await factures.ListerAsync(new FiltreFactures())).Count);
         Assert.Equal("F202610-AUTRE", Assert.Single(await factures.ListerAsync(new FiltreFactures { SeulementNonAffectees = true })).Facture.NumFacture);
         Assert.Single(await factures.ListerAsync(new FiltreFactures { Texte = "mienne" }));

@@ -54,7 +54,7 @@ public abstract class GestionnaireFacture<TDonnees> : IGestionnaireOperation whe
 public sealed class GestionnaireImporterFacture : IGestionnaireOperation
 {
     public string TypeOperation => OperationsFactures.ImporterFacture;
-    public string Permission => CatalogueDroits.Achat.ImporterFactures;
+    public string Permission => CatalogueDroits.Validation.ImporterFactures;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -83,7 +83,7 @@ public sealed class GestionnaireImporterFacture : IGestionnaireOperation
 public sealed class GestionnaireAffecterFacture : GestionnaireFacture<OperationsFactures.DonneesAffecterFacture>
 {
     public override string TypeOperation => OperationsFactures.AffecterFacture;
-    public override string Permission => CatalogueDroits.Achat.AffecterFacture;
+    public override string Permission => CatalogueDroits.Verification.AffecterFacture;
 
     protected override Task<Guid?> IdFactureAsync(OperationsFactures.DonneesAffecterFacture d, EupfassDbContext db, CancellationToken ct) =>
         Task.FromResult<Guid?>(d.IdFacture);
@@ -108,7 +108,7 @@ public sealed class GestionnaireAffecterFacture : GestionnaireFacture<Operations
 public sealed class GestionnaireOuvrirFacture : GestionnaireFacture<OperationsFactures.DonneesOuvrirFacture>
 {
     public override string TypeOperation => OperationsFactures.OuvrirFacture;
-    public override string Permission => CatalogueDroits.Achat.DeciderDossier;
+    public override string Permission => CatalogueDroits.Verification.ConsulterMesFactures;
 
     protected override Task<Guid?> IdFactureAsync(OperationsFactures.DonneesOuvrirFacture d, EupfassDbContext db, CancellationToken ct) =>
         Task.FromResult<Guid?>(d.IdFacture);
@@ -126,8 +126,9 @@ public sealed class GestionnaireDeciderDossier : GestionnaireFacture<OperationsF
 {
     public override string TypeOperation => OperationsFactures.DeciderDossier;
 
-    // Le data manager n'a pas forcément « DeciderDossier » : la règle vérifie la bonne permission selon l'état
-    public override string Permission => CatalogueDroits.Achat.Acceder;
+    // Vérificateur (VERIF.ValiderDossier...) ou data manager (VALID.ModifierDossierVerifie) : la règle vérifie
+    // la bonne permission selon l'état de la facture et la décision
+    public override string Permission => "";
 
     protected override async Task<Guid?> IdFactureAsync(OperationsFactures.DonneesDeciderDossier d, EupfassDbContext db, CancellationToken ct) =>
         await db.Dossiers.Where(x => x.Id == d.IdDossier).Select(x => (Guid?)x.IdFacture).FirstOrDefaultAsync(ct);
@@ -150,7 +151,7 @@ public sealed class GestionnaireDeciderDossier : GestionnaireFacture<OperationsF
 public sealed class GestionnaireChangerEtatFacture : GestionnaireFacture<OperationsFactures.DonneesChangerEtatFacture>
 {
     public override string TypeOperation => OperationsFactures.ChangerEtatFacture;
-    public override string Permission => CatalogueDroits.Achat.Acceder; // la permission exacte dépend du passage demandé
+    public override string Permission => ""; // la permission exacte dépend du passage demandé (ReglesFactures)
 
     protected override Task<Guid?> IdFactureAsync(OperationsFactures.DonneesChangerEtatFacture d, EupfassDbContext db, CancellationToken ct) =>
         Task.FromResult<Guid?>(d.IdFacture);
@@ -171,7 +172,7 @@ public sealed class GestionnaireChangerEtatFacture : GestionnaireFacture<Operati
 public sealed class GestionnaireSaisirAvance : GestionnaireFacture<OperationsFactures.DonneesSaisirAvance>
 {
     public override string TypeOperation => OperationsFactures.SaisirAvance;
-    public override string Permission => CatalogueDroits.Achat.SaisirAvance;
+    public override string Permission => CatalogueDroits.Paiement.PreparerPaiementFacture;
 
     protected override Task<Guid?> IdFactureAsync(OperationsFactures.DonneesSaisirAvance d, EupfassDbContext db, CancellationToken ct) =>
         Task.FromResult<Guid?>(d.IdFacture);
@@ -188,7 +189,7 @@ public sealed class GestionnaireSaisirAvance : GestionnaireFacture<OperationsFac
 public sealed class GestionnairePayerFacture : GestionnaireFacture<OperationsFactures.DonneesPayerFacture>
 {
     public override string TypeOperation => OperationsFactures.PayerFacture;
-    public override string Permission => CatalogueDroits.Achat.PayerFacture;
+    public override string Permission => CatalogueDroits.Paiement.MarquerPaiementPaye;
 
     protected override Task<Guid?> IdFactureAsync(OperationsFactures.DonneesPayerFacture d, EupfassDbContext db, CancellationToken ct) =>
         Task.FromResult<Guid?>(d.IdFacture);

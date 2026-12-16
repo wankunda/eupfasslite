@@ -1,3 +1,4 @@
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 using System.ComponentModel;
 using Eupfass.Domaine.Commun;
 
@@ -92,6 +93,10 @@ public sealed record PassagePointage(Guid IdAgent, Pointage? Entree, Pointage? S
 /// </summary>
 public static class ReglesPresence
 {
+    /// <summary>Codes de la Suite : noter une arrivée (PRES.PointerArrivee) ou un départ (PRES.PointerDepart).</summary>
+    public static string PermissionPointage(TypePointage type) =>
+        type == TypePointage.Entree ? D.Presence.PointerArrivee : D.Presence.PointerDepart;
+
     /// <summary>Durée d'une journée complète (règle de la Suite : 8 h ; servira à l'arbitrage).</summary>
     public static readonly TimeSpan JourneeComplete = TimeSpan.FromHours(8);
 

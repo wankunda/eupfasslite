@@ -42,7 +42,7 @@ internal static class DonneesContrat
 public sealed class GestionnairePayerMensualite : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPerformance.PayerMensualite;
-    public string Permission => CatalogueDroits.Achat.PayerMensualite;
+    public string Permission => CatalogueDroits.Paiement.MarquerPaiementPaye;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -61,11 +61,13 @@ public sealed class GestionnairePayerMensualite : IGestionnaireOperation
 public sealed class GestionnaireSaisirValeursIndicateurs : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPerformance.SaisirValeursIndicateurs;
-    public string Permission => CatalogueDroits.Achat.SaisirIndicateurs;
+    public string Permission => ""; // déclaré ou constaté : vérifiée plus bas
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<SaisieValeursIndicateurs>(operation) is not { } s) return "Contenu de l'opération illisible.";
+        var droit = ReglesPerformance.PermissionSaisie(s.Nature);
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
         var structure = await db.Structures.FirstOrDefaultAsync(x => x.Id == s.IdStructure, ct);
         var indicateurs = await db.Indicateurs.ToListAsync(ct);
         var idsContrats = await db.Contrats.Where(c => c.IdStructure == s.IdStructure).Select(c => c.Id).ToListAsync(ct);
@@ -85,7 +87,7 @@ public sealed class GestionnaireSaisirValeursIndicateurs : IGestionnaireOperatio
 public sealed class GestionnaireConfirmerPerformance : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPerformance.ConfirmerPerformance;
-    public string Permission => CatalogueDroits.Achat.ConfirmerPerformance;
+    public string Permission => CatalogueDroits.Verification.ConfirmerPerformance;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {

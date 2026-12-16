@@ -1,32 +1,32 @@
 @inherits LayoutComponentBase
 
 @* Layout du module Administration : thème « Lavande ». Les liens n'apparaissent que si l'on a la permission correspondante. *@
-<CadreModule Titre="Administration" Theme="lavande" Permission="@CatalogueDroits.Admin.Acceder">
+<CadreModule Titre="Administration" Theme="lavande" Module="@Eupfass.Domaine.Commun.Modules.Administration">
     <Menu>
         <LienMenu Href="administration" Texte="Tableau de bord" Icone="@Icons.Material.Filled.Dashboard" Match="NavLinkMatch.All" />
-        @if (Session.APermission(CatalogueDroits.Admin.GererComptes) || Session.APermission(CatalogueDroits.Admin.GererRoles) || Session.APermission(CatalogueDroits.Admin.GererPostes))
+        @if (DroitsEcrans.GereLesComptes(Session.APermission) || DroitsEcrans.GereLesRoles(Session.APermission) || Session.APermission(CatalogueDroits.Admin.AutoriserPoste))
         {
             <div class="drawer-section-title">Accès</div>
         }
-        @if (Session.APermission(CatalogueDroits.Admin.GererComptes))
+        @if (DroitsEcrans.GereLesComptes(Session.APermission))
         {
             <LienMenu Href="administration/comptes" Texte="Comptes" Icone="@Icons.Material.Filled.People" />
         }
-        @if (Session.APermission(CatalogueDroits.Admin.GererRoles))
+        @if (DroitsEcrans.GereLesRoles(Session.APermission))
         {
             <LienMenu Href="administration/roles" Texte="Rôles et permissions" Icone="@Icons.Material.Filled.AdminPanelSettings" />
         }
-        @if (Session.APermission(CatalogueDroits.Admin.GererPostes))
+        @if (Session.APermission(CatalogueDroits.Admin.AutoriserPoste))
         {
             <LienMenu Href="administration/postes" Texte="Postes" Icone="@Icons.Material.Filled.Computer" />
         }
-        @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel) || Session.APermission(CatalogueDroits.Presence.GererReferentiel))
+        @if (DroitsEcrans.ImporteDesDonnees(Session.APermission))
         {
             @* Les écrans des données de référence sont dans Achat et Présence ; l'import Excel les remplit toutes *@
             <div class="drawer-section-title">Données de départ</div>
             <LienMenu Href="administration/import" Texte="Import Excel" Icone="@Icons.Material.Filled.GridOn" />
         }
-        @if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))
+        @if (Session.APermission(CatalogueDroits.Admin.ImporterStatistiques))
         {
             <div class="drawer-section-title">Site public</div>
             <LienMenu Href="administration/statistiques-site" Texte="Chiffres du site" Icone="@Icons.Material.Filled.BarChart" />

@@ -20,12 +20,17 @@ public static class EndpointsAdministration
     {
         var admin = routes.MapGroup("/api/admin");
 
-        var comptes = admin.MapGroup("/comptes").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererComptes));
-        comptes.MapGet("/", (ServiceAdministration s, CancellationToken ct) => s.ListerComptesAsync(ct));
+        // Codes de la Suite : une permission par action (ajouter, modifier, mot de passe provisoire)
+        var gestionComptes = new[] { CatalogueDroits.Admin.AjouterCompte, CatalogueDroits.Admin.ModifierCompte, CatalogueDroits.Admin.ReinitialiserMotDePasse };
+        var comptes = admin.MapGroup("/comptes");
+        comptes.MapGet("/", (ServiceAdministration s, CancellationToken ct) => s.ListerComptesAsync(ct))
+            .RequireAuthorization(Politiques.Exiger(gestionComptes));
         comptes.MapPost("/", async (DemandeCreationCompte d, ServiceAdministration s, CancellationToken ct) =>
-            Reponse(await s.CreerCompteAsync(d, ct)));
+            Reponse(await s.CreerCompteAsync(d, ct)))
+            .RequireAuthorization(Exiger(CatalogueDroits.Admin.AjouterCompte));
         comptes.MapPut("/{id:guid}", async (Guid id, DemandeModificationCompte d, ServiceAdministration s, HttpContext http, CancellationToken ct) =>
-            Reponse(await s.ModifierCompteAsync(id, d, IdConnecte(http), ct)));
+            Reponse(await s.ModifierCompteAsync(id, d, IdConnecte(http), ct)))
+            .RequireAuthorization(Exiger(CatalogueDroits.Admin.ModifierCompte));
         comptes.MapPut("/{id:guid}/mot-de-passe", async (Guid id, DemandeMotDePasse d, ServiceAdministration s,
             ServiceMotDePasseOublie oublis, HttpContext http, CancellationToken ct) =>
         {
@@ -33,29 +38,33 @@ public static class EndpointsAdministration
             // Mot de passe provisoire donné : les demandes « Mot de passe oublié » de ce compte sont traitées
             if (refus is null) await oublis.MarquerTraiteesAsync(id, IdConnecte(http), ct);
             return Reponse(refus);
-        });
+        })
+            .RequireAuthorization(Exiger(CatalogueDroits.Admin.ReinitialiserMotDePasse));
 
         // Demandes « Mot de passe oublié » en attente (comme la Suite : notifiées aux administrateurs des comptes)
-        var demandes = admin.MapGroup("/demandes-mot-de-passe").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererComptes));
+        var demandes = admin.MapGroup("/demandes-mot-de-passe").RequireAuthorization(Exiger(CatalogueDroits.Admin.ReinitialiserMotDePasse));
         demandes.MapGet("/", (ServiceMotDePasseOublie s, CancellationToken ct) => s.EnAttenteAsync(ct));
         demandes.MapPost("/{id:guid}/refuser", async (Guid id, ServiceMotDePasseOublie s, HttpContext http, CancellationToken ct) =>
             Reponse(await s.RefuserAsync(id, IdConnecte(http), ct)));
 
-        // La liste des rôles sert aussi à l'écran des comptes (cases à cocher) : GererComptes OU GererRoles
+        // La liste des rôles sert aussi à l'écran des comptes (cases à cocher) : consulter les rôles OU gérer les comptes
         admin.MapGet("/roles", (ServiceAdministration s, CancellationToken ct) => s.ListerRolesAsync(ct))
-            .RequireAuthorization(Politiques.Exiger(CatalogueDroits.Admin.GererRoles, CatalogueDroits.Admin.GererComptes));
-        var roles = admin.MapGroup("/roles").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererRoles));
-        roles.MapPost("/", async (DemandeRole d, ServiceAdministration s) => Reponse(await s.CreerRoleAsync(d)));
-        roles.MapPut("/{id:guid}", async (Guid id, DemandeRole d, ServiceAdministration s) => Reponse(await s.ModifierRoleAsync(id, d)));
-        roles.MapDelete("/{id:guid}", async (Guid id, ServiceAdministration s) => Reponse(await s.SupprimerRoleAsync(id)));
+            .RequireAuthorization(Politiques.Exiger([CatalogueDroits.Admin.ConsulterRoles, .. gestionComptes]));
+        var roles = admin.MapGroup("/roles");
+        roles.MapPost("/", async (DemandeRole d, ServiceAdministration s) => Reponse(await s.CreerRoleAsync(d)))
+            .RequireAuthorization(Exiger(CatalogueDroits.Admin.AjouterRole));
+        roles.MapPut("/{id:guid}", async (Guid id, DemandeRole d, ServiceAdministration s) => Reponse(await s.ModifierRoleAsync(id, d)))
+            .RequireAuthorization(Exiger(CatalogueDroits.Admin.ModifierRole));
+        roles.MapDelete("/{id:guid}", async (Guid id, ServiceAdministration s) => Reponse(await s.SupprimerRoleAsync(id)))
+            .RequireAuthorization(Exiger(CatalogueDroits.Admin.SupprimerRole));
 
-        var postes = admin.MapGroup("/postes").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererPostes));
+        var postes = admin.MapGroup("/postes").RequireAuthorization(Exiger(CatalogueDroits.Admin.AutoriserPoste));
         postes.MapGet("/", (ServiceAdministration s, CancellationToken ct) => s.ListerPostesAsync(ct));
         postes.MapPut("/{id:guid}", async (Guid id, DemandeAutorisationPoste d, ServiceAdministration s, CancellationToken ct) =>
             Reponse(await s.AutoriserPosteAsync(id, d.EstAutorise, ct)));
 
         // Historique des chiffres du site : l'import remplace tout ; 400 avec la liste des erreurs si le fichier est refusé
-        var statistiques = admin.MapGroup("/statistiques").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererStatistiquesSite));
+        var statistiques = admin.MapGroup("/statistiques").RequireAuthorization(Exiger(CatalogueDroits.Admin.ImporterStatistiques));
         statistiques.MapGet("/", (ServiceHistorique s, CancellationToken ct) => s.ApercuAsync(ct));
         statistiques.MapPost("/", async (DemandeImportHistorique d, ServiceHistorique s, HttpContext http, CancellationToken ct) =>
             await s.ImporterAsync(d, IdConnecte(http), http.User.FindFirst("name")?.Value ?? "?", ct) is { } erreurs

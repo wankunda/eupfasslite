@@ -14,7 +14,7 @@
 <FassEnTetePage Titre="Liste des contrats" Icone="@Icons.Material.Filled.Handshake" RetourHref="prestations" RetourTexte="Tableau de bord"
                 SousTitre="Valeur, factures et paiements des contrats des structures sanitaires">
     <Actions>
-        @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel))
+        @if (DroitsEcrans.GereLeReferentielAchat(Session.APermission))
         {
             <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Href="prestations/referentiel/contrats"
                         Icon="@Icons.Material.Filled.Edit" IconSize="16">Contrats et tarifs (Référentiel)</FassButton>
@@ -22,7 +22,7 @@
     </Actions>
 </FassEnTetePage>
 
-@if (!Session.APermission(CatalogueDroits.Achat.ConsulterContrats))
+@if (!Session.APermission(CatalogueDroits.Contrats.ConsulterContrats))
 {
     <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez pas la permission de consulter le suivi des contrats.</p></div>
     return;
@@ -137,7 +137,7 @@ else
     {
         if (Enum.TryParse<AlerteContrat>(AlerteParametre, out var a) && a != AlerteContrat.Aucune) _alerte = a;
         _structures = (await Socle.ListerAsync<Structure>()).ToDictionary(s => s.Id, s => s.Nom);
-        if (Session.APermission(CatalogueDroits.Achat.ConsulterContrats)) _tous = await Contrats.SuivisAsync();
+        if (Session.APermission(CatalogueDroits.Contrats.ConsulterContrats)) _tous = await Contrats.SuivisAsync();
     }
 
     private int Compter(AlerteContrat alerte) => _tous?.Count(s => ReglesContrats.Alertes(s, Contrats.Aujourdhui).Contains(alerte)) ?? 0;

@@ -94,7 +94,7 @@
 
     protected override void OnInitialized()
     {
-        _types = ImportSocle.Colonnes.Keys.Where(t => Session.APermission(ReglesSocle.PermissionPour(t))).ToList();
+        _types = ImportSocle.Colonnes.Keys.Where(t => ReglesSocle.PeutGerer(t, Session.APermission)).ToList();
         if (_types.Count > 0) _type = _types[0];
     }
 

@@ -21,7 +21,7 @@
         <FassInputText Class="search-input" PrefixIcon="@Icons.Material.Filled.Search" Clearable="true" placeholder="Objet, lieu, zone de santé..." Immediate
                        @bind-Value="_texte" />
     </div>
-    @if (Session.APermission(CatalogueDroits.Achat.GererMissions))
+    @if (Session.APermission(CatalogueDroits.Missions.AjouterMission))
     {
         <FassButton OnClick="Nouvelle" Icon="@Icons.Material.Filled.Add">Nouvelle mission</FassButton>
     }
@@ -111,7 +111,7 @@ else
         if (Enum.TryParse<StatutMission>(StatutParametre, out var statut)) _statut = statut.ToString();
         if (NouveauParametre != 1) return;
         Navigation.NavigateTo("prestations/missions", replace: true); // l'adresse ne doit plus rouvrir la fenêtre
-        if (Session.APermission(CatalogueDroits.Achat.GererMissions)) Nouvelle();
+        if (Session.APermission(CatalogueDroits.Missions.AjouterMission)) Nouvelle();
     }
 
     private async Task ChargerAsync() => _missions = await Missions.ListerAsync();

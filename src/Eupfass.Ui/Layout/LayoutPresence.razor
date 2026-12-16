@@ -1,7 +1,7 @@
 @inherits LayoutComponentBase
 
 @* Layout du module Présence : thème « Clinique » de la Suite (vert d'eau, menu vert foncé). Règles de la Suite. *@
-<CadreModule Titre="Présence" Theme="clinique" Permission="@CatalogueDroits.Presence.Acceder">
+<CadreModule Titre="Présence" Theme="clinique" Module="@Eupfass.Domaine.Commun.Modules.Presence">
     <Menu>
         <LienMenu Href="presence" Texte="Tableau de bord" Icone="@Icons.Material.Filled.Dashboard" Match="NavLinkMatch.All" />
         <div class="drawer-section-title">Registre de l'accueil</div>
@@ -13,7 +13,7 @@
         <LienMenu Href="presence/absences" Texte="Absences" Icone="@Icons.Material.Filled.EventBusy" />
         <LienMenu Href="presence/planning" Texte="Planning de garde" Icone="@Icons.Material.Filled.CalendarMonth" />
         <LienMenu Href="presence/arbitrage" Texte="Arbitrage des journées" Icone="@Icons.Material.Filled.Balance" />
-        @if (Session.APermission(CatalogueDroits.Presence.GererReferentiel))
+        @if (DroitsEcrans.GereLeReferentielPresence(Session.APermission))
         {
             @* Les données de référence de la Présence (avant : Administration) *@
             <div class="drawer-section-title">Référentiel</div>

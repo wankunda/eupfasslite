@@ -15,9 +15,11 @@ public class ParametrageTests
         foreach (var r in RolesTypes.Liste)
         {
             Assert.Null(ReglesAdministration.RaisonRefusRole(r.Nom, r.Permissions));
-            Assert.DoesNotContain(r.Permissions, p => p.StartsWith("ADMIN."));                   // l'Administration reste à l'Administrateur
-            Assert.False(r.Permissions.Contains(CatalogueDroits.Achat.ValiderFacture) && r.Permissions.Contains(CatalogueDroits.Achat.PayerFacture));
-            Assert.False(r.Permissions.Contains(CatalogueDroits.Achat.DeciderDossier) && r.Permissions.Contains(CatalogueDroits.Achat.ValiderFacture));
+            // L'Administration reste à l'Administrateur ; seules les succursales (codes ADMIN.* dans la Suite) se gèrent dans Présence
+            Assert.DoesNotContain(r.Permissions, p => p.StartsWith("ADMIN.")
+                && p is not (CatalogueDroits.Admin.AjouterSuccursale or CatalogueDroits.Admin.ModifierSuccursale));
+            Assert.False(r.Permissions.Contains(CatalogueDroits.Validation.ValiderFacture) && r.Permissions.Contains(CatalogueDroits.Paiement.MarquerPaiementPaye));
+            Assert.False(r.Permissions.Contains(CatalogueDroits.Verification.ValiderDossier) && r.Permissions.Contains(CatalogueDroits.Validation.ValiderFacture));
         }
         Assert.Equal(RolesTypes.Liste.Count, RolesTypes.Liste.Select(r => r.Nom).Distinct().Count());
         // Chaque permission métier (hors Administration) est donnée par au moins un rôle type
