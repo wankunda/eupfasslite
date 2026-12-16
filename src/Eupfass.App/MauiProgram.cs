@@ -10,7 +10,7 @@ namespace Eupfass.App;
 public static class MauiProgram
 {
     /// <summary>Adresse du serveur. À déplacer plus tard dans un écran Paramètres.</summary>
-    private static readonly Uri AdresseServeur = new("https://localhost:7001/");
+    private static readonly Uri AdresseServeur = new("https://localhost:7093/");
 
     public static MauiApp CreateMauiApp()
     {
