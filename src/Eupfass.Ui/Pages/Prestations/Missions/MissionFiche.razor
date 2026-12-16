@@ -1,0 +1,180 @@
+@page "/prestations/missions/{Id:guid}"
+@inject ServiceMissionsPoste Missions
+@inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Fiche d'une mission : port de MissionFiche de la Suite (en-tête et informations, panneau « Actions », modification
+    du brouillon dans la fenêtre modale, panneaux Vérificateurs et Compte rendu).
+    Circuit Lite (inchangé) : Brouillon → Soumise → Approuvée (ou Refusée, ou retour en Brouillon) → Clôturée.
+    Refuser demande un motif ; clôturer enregistre le compte rendu. Tout fonctionne hors ligne.
+*@
+
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm" Href="prestations/missions"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Missions</FassButton>
+
+@if (_mission is null)
+{
+    @if (_charge)
+    {
+        <div class="alert alert-danger"><p>Mission introuvable sur ce poste.</p></div>
+    }
+    else
+    {
+        <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+    }
+    return;
+}
+
+@{ var m = _mission; }
+
+<div class="glass-panel mb-md">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-sm">
+        <h2 class="mb-0">@m.Objet</h2>
+        <span class="badge @AffichageMissions.BadgeStatut(m.Statut)">@ReglesMissions.Libelle(m.Statut)</span>
+    </div>
+    <div class="grid grid-3 gap-md mt-md">
+        <div><span class="text-muted">Dates</span><br /><strong>@AffichageMissions.Periode(m.DateDebut, m.DateFin)</strong></div>
+        <div><span class="text-muted">Zone de santé</span><br />@(_zone ?? "—")</div>
+        <div><span class="text-muted">Lieu</span><br />@(m.Lieu ?? "—")</div>
+        <div><span class="text-muted">Projet</span><br />@(_projet ?? "—")</div>
+        <div><span class="text-muted">Décision</span><br />@(m.DateDecision is DateTime d ? $"le {d.ToLocalTime():dd/MM/yyyy}" : "—")</div>
+        <div><span class="text-muted">Motif / commentaire</span><br />@(m.MotifDecision ?? "—")</div>
+    </div>
+</div>
+
+@* ---------------- Actions sur la mission ---------------- *@
+@if (Possibles.Count > 0)
+{
+    <div class="glass-panel mb-md">
+        <h4>Actions</h4>
+        <div class="d-flex gap-sm flex-wrap align-center">
+            @if (Possibles.Any(v => v is StatutMission.Refusee or StatutMission.Approuvee or StatutMission.Cloturee))
+            {
+                <FassInputText style="max-width:420px" placeholder="@Invite" @bind-Value="_commentaire" />
+            }
+            @foreach (var vers in Possibles)
+            {
+                <FassButton Size="ButtonSize.Small" Disabled="_occupe" Icon="@Icone(vers)" IconSize="16"
+                            Variant="@(vers switch { StatutMission.Approuvee => ButtonVariant.Success, StatutMission.Refusee => ButtonVariant.Danger, _ => ButtonVariant.Primary })"
+                            Appearance="@(vers is StatutMission.Refusee or StatutMission.Brouillon ? ButtonAppearance.Outline : ButtonAppearance.Filled)"
+                            OnClick="() => ChangerAsync(vers)">@AffichageMissions.Action(vers)</FassButton>
+            }
+        </div>
+        @if (m.Statut == StatutMission.Approuvee)
+        {
+            <p class="text-muted mt-sm mb-0">Écrivez le compte rendu de la mission avant de la clôturer.</p>
+        }
+    </div>
+}
+
+@* ---------------- Modification du brouillon ---------------- *@
+@if (m.Statut == StatutMission.Brouillon && Session.APermission(CatalogueDroits.Achat.GererMissions))
+{
+    <div class="mb-md">
+        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Edit" IconSize="16"
+                    OnClick="Modifier">Modifier la mission</FassButton>
+    </div>
+}
+
+<div class="grid grid-2 gap-md mb-md">
+    <div class="glass-panel">
+        <h4>Vérificateurs</h4>
+        @if (m.Participants.Count == 0)
+        {
+            <p class="text-muted">Aucun vérificateur.</p>
+        }
+        else
+        {
+            <div class="activity-list">
+                @foreach (var p in m.Participants)
+                {
+                    var agent = _agents.GetValueOrDefault(p.IdAgent);
+                    <div class="activity-item">
+                        <div class="activity-content">
+                            <p class="activity-title"><Icon IconName="@Icons.Material.Filled.Person" Width="16" Height="16" /> @(agent?.NomComplet ?? "?")</p>
+                            <span class="activity-time text-muted">@(agent?.Fonction ?? "")</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    <div class="glass-panel">
+        <h4>Compte rendu</h4>
+        @if (string.IsNullOrEmpty(m.CompteRendu))
+        {
+            <p class="text-muted mb-0">@(m.Statut == StatutMission.Cloturee ? "Clôturée sans compte rendu." : "Il s'écrit à la clôture de la mission.")</p>
+        }
+        else
+        {
+            <p class="mb-0" style="white-space:pre-line">@m.CompteRendu</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Mission? _mission;
+    private bool _charge;
+    private bool _occupe;
+    private string? _zone;
+    private string? _projet;
+    private Dictionary<Guid, Agent> _agents = [];
+    private string? _commentaire;
+
+    /// <summary>Les statuts où la mission peut aller, pour lesquels l'utilisateur a la permission.</summary>
+    private List<StatutMission> Possibles => _mission is null ? [] :
+        Enum.GetValues<StatutMission>()
+            .Where(v => ReglesMissions.PeutPasser(_mission.Statut, v) && Session.APermission(ReglesMissions.PermissionPour(v)))
+            .ToList();
+
+    private string Invite => _mission?.Statut == StatutMission.Approuvee
+        ? "Compte rendu de la mission"
+        : "Commentaire, ou motif du refus (obligatoire pour refuser)";
+
+    protected override Task OnParametersSetAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _mission = (await Missions.ListerAsync()).FirstOrDefault(m => m.Id == Id);
+        _charge = true;
+        if (_mission is null) return;
+        _zone = (await Socle.ListerAsync<ZoneSante>()).FirstOrDefault(z => z.Id == _mission.IdZoneSante)?.Nom;
+        _projet = (await Socle.ListerAsync<Projet>()).FirstOrDefault(p => p.Id == _mission.IdProjet)?.Nom;
+        _agents = (await Socle.ListerAsync<Agent>()).ToDictionary(a => a.Id);
+    }
+
+    private void Modifier() => Dialogue.Show<MissionFormulaire>("Modifier la mission", new Dictionary<string, object>
+    {
+        [nameof(MissionFormulaire.Mission)] = _mission!,
+        [nameof(MissionFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync),
+    });
+
+    private async Task ChangerAsync(StatutMission vers)
+    {
+        _occupe = true;
+        var refus = await Missions.ChangerStatutAsync(new ChangementStatutMission(Id, vers, _commentaire));
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Mission");
+            return;
+        }
+        Toasts.ShowSuccess($"Mission « {ReglesMissions.Libelle(vers)} ». Envoi au serveur à la prochaine synchronisation.", "Mission");
+        _commentaire = null;
+        await ChargerAsync();
+    }
+
+    private static string Icone(StatutMission vers) => vers switch
+    {
+        StatutMission.Soumise => Icons.Material.Filled.Send,
+        StatutMission.Approuvee => Icons.Material.Filled.ThumbUp,
+        StatutMission.Refusee => Icons.Material.Filled.ThumbDown,
+        StatutMission.Brouillon => Icons.Material.Filled.Undo,
+        _ => Icons.Material.Filled.Done,
+    };
+}
