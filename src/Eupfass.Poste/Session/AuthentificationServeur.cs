@@ -88,6 +88,15 @@ public sealed class AuthentificationServeur(
         return new UtilisateurConnecte(profil.IdUtilisateur, profil.NomComplet, profil.ListePermissions());
     }
 
+    public async Task<(bool Envoyee, string Message)> DemanderMotDePasseOublieAsync(string identifiant, CancellationToken ct = default)
+    {
+        var message = await client.DemanderMotDePasseOublieAsync(
+            new DemandeMotDePasseOublie(identifiant.Trim(), await poste.ObtenirIdAsync(ct), poste.Nom), ct);
+        return message is null
+            ? (false, "Serveur injoignable. La demande doit se faire avec le réseau.")
+            : (message != MotDePasseOublie.MessageTropDeDemandes, message);
+    }
+
     public void Deconnecter()
     {
         jetons.Oublier(); // le badge JWT ne doit pas servir au compte suivant

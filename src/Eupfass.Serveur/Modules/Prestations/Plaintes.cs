@@ -76,13 +76,14 @@ public sealed class LimiteurDepots
     private readonly ConcurrentDictionary<string, List<DateTime>> _envois = new();
 
     /// <summary>Note un envoi pour cette clé (adresse) ; faux si elle a déjà atteint la limite.</summary>
-    public bool Autoriser(string? cle, DateTime maintenantUtc)
+    /// <param name="maximum">Envois permis par heure (5 par défaut ; 3 pour « Mot de passe oublié », comme la Suite).</param>
+    public bool Autoriser(string? cle, DateTime maintenantUtc, int maximum = MaximumParHeure)
     {
         var liste = _envois.GetOrAdd(string.IsNullOrWhiteSpace(cle) ? "inconnue" : cle, _ => []);
         lock (liste)
         {
             liste.RemoveAll(d => d < maintenantUtc.AddHours(-1));
-            if (liste.Count >= MaximumParHeure) return false;
+            if (liste.Count >= maximum) return false;
             liste.Add(maintenantUtc);
             return true;
         }
