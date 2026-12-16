@@ -9,13 +9,13 @@ namespace Eupfass.Ui.Layout;
 /// </summary>
 public static class ModulesUi
 {
-    public sealed record InfosModule(string Code, string Nom, string Adresse, string Icone);
+    public sealed record InfosModule(string Code, string Nom, string Adresse, string Icone, string Description);
 
-    private static readonly Dictionary<string, (string Adresse, string Icone)> Infos = new()
+    private static readonly Dictionary<string, (string Adresse, string Icone, string Description)> Infos = new()
     {
-        [Modules.AchatPrestations] = ("prestations", Icones.ShoppingCart),
-        [Modules.Presence] = ("presence", Icones.AccessTime),
-        [Modules.Administration] = ("administration", Icones.Settings),
+        [Modules.AchatPrestations] = ("prestations", Icones.ShoppingCart, "Factures, missions, contrats, enquêtes et plaintes"),
+        [Modules.Presence] = ("presence", Icones.AccessTime, "Registre de présence, absences, sorties, visites et gardes"),
+        [Modules.Administration] = ("administration", Icones.Settings, "Comptes, rôles, postes et chiffres du site"),
     };
 
     /// <summary>Les modules que l'utilisateur peut ouvrir (permission MODULE.Acceder), dans l'ordre du catalogue.</summary>
@@ -23,6 +23,6 @@ public static class ModulesUi
         CatalogueDroits.Modules
             .OrderBy(m => m.Ordre)
             .Where(m => Infos.ContainsKey(m.Code) && aPermission(m.Code + ".Acceder"))
-            .Select(m => new InfosModule(m.Code, m.Nom, Infos[m.Code].Adresse, Infos[m.Code].Icone))
+            .Select(m => new InfosModule(m.Code, m.Nom, Infos[m.Code].Adresse, Infos[m.Code].Icone, Infos[m.Code].Description))
             .ToList();
 }

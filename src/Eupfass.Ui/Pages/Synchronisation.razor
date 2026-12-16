@@ -1,19 +1,96 @@
 @page "/synchronisation"
 @inject MoteurSynchro Moteur
+@inject ToastService Toasts
 
-<h1>Synchronisation</h1>
-<p>Envoie votre travail au serveur, puis reçoit les nouveautés.</p>
+@*
+    Écran « Synchronisation », port de la page de la Suite : le bouton « Synchroniser maintenant » et la liste
+    des modifications de ce poste pas encore confirmées par le serveur (en attente ou refusées).
+    Une modification refusée ne repart pas toute seule : on peut la réessayer (après avoir corrigé la cause)
+    ou l'ignorer. Lite n'a ni conflits ni historique : ces deux panneaux de la Suite ne sont pas repris.
+*@
 
-<button @onclick="SynchroniserAsync" disabled="@_enCours">Synchroniser maintenant</button>
+<FassEnTetePage Titre="Synchronisation" Icone="@Icons.Material.Filled.Sync" RetourHref="" RetourTexte="Accueil"
+                SousTitre="@SousTitre">
+    <Actions>
+        <FassButton Size="ButtonSize.Small" OnClick="SynchroniserAsync" Loading="_enCours"
+                    Icon="@Icons.Material.Filled.Sync" IconSize="16">Synchroniser maintenant</FassButton>
+    </Actions>
+</FassEnTetePage>
 
-@if (_resultat is not null)
+@if (_etat is not null)
 {
-    <p>@_resultat</p>
+    <div class="cartes-chiffres mb-md">
+        <FassCarteChiffre Valeur="@AEnvoyer.ToString()" Libelle="modification(s) à envoyer" Icone="@Icons.Material.Filled.CloudUpload"
+                          Ton="@(AEnvoyer > 0 ? TonCarte.Alerte : TonCarte.Succes)" />
+        <FassCarteChiffre Valeur="@Refusees.ToString()" Libelle="modification(s) refusée(s)" Icone="@Icons.Material.Filled.Warning"
+                          Ton="@(Refusees > 0 ? TonCarte.Danger : TonCarte.Succes)" />
+    </div>
+
+    <div class="glass-panel mb-md">
+        <h4>Modifications non confirmées</h4>
+        @if (_etat.Operations.Count == 0)
+        {
+            <p class="text-muted mb-0">Toutes vos modifications ont été envoyées.</p>
+        }
+        else
+        {
+            <div class="activity-list">
+                @foreach (var o in _etat.Operations)
+                {
+                    var refusee = o.Refus is not null;
+                    <div class="activity-item">
+                        <div class="activity-icon @(refusee ? "danger" : "warning")">
+                            <Icon IconName="@Icons.Material.Filled.Sync" Width="20" Height="20" />
+                        </div>
+                        <div class="activity-content">
+                            <p class="activity-title">
+                                @AffichageSynchro.Decrire(o.TypeOperation)
+                                <span class="badge @(refusee ? "badge-danger" : "badge-warning")">@(refusee ? "Refusée" : "En attente")</span>
+                            </p>
+                            @if (refusee)
+                            {
+                                <p class="mb-0">@o.Refus</p>
+                            }
+                            <span class="activity-time text-muted">
+                                @AffichageSynchro.NomModule(o.Module) · @o.CreeLe.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            </span>
+                            @if (refusee)
+                            {
+                                @if (_aIgnorer == o.OperationId)
+                                {
+                                    <p class="mb-0 text-warning">Cette modification ne sera jamais envoyée au serveur. Confirmer l'abandon ?</p>
+                                    <FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => IgnorerAsync(o.OperationId)">Oui, abandonner</FassButton>
+                                    <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => _aIgnorer = null">Annuler</FassButton>
+                                }
+                                else
+                                {
+                                    <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => ReessayerAsync(o.OperationId)">Réessayer</FassButton>
+                                    <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => _aIgnorer = o.OperationId">Ignorer</FassButton>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
 }
 
 @code {
+    private EtatFileSynchro? _etat;
     private bool _enCours;
-    private string? _resultat;
+    private Guid? _aIgnorer;
+
+    private int Refusees => _etat?.Operations.Count(o => o.Refus is not null) ?? 0;
+    private int AEnvoyer => (_etat?.Operations.Count ?? 0) - Refusees;
+
+    private string SousTitre => _etat?.DerniereSynchro is DateTime d
+        ? $"Dernière synchronisation le {d.ToLocalTime():dd/MM/yyyy à HH:mm}"
+        : "Aucune synchronisation sur ce poste pour l'instant";
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync() => _etat = await Moteur.EtatAsync();
 
     private async Task SynchroniserAsync()
     {
@@ -21,21 +98,39 @@
         try
         {
             var bilan = await Moteur.SynchroniserAsync();
-            _resultat = $"{bilan.Envoyees} opération(s) envoyée(s), {bilan.Refusees} refusée(s), {bilan.Recues} changement(s) reçu(s).";
+            if (bilan.Refusees == 0)
+                Toasts.ShowSuccess($"{bilan.Envoyees} envoi(s), {bilan.Recues} changement(s) reçu(s).", "Synchronisation");
+            else
+                Toasts.ShowWarning($"{bilan.Refusees} opération(s) refusée(s) par le serveur : voir la liste ci-dessous.", "Synchronisation");
         }
         catch (SessionExpireeException e)
         {
             // Le serveur ne reconnaît plus la session (compte désactivé, poste retiré, jeton trop ancien)
-            _resultat = e.Message;
+            Toasts.ShowWarning(e.Message, "Synchronisation");
         }
         catch (HttpRequestException)
         {
             // Pas de réseau : ce n'est pas grave, le travail reste dans la file d'attente
-            _resultat = "Serveur injoignable. Votre travail est gardé sur ce poste ; réessayez plus tard.";
+            Toasts.ShowWarning("Serveur injoignable. Votre travail est gardé sur ce poste ; réessayez plus tard.", "Synchronisation");
         }
         finally
         {
             _enCours = false;
         }
+        await ChargerAsync();
+    }
+
+    private async Task ReessayerAsync(Guid id)
+    {
+        await Moteur.ReessayerAsync(id);
+        Toasts.ShowSuccess("La modification repartira à la prochaine synchronisation.", "Synchronisation");
+        await ChargerAsync();
+    }
+
+    private async Task IgnorerAsync(Guid id)
+    {
+        await Moteur.IgnorerAsync(id);
+        _aIgnorer = null;
+        await ChargerAsync();
     }
 }

@@ -1,4 +1,0 @@
-.tuiles { display: flex; gap: 16px; flex-wrap: wrap; }
-.tuile { width: 200px; display: flex; flex-direction: column; gap: 12px; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--gold); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); text-decoration: none; color: var(--text-primary); font-weight: 600; }
-.tuile:hover { border-color: var(--accent-color); border-top-color: var(--gold); }
-.tuile ::deep .icone { color: var(--accent-color); }

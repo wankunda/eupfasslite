@@ -1,14 +1,107 @@
 @page "/"
 @inject SessionPoste Session
+@inject MoteurSynchro Moteur
 
-@* Accueil : une tuile par module auquel l'utilisateur a accès (permission MODULE.Acceder). *@
+@*
+    Accueil « Ma journée », comme la page Home de la Suite : salutation, date du jour, ce qui attend
+    l'utilisateur, puis une carte par module auquel il a accès (permission MODULE.Acceder).
+    Affiché sans menu latéral (voir le layout). La recherche, les raccourcis et les notifications
+    de la Suite ne sont pas repris dans Lite.
+*@
 
-<h1>Bonjour @Session.Utilisateur?.NomComplet</h1>
-<p>Choisissez un module. Tout fonctionne hors ligne ; synchronisez quand le réseau revient.</p>
+<div class="accueil">
+    <div class="accueil-entete">
+        <div>
+            <h2 class="mb-xs">Bonjour @Prenom</h2>
+            <p class="text-muted mb-0">@DateDuJour · votre journée en un coup d'œil</p>
+        </div>
+    </div>
 
-<div class="tuiles">
-    @foreach (var module in ModulesUi.Accessibles(Session.APermission))
+    <h3 class="accueil-titre-section">À faire aujourd'hui</h3>
+    @if (_aFaire.Count == 0)
     {
-        <a class="tuile" href="@module.Adresse"><Icone Nom="@module.Icone" Taille="28" /> @module.Nom</a>
+        <p class="text-muted">Rien n'attend votre action pour l'instant.</p>
+    }
+    else
+    {
+        <div class="accueil-liste">
+            @foreach (var (nombre, libelle, detail) in _aFaire)
+            {
+                <a class="accueil-notification" href="synchronisation">
+                    <span class="accueil-compteur">@nombre</span>
+                    <div class="activity-content">
+                        <p class="activity-title mb-0">@libelle</p>
+                        <span class="text-muted">@detail</span>
+                    </div>
+                    <span class="accueil-lien">Ouvrir</span>
+                </a>
+            }
+        </div>
+    }
+
+    <h3 class="accueil-titre-section">Mes modules</h3>
+    @if (_modules.Count == 0)
+    {
+        <div class="empty-state-card">
+            <div class="empty-state-icon">
+                <Icon IconName="@Icons.Material.Filled.Info" Width="48" Height="48" />
+            </div>
+            <div class="empty-state-title">Aucun module</div>
+            <div class="empty-state-description">
+                Aucun module ne vous est attribué pour l'instant. Contactez l'administrateur de l'EUP FASS.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="quick-links-grid mb-md">
+            @foreach (var module in _modules)
+            {
+                <a class="quick-link-card" href="@module.Adresse">
+                    <Icone Nom="@module.Icone" Taille="40" />
+                    <span class="fw-bold">@module.Nom</span>
+                    <span class="text-muted text-center">@module.Description</span>
+                </a>
+            }
+        </div>
     }
 </div>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Francais = new("fr-FR");
+    private IReadOnlyList<ModulesUi.InfosModule> _modules = [];
+    private List<(int Nombre, string Libelle, string Detail)> _aFaire = [];
+
+    // « Marie Kasongo » : on salue par le premier mot du nom complet, comme la Suite
+    private string Prenom
+    {
+        get
+        {
+            var nom = Session.Utilisateur?.NomComplet ?? string.Empty;
+            return nom.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? nom;
+        }
+    }
+
+    private static string DateDuJour
+    {
+        get
+        {
+            var texte = DateTime.Now.ToString("dddd d MMMM yyyy", Francais);
+            return char.ToUpper(texte[0]) + texte[1..];
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _modules = ModulesUi.Accessibles(Session.APermission);
+
+        // Ce qui attend l'utilisateur sur CE poste : des saisies pas encore envoyées, ou refusées par le serveur
+        var file = await Moteur.EtatAsync();
+        var refusees = file.Operations.Count(o => o.Refus is not null);
+        var aEnvoyer = file.Operations.Count - refusees;
+        if (refusees > 0)
+            _aFaire.Add((refusees, "Saisie(s) refusée(s) par le serveur", "Synchronisation · à réessayer ou ignorer"));
+        if (aEnvoyer > 0)
+            _aFaire.Add((aEnvoyer, "Saisie(s) pas encore envoyée(s) au serveur", "Synchronisation · à synchroniser dès que le réseau revient"));
+    }
+}

@@ -1,45 +1,126 @@
 @page "/administration"
 @inject ServiceParametragePoste Parametrage
+@inject SessionPoste Session
+@inject NavigationManager Navigation
 
-<h1>Tableau de bord</h1>
-<p>
-    Comptes, rôles, postes autorisés et données du socle. Les comptes, rôles et postes se gèrent
-    <strong>en ligne</strong> (le serveur répond tout de suite). Les données du socle se saisissent même
-    hors ligne : elles partent au serveur à la prochaine synchronisation.
-</p>
+@*
+    Tableau de bord du module Administration, port de l'accueil Administration de la Suite : en-tête,
+    cartes chiffrées cliquables (un clic ouvre l'écran concerné), puis raccourcis vers les écrans.
+    Les comptes, rôles et postes sont demandés au serveur : hors ligne (ou sans la permission) leur carte affiche « ? ».
+    Le reste est compté sur le poste. Chaque groupe n'apparaît qu'avec la permission correspondante.
+*@
 
-@if (_tableau is not null)
+<FassEnTetePage Titre="Administration" Icone="@Icons.Material.Filled.AdminPanelSettings" RetourHref="" RetourTexte="Accueil"
+                SousTitre="Comptes, rôles, postes autorisés, données de départ et chiffres du site public" />
+
+@if (_t is null)
 {
-    @* Les chiffres de l'accueil Administration ; « ? » = le serveur n'a pas répondu (hors ligne ou sans droit) *@
-    <div class="cartes">
-        <CarteChiffre Valeur="_tableau.ComptesActifs" Libelle="compte(s) actif(s)" Lien="administration/comptes" />
-        <CarteChiffre Valeur="_tableau.ComptesBloques" Libelle="compte(s) bloqué(s) (mots de passe erronés)" Lien="administration/comptes" Ton="alerte" />
-        <CarteChiffre Valeur="_tableau.PostesEnAttente" Libelle="poste(s) à autoriser" Lien="administration/postes" Ton="attention" />
-        <CarteChiffre Valeur="_tableau.Parametrage.Roles" Libelle="rôle(s)" Lien="administration/roles" />
-        <CarteChiffre Valeur="_tableau.AgentsActifs" Libelle="agent(s) actif(s)" Lien="presence/referentiel/agents" />
-        <CarteChiffre Valeur="_tableau.Parametrage.Structures" Libelle="structure(s)" Lien="prestations/referentiel/structures" />
-        <CarteChiffre Valeur="_tableau.Parametrage.Contrats" Libelle="contrat(s)" Lien="prestations/referentiel/contrats" />
-        <CarteChiffre Valeur="_tableau.OperationsAEnvoyer" Libelle="saisie(s) de ce poste pas encore envoyée(s)" Lien="synchronisation" Ton="attention" />
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else
+{
+    @if (A(CatalogueDroits.Admin.GererComptes) || A(CatalogueDroits.Admin.GererRoles) || A(CatalogueDroits.Admin.GererPostes))
+    {
+        <h4 class="mb-sm">Accès</h4>
+        <div class="cartes-chiffres mb-md">
+            @if (A(CatalogueDroits.Admin.GererComptes))
+            {
+                <FassCarteChiffre Valeur="@Texte(_t.ComptesActifs)" Libelle="compte(s) actif(s)" Icone="@Icons.Material.Filled.People"
+                                  Ton="TonCarte.Info" OnClick="@(() => Ouvrir("administration/comptes"))" />
+                <FassCarteChiffre Valeur="@Texte(_t.ComptesBloques)" Libelle="compte(s) bloqué(s) (mots de passe erronés)" Icone="@Icons.Material.Filled.Lock"
+                                  Ton="@Alerte(_t.ComptesBloques, TonCarte.Danger)" OnClick="@(() => Ouvrir("administration/comptes"))" />
+            }
+            @if (A(CatalogueDroits.Admin.GererRoles))
+            {
+                <FassCarteChiffre Valeur="@Texte(_t.Parametrage.Roles)" Libelle="rôle(s)" Icone="@Icons.Material.Filled.Security"
+                                  Ton="TonCarte.Info" OnClick="@(() => Ouvrir("administration/roles"))" />
+            }
+            @if (A(CatalogueDroits.Admin.GererPostes))
+            {
+                <FassCarteChiffre Valeur="@Texte(_t.PostesEnAttente)" Libelle="poste(s) à autoriser" Icone="@Icons.Material.Filled.Computer"
+                                  Ton="@Alerte(_t.PostesEnAttente, TonCarte.Alerte)" OnClick="@(() => Ouvrir("administration/postes"))" />
+            }
+        </div>
+        @if (_t.ComptesActifs is null)
+        {
+            <FassBandeauInfo Class="mb-md">Serveur injoignable : les chiffres des comptes, rôles et postes s'afficheront au retour du réseau.</FassBandeauInfo>
+        }
+    }
+
+    <h4 class="mb-sm">Données et poste</h4>
+    <div class="cartes-chiffres mb-md">
+        <FassCarteChiffre Valeur="@_t.AgentsActifs.ToString()" Libelle="agent(s) actif(s)" Icone="@Icons.Material.Filled.Badge"
+                          Ton="TonCarte.Info" OnClick="@(() => Ouvrir("presence/referentiel/agents"))" />
+        <FassCarteChiffre Valeur="@_t.Parametrage.Structures.ToString()" Libelle="structure(s)" Icone="@Icons.Material.Filled.Business"
+                          Ton="TonCarte.Info" OnClick="@(() => Ouvrir("prestations/referentiel/structures"))" />
+        <FassCarteChiffre Valeur="@_t.Parametrage.Contrats.ToString()" Libelle="contrat(s)" Icone="@Icons.Material.Filled.Handshake"
+                          Ton="TonCarte.Info" OnClick="@(() => Ouvrir("prestations/referentiel/contrats"))" />
+        <FassCarteChiffre Valeur="@_t.OperationsAEnvoyer.ToString()" Libelle="saisie(s) de ce poste pas encore envoyée(s)" Icone="@Icons.Material.Filled.CloudUpload"
+                          Ton="@(_t.OperationsAEnvoyer > 0 ? TonCarte.Alerte : TonCarte.Succes)" OnClick="@(() => Ouvrir("synchronisation"))" />
+    </div>
+
+    <h4 class="mb-sm">Raccourcis</h4>
+    <div class="quick-links-grid">
+        @if (A(CatalogueDroits.Admin.GererComptes))
+        {
+            <a class="quick-link-card" href="administration/comptes">
+                <Icon IconName="@Icons.Material.Filled.People" Width="40" Height="40" />
+                <span class="fw-bold">Comptes</span>
+                <span class="text-muted text-center">Créer, modifier, débloquer, mot de passe provisoire</span>
+            </a>
+        }
+        @if (A(CatalogueDroits.Admin.GererRoles))
+        {
+            <a class="quick-link-card" href="administration/roles">
+                <Icon IconName="@Icons.Material.Filled.AdminPanelSettings" Width="40" Height="40" />
+                <span class="fw-bold">Rôles et permissions</span>
+                <span class="text-muted text-center">Qui a le droit de faire quoi, module par module</span>
+            </a>
+        }
+        @if (A(CatalogueDroits.Admin.GererPostes))
+        {
+            <a class="quick-link-card" href="administration/postes">
+                <Icon IconName="@Icons.Material.Filled.Computer" Width="40" Height="40" />
+                <span class="fw-bold">Postes</span>
+                <span class="text-muted text-center">Autoriser ou bloquer un ordinateur</span>
+            </a>
+        }
+        @if (A(CatalogueDroits.Achat.GererReferentiel) || A(CatalogueDroits.Presence.GererReferentiel))
+        {
+            <a class="quick-link-card" href="administration/import">
+                <Icon IconName="@Icons.Material.Filled.UploadFile" Width="40" Height="40" />
+                <span class="fw-bold">Import Excel</span>
+                <span class="text-muted text-center">Remplir les données de référence d'un coup</span>
+            </a>
+        }
+        @if (A(CatalogueDroits.Admin.GererStatistiquesSite))
+        {
+            <a class="quick-link-card" href="administration/statistiques-site">
+                <Icon IconName="@Icons.Material.Filled.BarChart" Width="40" Height="40" />
+                <span class="fw-bold">Chiffres du site</span>
+                <span class="text-muted text-center">Historique affiché sur le site public</span>
+            </a>
+        }
+        <a class="quick-link-card" href="synchronisation">
+            <Icon IconName="@Icons.Material.Filled.Sync" Width="40" Height="40" />
+            <span class="fw-bold">Synchronisation</span>
+            <span class="text-muted text-center">Envoyer et recevoir, saisies refusées</span>
+        </a>
     </div>
 }
 
-<h2>Catalogue des permissions</h2>
-@foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre))
-{
-    <h3>@module.Nom</h3>
-    <ul>
-        @foreach (var permission in CatalogueDroits.Permissions.Where(p => p.Code.StartsWith(module.Code + ".")))
-        {
-            <li><code>@permission.Code</code> : @permission.Libelle</li>
-        }
-    </ul>
-}
-
 @code {
-    private TableauDeBordAdministration? _tableau;
+    private TableauDeBordAdministration? _t;
 
-    protected override async Task OnInitializedAsync()
-    {
-        _tableau = await Parametrage.TableauDeBordAsync();
-    }
+    protected override async Task OnInitializedAsync() => _t = await Parametrage.TableauDeBordAsync();
+
+    private bool A(string permission) => Session.APermission(permission);
+
+    // « ? » quand le serveur n'a pas répondu
+    private static string Texte(int? nombre) => nombre?.ToString() ?? "?";
+
+    // Une carte « à traiter » ne prend sa couleur d'alerte que s'il y a vraiment quelque chose
+    private static TonCarte Alerte(int? nombre, TonCarte ton) => nombre > 0 ? ton : TonCarte.Succes;
+
+    private void Ouvrir(string adresse) => Navigation.NavigateTo(adresse);
 }
