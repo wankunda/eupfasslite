@@ -1,0 +1,132 @@
+@page "/administration/statistiques-site"
+@inject ImportHistoriquePoste Import
+@inject ClientAdministration Api
+@inject Eupfass.Poste.Modules.DossierFichiers Fichiers
+@inject SessionPoste Session
+
+@*
+    Historique des chiffres du site public (pages Expériences, Vérification, Paiement, Structures).
+    En trois temps : 1) télécharger le modèle Excel ; 2) choisir le fichier rempli : le poste le contrôle et montre
+    les erreurs ; 3) envoyer. L'envoi demande le réseau, et REMPLACE tout l'historique du serveur.
+    Les chiffres de Lite (factures payées, contrats) sont calculés tout seuls : ils ne passent pas par ce fichier.
+*@
+
+<h1>Chiffres du site public</h1>
+
+@if (!Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))
+{
+    <p class="alerte">Vous n'avez pas la permission d'importer l'historique du site.</p>
+}
+else
+{
+
+<p>
+    Le site affiche l'<strong>historique</strong> importé ici (projets passés, missions, paiements, contrats d'avant Lite)
+    <strong>et</strong> les chiffres calculés depuis Lite. Pour une même structure et une même période, l'historique l'emporte.
+</p>
+
+<h2>Ce que le serveur garde</h2>
+@if (_apercu is null)
+{
+    <p>@(_erreurApercu ?? "Chargement...")</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Projets</th><th>Missions</th><th>Paiements</th><th>Contrats</th><th>Dernier import</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>@_apercu.Projets</td><td>@_apercu.Missions</td><td>@_apercu.Paiements</td><td>@_apercu.Contrats</td>
+                <td>@(_apercu.DernierImport is { } d ? $"{d.ToLocalTime():dd/MM/yyyy HH:mm} par {_apercu.ParQui} ({_apercu.NomFichier})" : "jamais")</td>
+            </tr>
+        </tbody>
+    </table>
+}
+
+<h2>Importer un fichier</h2>
+<div class="formulaire">
+    <p>
+        <button class="secondaire" @onclick="FabriquerAsync">Télécharger le modèle Excel</button>
+        Feuilles PROJET, MISSIONS, PAIEMENTS et CONTRATS (titres en ligne 1, aide en commentaire de chaque titre).
+    </p>
+    <InputFile OnChange="LireAsync" accept=".xlsx" />
+</div>
+
+@if (_message is not null)
+{
+    @* white-space: pre-line : le serveur sépare ses erreurs par des retours à la ligne *@
+    <p class="@(_succes ? "succes" : "alerte")" style="white-space: pre-line">@_message</p>
+}
+
+@if (_lu is not null)
+{
+    <p>
+        Lu dans « @_nomFichier » : <strong>@_lu.Historique.Projets.Count</strong> projet(s),
+        <strong>@_lu.Historique.Missions.Count</strong> mission(s), <strong>@_lu.Historique.Paiements.Count</strong> paiement(s),
+        <strong>@_lu.Historique.Contrats.Count</strong> contrat(s).
+    </p>
+    @if (_lu.Erreurs.Count > 0)
+    {
+        <h3>À corriger dans le fichier (@_lu.Erreurs.Count)</h3>
+        <p>Rien ne sera envoyé tant qu'il reste une erreur.</p>
+        <ul>
+            @foreach (var erreur in _lu.Erreurs.Take(100)) { <li>@erreur</li> }
+        </ul>
+        @if (_lu.Erreurs.Count > 100) { <p>... et @(_lu.Erreurs.Count - 100) autres.</p> }
+    }
+    else
+    {
+        <p class="alerte">L'envoi remplace tout l'historique actuel du serveur par ce fichier.</p>
+        <button @onclick="EnvoyerAsync" disabled="@(!_lu.PeutEtreEnvoye || _envoi)">Remplacer l'historique par ce fichier</button>
+    }
+}
+}
+
+@code {
+    private ApercuHistorique? _apercu;
+    private string? _erreurApercu;
+    private ApercuImportHistorique? _lu;
+    private string? _nomFichier;
+    private string? _message;
+    private bool _succes;
+    private bool _envoi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite)) await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        var resultat = await Api.ApercuHistoriqueAsync();
+        (_apercu, _erreurApercu) = (resultat.Valeur, resultat.Erreur);
+    }
+
+    private async Task FabriquerAsync()
+    {
+        var chemin = await Fichiers.EnregistrerAsync(FichierHistoriqueExcel.NomModele, FichierHistoriqueExcel.FabriquerModele());
+        (_message, _succes) = ($"Modèle enregistré : {chemin}", true);
+    }
+
+    private async Task LireAsync(InputFileChangeEventArgs e)
+    {
+        _message = null;
+        _nomFichier = e.File.Name;
+        // ClosedXML a besoin d'un flux « rembobinable » : on copie le fichier en mémoire (20 Mo maximum)
+        using var memoire = new MemoryStream();
+        await e.File.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024).CopyToAsync(memoire);
+        memoire.Position = 0;
+        _lu = await Import.LireAsync(memoire);
+    }
+
+    private async Task EnvoyerAsync()
+    {
+        _envoi = true;
+        var resultat = await Import.EnvoyerAsync(_nomFichier, _lu!.Historique);
+        _envoi = false;
+        if (!resultat.EstReussi) { (_message, _succes) = (resultat.Erreur, false); return; }
+        (_message, _succes) = ("Historique remplacé. Le site affiche les nouveaux chiffres dès maintenant.", true);
+        _lu = null;
+        await ChargerAsync();
+    }
+}

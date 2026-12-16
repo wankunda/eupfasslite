@@ -1,0 +1,110 @@
+@page "/activites/paiement"
+@inject ServiceVitrine Vitrine
+@inject ILogger<Paiement> Logger
+
+<PageTitle>Paiements - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Montants déclarés par les structures de soins et montants validés par le FASS KORLS, par projet et par structure." />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container">
+        <a class="site-back" href="activites">← Retour aux activités</a>
+        <p class="site-eyebrow">Paiement</p>
+        <h1>Paiements</h1>
+        <p>Montants déclarés par les structures de soins et montants validés, par projet et par structure.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container">
+        <LienLexique />
+        @if (_donnees is null || _donnees.Paiements.Count == 0)
+        {
+            <div class="site-vide"><strong>Aucun paiement</strong>Les paiements effectués seront bientôt publiés.</div>
+        }
+        else
+        {
+            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" />
+
+            @* Un total par projet ET par monnaie : on n'additionne jamais des francs et des dollars *@
+            <h2>Par projet</h2>
+            <div class="site-table-zone">
+                <table class="site-table">
+                    <caption class="sr-only">Montants déclarés, validés et écart, par projet</caption>
+                    <thead><tr><th scope="col">Projet</th><th scope="col" class="num">Montant déclaré</th><th scope="col" class="num">Montant validé</th><th scope="col" class="num">Écart</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in _parProjet)
+                        {
+                            <tr>
+                                <td><strong>@p.Projet</strong></td>
+                                <td class="num">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
+                                <td class="num">@R.Formater(p.MontantValide, p.Monnaie)</td>
+                                <td class="num">@R.Formater(p.Ecart, p.Monnaie)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_parProjet.Count == 0)
+            {
+                <p>Aucun paiement pour ce choix.</p>
+            }
+
+            @if (_parStructure.Count > 0)
+            {
+                <h2 class="mt-lg">Par structure</h2>
+                <div class="site-table-zone">
+                    <table class="site-table">
+                        <caption class="sr-only">Montants déclarés, validés et écart, par structure</caption>
+                        <thead><tr><th scope="col">Projet</th><th scope="col">Structure</th><th scope="col" class="num">Montant déclaré</th><th scope="col" class="num">Montant validé</th><th scope="col" class="num">Écart</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in _parStructure.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                            {
+                                <tr>
+                                    <td>@p.Projet</td>
+                                    <td><strong>@p.Structure</strong></td>
+                                    <td class="num">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
+                                    <td class="num">@R.Formater(p.MontantValide, p.Monnaie)</td>
+                                    <td class="num">@R.Formater(p.Ecart, p.Monnaie)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <PaginationLiens Page="_page" TotalLignes="_parStructure.Count" />
+            }
+            <MiseAJourStatistiques Donnees="_donnees" />
+        }
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
+    [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+
+    private DonneesVitrine? _donnees;
+    private FiltreVitrine _filtre = new();
+    private List<int> _annees = [];
+    private List<MontantsParLigne> _parProjet = [];
+    private List<MontantsParLigne> _parStructure = [];
+    private int _page = 1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _donnees = await Vitrine.DonneesAsync();
+            _filtre = new FiltreVitrine(string.IsNullOrEmpty(ProjetQ) ? null : ProjetQ, int.TryParse(AnneeQ, out var a) ? a : null);
+            _annees = R.Annees(_donnees);
+            _parProjet = R.PaiementsParProjet(_donnees, _filtre);
+            _parStructure = R.PaiementsParStructure(_donnees, _filtre);
+            _page = PaginationLiens.Lire(PageQ, _parStructure.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lecture des paiements impossible");
+        }
+    }
+}

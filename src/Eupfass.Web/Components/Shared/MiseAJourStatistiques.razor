@@ -1,0 +1,14 @@
+@using Eupfass.Domaine.Site
+
+@* « De quand datent ces chiffres ? » sous chaque tableau : le visiteur sait ce qu'il lit. *@
+<p class="site-maj">
+    Chiffres de notre système de gestion à jour au <time datetime="@Donnees.DateCalcul.ToString("yyyy-MM-dd")">@Donnees.DateCalcul.ToLocalTime().ToString("dd/MM/yyyy")</time>
+    @if (Donnees.DateImport is { } import)
+    {
+        <span>@(" ; ")historique importé le <time datetime="@import.ToString("yyyy-MM-dd")">@import.ToLocalTime().ToString("dd/MM/yyyy")</time></span>
+    }.
+</p>
+
+@code {
+    [Parameter, EditorRequired] public DonneesVitrine Donnees { get; set; } = default!;
+}

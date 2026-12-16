@@ -459,6 +459,24 @@ il ne connaît aucun module en particulier. Ajouter un module ne demande donc **
 permanente) et l'API `/api/...` des postes. La mise en page de la Suite est reprise (`Layout/MainLayout.razor`,
 `wwwroot/app.css`, menu mobile dans `wwwroot/site.js`). Les pages Offres et Transparence ne sont **pas** reprises.
 
+### Les chiffres du site (décision du 16/12/2026)
+
+Les pages Expériences, Vérification, Paiement, Structures, Contractualisation et le bandeau de l'accueil
+affichent des chiffres qui viennent de **deux sources**, fusionnées par `ReglesStatistiques.Fusionner` (Domaine/Site) :
+
+1. **L'historique importé** (tables `Stat...`, serveur seulement) : Administration > « Chiffres du site ».
+   Le poste fabrique le modèle Excel (feuilles PROJET, MISSIONS, PAIEMENTS, CONTRATS), lit le fichier rempli,
+   montre les erreurs (`ReglesHistorique.Controler`), puis l'envoie **en ligne** (`/api/admin/statistiques`,
+   droit `ADMIN.GererStatistiquesSite`). Le serveur refait les contrôles. Un import **remplace** tout l'historique :
+   on corrige le fichier et on le réimporte, sans doublon.
+2. **Le calcul depuis Lite** (`CalculVitrine.Calculer`) : une facture Validée ou Payée = une mission (dossiers
+   déclarés / validés+ajournés) ; une facture Payée = un paiement ; chaque contrat du socle = un contrat.
+   Le projet est celui de la structure. La monnaie des montants de Lite se règle dans `Site:MonnaieLite` (CDF par défaut).
+
+Pour une même case (projet + structure + période), **l'historique l'emporte**. Le résultat est gardé 10 minutes en
+mémoire (`ServiceVitrine`) ; un import vide ce cache. Le site ne montre que des totaux, jamais un patient.
+L'adresse d'une fiche projet est calculée depuis son nom : `/experiences/projet-sante-ue`.
+
 Un formulaire en rendu statique est un vrai `<form method="post">` : Blazor remplit la propriété marquée
 `[SupplyParameterFromForm(Name = "Saisie")]`. Le `Name` doit correspondre au préfixe des champs
 (`@bind-Value="Saisie.Description"` produit le champ `Saisie.Description`), sinon la propriété reste vide.

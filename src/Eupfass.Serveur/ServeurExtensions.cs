@@ -12,6 +12,7 @@ using Eupfass.Serveur.Connexion;
 using Eupfass.Serveur.Donnees;
 using Eupfass.Serveur.Modules.Administration;
 using Eupfass.Serveur.Modules.Prestations;
+using Eupfass.Serveur.Modules.Site;
 using Eupfass.Serveur.Synchro;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Routing;
@@ -39,6 +40,7 @@ public static class ServeurExtensions
             ?? throw new InvalidOperationException("Chaîne de connexion « Eupfass » absente (appsettings.json).");
         services.AddDbContext<EupfassDbContext>(options => options.UseSqlServer(chaineConnexion));
         services.Configure<OptionsJetons>(configuration.GetSection(OptionsJetons.Section));
+        services.Configure<OptionsSite>(configuration.GetSection(OptionsSite.Section));
         return services.AddEupfassServeurSansBase();
     }
 
@@ -69,6 +71,11 @@ public static class ServeurExtensions
         // Site public : plaintes déposées sans compte
         services.AddScoped<ServicePlaintesPubliques>();
         services.AddSingleton<LimiteurDepots>();
+
+        // Site public : chiffres (historique importé + calcul Lite), gardés 10 minutes en mémoire
+        services.AddMemoryCache();
+        services.AddScoped<ServiceVitrine>();
+        services.AddScoped<ServiceHistorique>();
 
         // Tables envoyées aux postes (une ligne par table)
         services.AddScoped<ISourceSynchro, SourceSynchro<Projet>>();

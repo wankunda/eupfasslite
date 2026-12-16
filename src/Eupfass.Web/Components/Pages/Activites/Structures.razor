@@ -1,0 +1,115 @@
+@page "/activites/structures"
+@inject ServiceVitrine Vitrine
+@inject ILogger<Structures> Logger
+
+<PageTitle>Structures partenaires - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Les structures de soins partenaires du FASS KORLS (hôpitaux généraux de référence, centres de santé) : projets, missions de vérification, contrats et montants validés." />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container">
+        <a class="site-back" href="activites">← Retour aux activités</a>
+        <p class="site-eyebrow">Structures partenaires</p>
+        <h1>Les structures de soins partenaires</h1>
+        <p>Les structures de soins qui apparaissent dans nos missions de vérification, nos contrats et nos paiements.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container">
+        <LienLexique />
+        @if (_donnees is null || R.Chiffres(_donnees).Structures == 0)
+        {
+            <div class="site-vide"><strong>Aucune structure publiée</strong>La liste des structures partenaires sera bientôt disponible.</div>
+        }
+        else
+        {
+            @* Un seul formulaire GET : projet, année et recherche partent ensemble dans l'adresse *@
+            <form method="get" class="site-filtre">
+                <select name="projet" aria-label="Projet" onchange="this.form.requestSubmit()">
+                    <option value="">Tous les projets</option>
+                    @foreach (var p in _donnees.Projets)
+                    {
+                        <option value="@p.Code" selected="@(p.Code == _filtre.Projet)">@p.Designation</option>
+                    }
+                </select>
+                <select name="annee" aria-label="Année" onchange="this.form.requestSubmit()">
+                    <option value="">Toutes les années</option>
+                    @foreach (var a in R.Annees(_donnees))
+                    {
+                        <option value="@a" selected="@(a == _filtre.Annee)">@a</option>
+                    }
+                </select>
+                <input type="search" name="recherche" value="@RechercheQ" placeholder="Rechercher une structure" aria-label="Rechercher une structure" />
+                <button type="submit" class="btn btn-primary">Rechercher</button>
+            </form>
+
+            <div class="site-table-zone">
+                <table class="site-table">
+                    <caption class="sr-only">Structures partenaires : projets, missions, contrats et montants validés</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Structure</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Zone de santé</th>
+                            <th scope="col">Projets</th>
+                            <th scope="col" class="num">Missions</th>
+                            <th scope="col" class="num">Dossiers validés</th>
+                            <th scope="col" class="num">Contrats</th>
+                            <th scope="col" class="num">Montants validés</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in _structures.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                        {
+                            <tr>
+                                <td><strong>@s.Designation</strong></td>
+                                <td>@(s.TypeStructure ?? "—")</td>
+                                <td>@(s.ZoneSante ?? "—")</td>
+                                <td>@string.Join(", ", s.Projets)</td>
+                                <td class="num">@R.Nombre(s.Missions)</td>
+                                <td class="num">@R.Nombre(s.DossiersValides)</td>
+                                <td class="num">@R.Nombre(s.Contrats)</td>
+                                <td class="num">@(s.MontantsValides.Count == 0 ? "—" : string.Join(" + ", s.MontantsValides.Select(m => R.Formater(m.Valeur, m.Monnaie))))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_structures.Count == 0)
+            {
+                <p>Aucune structure pour ce choix.</p>
+            }
+            <PaginationLiens Page="_page" TotalLignes="_structures.Count" />
+            <MiseAJourStatistiques Donnees="_donnees" />
+        }
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
+    [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
+    [SupplyParameterFromQuery(Name = "recherche")] public string? RechercheQ { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+
+    private DonneesVitrine? _donnees;
+    private FiltreVitrine _filtre = new();
+    private List<StructureVitrine> _structures = [];
+    private int _page = 1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _donnees = await Vitrine.DonneesAsync();
+            _filtre = new FiltreVitrine(string.IsNullOrEmpty(ProjetQ) ? null : ProjetQ, int.TryParse(AnneeQ, out var a) ? a : null);
+            _structures = R.Structures(_donnees, _filtre, RechercheQ);
+            _page = PaginationLiens.Lire(PageQ, _structures.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lecture des structures impossible");
+        }
+    }
+}

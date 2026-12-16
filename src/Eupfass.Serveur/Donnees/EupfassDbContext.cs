@@ -5,6 +5,7 @@ using Eupfass.Domaine.Prestations.Enquetes;
 using Eupfass.Domaine.Prestations.Factures;
 using Eupfass.Domaine.Prestations.Missions;
 using Eupfass.Domaine.Prestations.Plaintes;
+using Eupfass.Domaine.Site;
 using Eupfass.Domaine.Presence;
 using Eupfass.Serveur.Connexion;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -45,6 +46,13 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
     public DbSet<Enquete> Enquetes => Set<Enquete>();
     public DbSet<Plainte> Plaintes => Set<Plainte>();
 
+    // Historique des chiffres du site public (serveur seulement : ces tables ne descendent pas sur les postes)
+    public DbSet<StatProjet> StatProjets => Set<StatProjet>();
+    public DbSet<StatMission> StatMissions => Set<StatMission>();
+    public DbSet<StatPaiement> StatPaiements => Set<StatPaiement>();
+    public DbSet<StatContrat> StatContrats => Set<StatContrat>();
+    public DbSet<StatImport> StatImports => Set<StatImport>();
+
     // Synchronisation
     public DbSet<OperationTraitee> OperationsTraitees => Set<OperationTraitee>();
 
@@ -77,6 +85,39 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
         modelBuilder.Entity<Plainte>().HasIndex(p => p.Numero).IsUnique();
         modelBuilder.Entity<Plainte>().Property(p => p.Numero).HasMaxLength(20);
         modelBuilder.Entity<Plainte>().Property(p => p.CodeSuiviEmpreinte).HasMaxLength(64);
+
+        // Historique du site : longueurs reprises de la Suite (les mêmes que ReglesHistorique contrôle)
+        modelBuilder.Entity<StatProjet>(e =>
+        {
+            e.Property(x => x.Designation).HasMaxLength(500);
+            e.Property(x => x.Sigle).HasMaxLength(50);
+            e.Property(x => x.Bailleur).HasMaxLength(100);
+            e.Property(x => x.BudgetTexte).HasMaxLength(100);
+            e.Property(x => x.ExecutionTexte).HasMaxLength(100);
+            e.Property(x => x.IneligiblesTexte).HasMaxLength(100);
+        });
+        modelBuilder.Entity<StatMission>(e =>
+        {
+            e.Property(x => x.Projet).HasMaxLength(500);
+            e.Property(x => x.Structure).HasMaxLength(250);
+            e.Property(x => x.TypeStructure).HasMaxLength(50);
+            e.Property(x => x.ZoneSante).HasMaxLength(100);
+        });
+        modelBuilder.Entity<StatPaiement>(e =>
+        {
+            e.Property(x => x.Projet).HasMaxLength(500);
+            e.Property(x => x.Structure).HasMaxLength(250);
+        });
+        modelBuilder.Entity<StatContrat>(e =>
+        {
+            e.Property(x => x.Projet).HasMaxLength(500);
+            e.Property(x => x.Structure).HasMaxLength(250);
+        });
+        modelBuilder.Entity<StatImport>(e =>
+        {
+            e.Property(x => x.NomCompte).HasMaxLength(200);
+            e.Property(x => x.NomFichier).HasMaxLength(260);
+        });
 
         modelBuilder.Entity<PosteTravail>().Property(p => p.Nom).HasMaxLength(200);
         modelBuilder.Entity<JetonRenouvellement>(j =>
