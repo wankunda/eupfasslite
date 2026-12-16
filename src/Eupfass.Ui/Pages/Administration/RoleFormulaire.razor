@@ -1,0 +1,62 @@
+@attribute [ModalTaille(ModalSize.Medium)]
+@inject ClientAdministration Api
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Nom et description d'un rôle (comme RoleFormulaire / RoleNouveau de la Suite). Un nouveau rôle peut partir vide
+    ou copier les permissions d'un rôle existant. Les permissions se règlent ensuite dans la matrice du rôle.
+*@
+
+<div class="grid gap-md">
+    <FassInputText Label="Nom du rôle" Required MaxLength="100" HelpText="Par exemple : Vérificateur, Comptable, Accueil." @bind-Value="_nom" />
+    <FassInputTextArea Label="Description" Rows="2" HelpText="Ce que fait une personne qui a ce rôle." @bind-Value="_description" />
+    @if (Role is null && Roles.Count > 0)
+    {
+        <FassInputSelect TValue="Guid?" Label="Copier les permissions de" Placeholder="Aucun : rôle vide" HelpText="Pour partir d'un rôle qui ressemble."
+                         Items="@Roles.Select(r => (Guid?)r.Id)" ItemText="@(id => Roles.First(r => r.Id == id).Nom)" @bind-Value="_modele" />
+    }
+</div>
+
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Rôle modifié ; null pour un nouveau rôle.</summary>
+    [Parameter] public RoleResume? Role { get; set; }
+
+    /// <summary>Rôles existants, pour « Copier les permissions de ».</summary>
+    [Parameter] public List<RoleResume> Roles { get; set; } = [];
+
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private string? _nom, _description;
+    private Guid? _modele;
+    private bool _occupe;
+
+    protected override void OnInitialized() => (_nom, _description) = (Role?.Nom, Role?.Description);
+
+    private async Task EnregistrerAsync()
+    {
+        var permissions = Role?.Permissions ?? Roles.FirstOrDefault(r => r.Id == _modele)?.Permissions ?? [];
+        if (ReglesAdministration.RaisonRefusRole(_nom ?? "", permissions) is { } refus)
+        {
+            Toasts.ShowWarning(refus, "Rôles");
+            return;
+        }
+        _occupe = true;
+        var demande = new DemandeRole(_nom!.Trim(), _description, [.. permissions]);
+        var resultat = Role is { } r ? await Api.ModifierRoleAsync(r.Id, demande) : await Api.CreerRoleAsync(demande);
+        _occupe = false;
+        if (!resultat.EstReussi)
+        {
+            Toasts.ShowWarning(resultat.Erreur!, "Rôles");
+            return;
+        }
+        Toasts.ShowSuccess(Role is null ? "Rôle créé. Cochez maintenant ses permissions." : "Rôle enregistré.", "Rôles");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}

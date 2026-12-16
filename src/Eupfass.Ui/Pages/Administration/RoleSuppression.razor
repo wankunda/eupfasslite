@@ -1,0 +1,38 @@
+@attribute [ModalTaille(ModalSize.Small)]
+@inject ClientAdministration Api
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@* Confirmation avant de supprimer un rôle (comme RoleSuppression de la Suite). Le serveur refuse un rôle encore attribué. *@
+
+<p>Supprimer définitivement le rôle « <strong>@Role.Nom</strong> » ?</p>
+@if (Role.NombreComptes > 0)
+{
+    <p class="text-warning">Il est attribué à @Role.NombreComptes compte(s) : retirez-le d'abord de ces comptes.</p>
+}
+<div class="d-flex gap-sm mt-md">
+    <FassButton Variant="ButtonVariant.Danger" Icon="@Icons.Material.Filled.Delete" Loading="_occupe" OnClick="SupprimerAsync">Oui, supprimer</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RoleResume Role { get; set; } = default!;
+    [Parameter] public EventCallback SurSuppression { get; set; }
+
+    private bool _occupe;
+
+    private async Task SupprimerAsync()
+    {
+        _occupe = true;
+        var resultat = await Api.SupprimerRoleAsync(Role.Id);
+        _occupe = false;
+        if (!resultat.EstReussi)
+        {
+            Toasts.ShowWarning(resultat.Erreur!, "Rôles");
+            return;
+        }
+        Toasts.ShowSuccess($"Rôle « {Role.Nom} » supprimé.", "Rôles");
+        Dialogue.Close();
+        await SurSuppression.InvokeAsync();
+    }
+}

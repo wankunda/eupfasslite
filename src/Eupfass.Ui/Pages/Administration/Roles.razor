@@ -1,140 +1,116 @@
 @page "/administration/roles"
 @inject ClientAdministration Api
 @inject ServiceParametragePoste Parametrage
+@inject DialogService Dialogue
+@inject ToastService Toasts
 
 @*
-    Rôles et permissions. Un rôle = un nom + des cases cochées, groupées par module.
-    Les nouveaux droits arrivent sur les postes au prochain renouvellement du badge (15 minutes au plus).
+    Gestion des rôles : port de GestionRolesPage de la Suite (tableau paginé, fenêtres pour le formulaire et la
+    suppression). Une ligne = un rôle : Permissions (ouvre la matrice des droits de ce rôle), Modifier (nom et
+    description), Supprimer. Le rôle Administrateur a toujours toutes les permissions : il ne se modifie pas.
+    Écran EN LIGNE. Les nouveaux droits arrivent sur les postes au prochain renouvellement du badge (15 minutes au plus).
 *@
 
-<h1>Rôles et permissions</h1>
-
-@if (_message is not null)
-{
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
-}
-
-<div class="actions">
-    <button @onclick="() => _saisie = new SaisieRole()">Nouveau rôle</button>
-    @if (_roles is not null && RolesTypes.Manquants(_roles.Select(r => r.Nom)).Count > 0)
-    {
-        <button class="secondaire" @onclick="CreerRolesTypesAsync"
-                title="@string.Join(", ", RolesTypes.Manquants(_roles.Select(r => r.Nom)).Select(r => r.Nom))">Créer les rôles types</button>
-    }
-</div>
-
-@if (_saisie is not null)
-{
-    <div class="formulaire">
-        <h2>@(_saisie.Id is null ? "Nouveau rôle" : $"Modifier « {_saisie.Nom} »")</h2>
-        <label>Nom <input @bind="_saisie.Nom" /></label>
-        <label>Description <input @bind="_saisie.Description" /></label>
-
-        @foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre))
+<FassEnTetePage Titre="Rôles et permissions" Icone="@Icons.Material.Filled.Lock" RetourHref="administration" RetourTexte="Administration"
+                SousTitre="Un rôle regroupe des permissions ; on l'attribue ensuite aux comptes.">
+    <Actions>
+        @if (_roles is not null && RolesTypes.Manquants(_roles.Select(r => r.Nom)).Count > 0)
         {
-            <label>@module.Nom</label>
-            <div class="cases">
-                @foreach (var permission in CatalogueDroits.Permissions.Where(p => p.Code.StartsWith(module.Code + ".")))
-                {
-                    <label>
-                        <input type="checkbox" checked="@_saisie.Permissions.Contains(permission.Code)"
-                               @onchange="e => Cocher(permission.Code, (bool)e.Value!)" />
-                        @permission.Libelle
-                    </label>
-                }
-            </div>
+            <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.AutoAwesome" IconSize="16" Loading="_occupe"
+                        Tooltip="@string.Join(", ", RolesTypes.Manquants(_roles.Select(r => r.Nom)).Select(r => r.Nom))" OnClick="CreerRolesTypesAsync">Créer les rôles types</FassButton>
         }
+        <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16" OnClick="Nouveau">Nouveau rôle</FassButton>
+    </Actions>
+</FassEnTetePage>
 
-        <div class="actions">
-            <button @onclick="EnregistrerAsync">Enregistrer</button>
-            <button class="secondaire" @onclick="() => _saisie = null">Annuler</button>
-        </div>
-    </div>
+@if (_erreur is not null)
+{
+    <div class="alert alert-warning mb-md"><Icon IconName="@Icons.Material.Filled.CloudOff" /><p>@_erreur</p></div>
 }
 
 @if (_roles is null)
 {
-    <p>Chargement...</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (_roles.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Lock" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucun rôle</div>
+        <div class="empty-state-description">Créez un rôle, ou les rôles types d'un clic.</div>
+    </div>
 }
 else
 {
-    <table>
-        <thead><tr><th>Rôle</th><th>Description</th><th>Permissions</th><th>Comptes</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var role in _roles)
-            {
-                var estAdministrateur = role.Nom == ReglesAdministration.RoleAdministrateur;
-                <tr>
-                    <td>@role.Nom</td>
-                    <td>@role.Description</td>
-                    <td>@role.Permissions.Count</td>
-                    <td>@role.NombreComptes</td>
-                    <td class="actions">
-                        @if (!estAdministrateur)
-                        {
-                            <button class="secondaire" @onclick="() => Modifier(role)">Modifier</button>
-                            <button class="secondaire" @onclick="() => SupprimerAsync(role)">Supprimer</button>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <FassListePaginee Items="_roles" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Rôle</th><th>Description</th><th>Permissions</th><th>Comptes</th><th style="width:150px"></th></tr></thead>
+                <tbody>
+                    @foreach (var r in page)
+                    {
+                        var admin = r.Nom == ReglesAdministration.RoleAdministrateur;
+                        <tr>
+                            <td data-label="Rôle"><strong>@r.Nom</strong> @if (admin) { <span class="badge badge-warning ml-xs">toutes les permissions</span> }</td>
+                            <td data-label="Description">@(r.Description ?? "—")</td>
+                            <td data-label="Permissions">@r.Permissions.Count</td>
+                            <td data-label="Comptes">@r.NombreComptes</td>
+                            <td class="action-buttons">
+                                <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Tooltip="Permissions" Icon="@Icons.Material.Filled.Lock"
+                                            Href="@($"administration/roles/{r.Id}")" />
+                                @if (!admin)
+                                {
+                                    <FassButton Variant="ButtonVariant.Success" Size="ButtonSize.Small" Tooltip="Modifier" Icon="@Icons.Material.Filled.Edit" OnClick="() => Modifier(r)" />
+                                    <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Tooltip="Supprimer" Icon="@Icons.Material.Filled.Delete" OnClick="() => Supprimer(r)" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
 }
 
 @code {
     private List<RoleResume>? _roles;
-    private SaisieRole? _saisie;
-    private string? _message;
-    private bool _succes;
+    private string? _erreur;
+    private bool _occupe;
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 
     private async Task ChargerAsync()
     {
         var resultat = await Api.ListerRolesAsync();
-        _roles = resultat.Valeur ?? [];
-        if (resultat.Erreur is not null) (_message, _succes) = (resultat.Erreur, false);
+        _roles = [.. (resultat.Valeur ?? []).OrderBy(r => r.Nom)];
+        _erreur = resultat.Erreur;
     }
 
-    private void Modifier(RoleResume r) =>
-        _saisie = new SaisieRole { Id = r.Id, Nom = r.Nom, Description = r.Description, Permissions = r.Permissions.ToHashSet() };
-
-    private void Cocher(string code, bool coche)
+    private void Nouveau() => Dialogue.Show<RoleFormulaire>("Nouveau rôle", new Dictionary<string, object>
     {
-        if (coche) _saisie!.Permissions.Add(code); else _saisie!.Permissions.Remove(code);
-    }
+        [nameof(RoleFormulaire.Roles)] = _roles ?? [],
+        [nameof(RoleFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 
-    private async Task EnregistrerAsync()
+    private void Modifier(RoleResume r) => Dialogue.Show<RoleFormulaire>($"Modifier « {r.Nom} »", new Dictionary<string, object>
     {
-        var refus = ReglesAdministration.RaisonRefusRole(_saisie!.Nom, _saisie.Permissions);
-        if (refus is not null) { (_message, _succes) = (refus, false); return; }
+        [nameof(RoleFormulaire.Role)] = r,
+        [nameof(RoleFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 
-        var demande = new DemandeRole(_saisie.Nom, _saisie.Description, _saisie.Permissions.ToList());
-        var resultat = _saisie.Id is { } id ? await Api.ModifierRoleAsync(id, demande) : await Api.CreerRoleAsync(demande);
-        (_message, _succes) = (resultat.Erreur ?? "Rôle enregistré.", resultat.EstReussi);
-        if (resultat.EstReussi) { _saisie = null; await ChargerAsync(); }
-    }
+    private void Supprimer(RoleResume r) => Dialogue.Show<RoleSuppression>("Supprimer le rôle", new Dictionary<string, object>
+    {
+        [nameof(RoleSuppression.Role)] = r,
+        [nameof(RoleSuppression.SurSuppression)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 
-    /// <summary>Lot 7 : les rôles types (Vérificateur, Comptable, Accueil…) créés en un clic, puis modifiables.</summary>
+    /// <summary>Les rôles types (Vérificateur, Comptable, Accueil…) créés en un clic, puis modifiables.</summary>
     private async Task CreerRolesTypesAsync()
     {
-        (_succes, _message) = await Parametrage.CreerRolesTypesAsync();
+        _occupe = true;
+        var (reussi, message) = await Parametrage.CreerRolesTypesAsync();
+        _occupe = false;
+        if (reussi) Toasts.ShowSuccess(message, "Rôles"); else Toasts.ShowWarning(message, "Rôles");
         await ChargerAsync();
-    }
-
-    private async Task SupprimerAsync(RoleResume role)
-    {
-        var resultat = await Api.SupprimerRoleAsync(role.Id);
-        (_message, _succes) = (resultat.Erreur ?? $"Rôle « {role.Nom} » supprimé.", resultat.EstReussi);
-        await ChargerAsync();
-    }
-
-    private sealed class SaisieRole
-    {
-        public Guid? Id { get; set; }
-        public string Nom { get; set; } = "";
-        public string? Description { get; set; }
-        public HashSet<string> Permissions { get; set; } = [];
     }
 }
