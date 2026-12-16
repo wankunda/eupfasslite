@@ -1,18 +1,23 @@
 @page "/synchronisation"
+@using Eupfass.Poste.Donnees
+@implements IDisposable
 @inject MoteurSynchro Moteur
+@inject PlanificateurSynchro Planificateur
+@inject EtatApplication Etat
 @inject ToastService Toasts
 
 @*
     Écran « Synchronisation », port de la page de la Suite : le bouton « Synchroniser maintenant » et la liste
     des modifications de ce poste pas encore confirmées par le serveur (en attente ou refusées).
     Une modification refusée ne repart pas toute seule : on peut la réessayer (après avoir corrigé la cause)
-    ou l'ignorer. Lite n'a ni conflits ni historique : ces deux panneaux de la Suite ne sont pas repris.
+    ou l'ignorer. Panneau « Historique » comme la Suite (les passages automatiques sans rien de nouveau n'y sont pas notés).
+    Lite n'a pas de conflits : ce panneau de la Suite n'est pas repris.
 *@
 
 <FassEnTetePage Titre="Synchronisation" Icone="@Icons.Material.Filled.Sync" RetourHref="" RetourTexte="Accueil"
                 SousTitre="@SousTitre">
     <Actions>
-        <FassButton Size="ButtonSize.Small" OnClick="SynchroniserAsync" Loading="_enCours"
+        <FassButton Size="ButtonSize.Small" OnClick="SynchroniserAsync" Loading="Etat.SynchroEnCours"
                     Icon="@Icons.Material.Filled.Sync" IconSize="16">Synchroniser maintenant</FassButton>
     </Actions>
 </FassEnTetePage>
@@ -76,48 +81,82 @@
     </div>
 }
 
+@* Historique *@
+<div class="glass-panel mb-md">
+    <h4>Historique</h4>
+    @if (_historique.Count == 0)
+    {
+        <p class="text-muted mb-0">Aucune synchronisation pour l'instant.</p>
+    }
+    else
+    {
+        <FassListePaginee Items="_historique" Context="historiquePage">
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead>
+                        <tr><th>Date</th><th>Déclencheur</th><th>Résultat</th><th>Envoyées</th><th>Refusées</th><th>Reçues</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in historiquePage)
+                        {
+                            <tr>
+                                <td data-label="Date">@r.Debut.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td data-label="Déclencheur">@AffichageSynchro.Declencheur(r.Declencheur)</td>
+                                <td data-label="Résultat"><span class="badge @(r.Reussi ? "badge-success" : "badge-warning")">@(r.Reussi ? "Réussie" : r.Message ?? "Échec")</span></td>
+                                <td data-label="Envoyées">@r.NbEnvoyees</td>
+                                <td data-label="Refusées">@r.NbRefusees</td>
+                                <td data-label="Reçues">@r.NbRecues</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+    }
+</div>
+
 @code {
     private EtatFileSynchro? _etat;
-    private bool _enCours;
+    private IReadOnlyList<PassageSynchro> _historique = [];
     private Guid? _aIgnorer;
 
     private int Refusees => _etat?.Operations.Count(o => o.Refus is not null) ?? 0;
     private int AEnvoyer => (_etat?.Operations.Count ?? 0) - Refusees;
 
-    private string SousTitre => _etat?.DerniereSynchro is DateTime d
+    private string SousTitre => (Etat.EnLigne ? "" : "Hors ligne · ") + (_etat?.DerniereSynchro is DateTime d
         ? $"Dernière synchronisation le {d.ToLocalTime():dd/MM/yyyy à HH:mm}"
-        : "Aucune synchronisation sur ce poste pour l'instant";
+        : "Aucune synchronisation sur ce poste pour l'instant");
 
-    protected override async Task OnInitializedAsync() => await ChargerAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        // La synchronisation automatique tourne en arrière-plan : l'écran se met à jour tout seul
+        Planificateur.SynchroTerminee += SurSynchroTerminee;
+        Etat.Changement += Redessiner;
+        await ChargerAsync();
+    }
 
-    private async Task ChargerAsync() => _etat = await Moteur.EtatAsync();
+    private async Task ChargerAsync()
+    {
+        _etat = await Moteur.EtatAsync();
+        _historique = await Planificateur.HistoriqueAsync();
+    }
 
     private async Task SynchroniserAsync()
     {
-        _enCours = true;
-        try
-        {
-            var bilan = await Moteur.SynchroniserAsync();
-            if (bilan.Refusees == 0)
-                Toasts.ShowSuccess($"{bilan.Envoyees} envoi(s), {bilan.Recues} changement(s) reçu(s).", "Synchronisation");
-            else
-                Toasts.ShowWarning($"{bilan.Refusees} opération(s) refusée(s) par le serveur : voir la liste ci-dessous.", "Synchronisation");
-        }
-        catch (SessionExpireeException e)
-        {
-            // Le serveur ne reconnaît plus la session (compte désactivé, poste retiré, jeton trop ancien)
-            Toasts.ShowWarning(e.Message, "Synchronisation");
-        }
-        catch (HttpRequestException)
-        {
-            // Pas de réseau : ce n'est pas grave, le travail reste dans la file d'attente
-            Toasts.ShowWarning("Serveur injoignable. Votre travail est gardé sur ce poste ; réessayez plus tard.", "Synchronisation");
-        }
-        finally
-        {
-            _enCours = false;
-        }
+        var resultat = await Planificateur.SynchroniserAsync(DeclencheurSynchro.Manuel);
+        AffichageSynchro.Annoncer(Toasts, resultat);
         await ChargerAsync();
+    }
+
+    // Levés depuis un fil d'arrière-plan : InvokeAsync revient sur le fil de l'écran
+    private void SurSynchroTerminee(ResultatSynchro _) => InvokeAsync(async () => { await ChargerAsync(); StateHasChanged(); });
+
+    private void Redessiner() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Planificateur.SynchroTerminee -= SurSynchroTerminee;
+        Etat.Changement -= Redessiner;
     }
 
     private async Task ReessayerAsync(Guid id)

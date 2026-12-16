@@ -1,5 +1,7 @@
 using Eupfass.Domaine.Commun;
 using Eupfass.Domaine.Synchro;
+using Eupfass.Poste.Synchro;
+using Fass.Components;
 
 namespace Eupfass.Ui.Pages;
 
@@ -61,4 +63,23 @@ public static class AffichageSynchro
         Modules.Administration => "Administration",
         _ => code,
     };
+
+    /// <summary>Le déclencheur d'un passage, en clair (colonne « Déclencheur » de l'historique).</summary>
+    public static string Declencheur(string declencheur) => declencheur switch
+    {
+        nameof(DeclencheurSynchro.Connexion) => "Connexion",
+        nameof(DeclencheurSynchro.Automatique) => "Automatique",
+        nameof(DeclencheurSynchro.RetourReseau) => "Retour du réseau",
+        nameof(DeclencheurSynchro.Manuel) => "Manuelle",
+        _ => declencheur
+    };
+
+    /// <summary>Le petit message (toast) après une synchronisation lancée à la main.</summary>
+    public static void Annoncer(ToastService toasts, ResultatSynchro resultat)
+    {
+        if (resultat.Reussie && resultat.Bilan?.Refusees == 0)
+            toasts.ShowSuccess(resultat.Message ?? "Synchronisation terminée.", "Synchronisation");
+        else
+            toasts.ShowWarning(resultat.Message ?? "La synchronisation n'a pas abouti.", "Synchronisation");
+    }
 }
