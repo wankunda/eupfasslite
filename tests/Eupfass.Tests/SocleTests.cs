@@ -1,4 +1,8 @@
+using System.Text.Json;
 using ClosedXML.Excel;
+using Eupfass.Domaine.Administration;
+using Eupfass.Domaine.Prestations.Factures;
+using Eupfass.Domaine.Synchro;
 using Eupfass.Domaine.Commun;
 using Eupfass.Poste;
 using Eupfass.Poste.Donnees;
@@ -100,6 +104,52 @@ public class SocleTests
         var connexion = new SqliteConnection("Data Source=:memory:");
         await connexion.OpenAsync();
         return connexion;
+    }
+
+    [Fact]
+    public async Task Chaque_donnee_de_reference_demande_la_permission_de_son_module()
+    {
+        using var serveur = Outils.CreerServeur();
+        var synchro = serveur.GetRequiredService<ServiceSynchro>();
+        static OperationSynchro Ligne(Entite e) => new(Guid.NewGuid(), "X", OperationsSocle.EnregistrerSocle, e.Id,
+            JsonSerializer.Serialize(new OperationsSocle.DonneesEnregistrerSocle(e.GetType().Name, JsonSerializer.Serialize(e, e.GetType()))),
+            DateTime.UtcNow);
+
+        // Le chef de cellule Achat gère projets et bailleurs, pas les agents ; la RH l'inverse
+        var achat = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Achat.GererReferentiel);
+        var rh = new Acteur(Guid.NewGuid(), p => p == CatalogueDroits.Presence.GererReferentiel);
+        var reponse = await synchro.EnvoyerAsync(new DemandeEnvoi([Ligne(new Bailleur { Sigle = "BM", Nom = "Banque mondiale" }),
+            Ligne(new Agent { NomComplet = "Kalala" })]), achat);
+        Assert.True(reponse.Resultats[0].Acceptee);
+        Assert.False(reponse.Resultats[1].Acceptee);
+        Assert.Contains(CatalogueDroits.Presence.GererReferentiel, reponse.Resultats[1].Message);
+
+        reponse = await synchro.EnvoyerAsync(new DemandeEnvoi([Ligne(new Fonction { Nom = "Gardien" }), Ligne(new Projet { Nom = "PDSS" })]), rh);
+        Assert.True(reponse.Resultats[0].Acceptee);
+        Assert.False(reponse.Resultats[1].Acceptee);
+    }
+
+    [Fact]
+    public async Task L_import_relie_projet_et_bailleur_par_sigle_et_agent_a_une_fonction_de_la_liste()
+    {
+        using var serveur = Outils.CreerServeur();
+        using var connexion = await OuvrirAsync();
+        using var poste = CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
+        var socle = poste.GetRequiredService<ServiceSoclePoste>();
+        var import = poste.GetRequiredService<ImportSocle>();
+        var bailleur = new Bailleur { Sigle = "BM", Nom = "Banque mondiale" };
+        await socle.EnregistrerAsync(bailleur);
+        await socle.EnregistrerAsync(new Fonction { Nom = "Gardien" });
+
+        using var projets = Classeur(["Nom", "Bailleur", "TauxFondsEquite"], ["PDSS", "bm", "10"], ["PMNS", "Banque mondiale", ""]);
+        var resultat = await import.LireAsync(nameof(Projet), projets);
+        Assert.Empty(resultat.Erreurs);
+        Assert.All(resultat.Lignes, l => Assert.Equal(bailleur.Id, ((Projet)l).IdBailleur));
+
+        using var agents = Classeur(["NomComplet", "Fonction", "Succursale", "Actif"], ["Mbuyi", "GARDIEN", "", ""], ["Ilunga", "Pilote", "", ""]);
+        resultat = await import.LireAsync(nameof(Agent), agents);
+        Assert.Equal("Gardien", Assert.IsType<Agent>(Assert.Single(resultat.Lignes)).Fonction); // écrit comme dans la liste
+        Assert.Contains("fonction", Assert.Single(resultat.Erreurs));
     }
 
     private static ServiceProvider CreerPoste(SqliteConnection connexion, ServiceSynchro serveur)

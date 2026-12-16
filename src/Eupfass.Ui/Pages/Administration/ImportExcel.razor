@@ -2,11 +2,13 @@
 @inject ImportSocle Import
 @inject ServiceSoclePoste Socle
 @inject ServiceParametragePoste Parametrage
+@inject SessionPoste Session
 
 @*
     Import Excel du socle, en deux temps : 1) lire et montrer ce qui sera fait ; 2) confirmer.
-    Ordre conseillé : projets, zones de santé, succursales, puis structures et agents
-    (qui font référence aux trois premiers par leur nom).
+    Ordre conseillé : bailleurs, projets, zones de santé, succursales, fonctions, puis structures et agents
+    (qui font référence aux premiers par leur nom). On ne voit que les types que l'on a le droit de gérer :
+    ACHAT.Referentiel.Gerer (bailleurs, projets, structures, contrats...) et PRES.Referentiel.Gerer (agents...).
 *@
 
 <h1>Import Excel</h1>
@@ -14,7 +16,7 @@
 <div class="formulaire">
     <label>Que contient le fichier ?
         <select @bind="_type">
-            @foreach (var type in ImportSocle.Colonnes.Keys)
+            @foreach (var type in _types)
             {
                 <option value="@type">@type</option>
             }
@@ -56,7 +58,15 @@
 }
 
 @code {
+    // Les types que ce compte peut gérer (chaque type appartient au référentiel d'un module)
+    private List<string> _types = [];
     private string _type = ImportSocle.Colonnes.Keys.First();
+
+    protected override void OnInitialized()
+    {
+        _types = ImportSocle.Colonnes.Keys.Where(t => Session.APermission(ReglesSocle.PermissionPour(t))).ToList();
+        if (_types.Count > 0) _type = _types[0];
+    }
     private ResultatImport? _resultat;
     private string? _message;
     private bool _succes;

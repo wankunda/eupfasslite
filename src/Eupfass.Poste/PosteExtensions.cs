@@ -79,10 +79,12 @@ public static class PosteExtensions
         services.AddScoped<ImportHistoriquePoste>();
 
         // Une ligne par table reçue du serveur (mêmes tables que ServeurExtensions)
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Bailleur>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Projet>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ZoneSante>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Structure>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Succursale>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Fonction>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Agent>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Facture>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Dossier>>();

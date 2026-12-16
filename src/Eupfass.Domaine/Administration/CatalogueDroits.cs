@@ -25,6 +25,7 @@ public static class CatalogueDroits
     public static class Achat
     {
         public const string Acceder = "ACHAT.Acceder";
+        public const string GererReferentiel = "ACHAT.Referentiel.Gerer";
         public const string DeciderDossier = "ACHAT.Verification.Decider";
         public const string PasserVerifiee = "ACHAT.Verification.PasserVerifiee";
         public const string AffecterFacture = "ACHAT.Verification.Affecter";
@@ -53,6 +54,7 @@ public static class CatalogueDroits
     public static class Presence
     {
         public const string Acceder = "PRES.Acceder";
+        public const string GererReferentiel = "PRES.Referentiel.Gerer";
         public const string Pointer = "PRES.Pointer";
         public const string CorrigerPointages = "PRES.CorrigerPointages";
         public const string SaisirAbsences = "PRES.SaisirAbsences";
@@ -67,13 +69,13 @@ public static class CatalogueDroits
         public const string GererComptes = "ADMIN.GererComptes";
         public const string GererRoles = "ADMIN.GererRoles";
         public const string GererPostes = "ADMIN.GererPostes";
-        public const string GererDonneesSocle = "ADMIN.GererDonneesSocle";
         public const string GererStatistiquesSite = "ADMIN.GererStatistiquesSite";
     }
 
     public static readonly IReadOnlyList<DefinitionPermission> Permissions =
     [
         new(Achat.Acceder, "Ouvrir le module Achat de prestations"),
+        new(Achat.GererReferentiel, "Gérer bailleurs, projets, zones de santé, structures, contrats, tarifs et indicateurs"),
         new(Achat.DeciderDossier, "Ouvrir ses factures et valider, ajourner ou écarter un dossier"),
         new(Achat.PasserVerifiee, "Passer sa facture « Vérifiée »"),
         new(Achat.AffecterFacture, "Confier une facture à un vérificateur (chef de cellule)"),
@@ -98,6 +100,7 @@ public static class CatalogueDroits
         new(Achat.TraiterPlainte, "Saisir et traiter les plaintes (site, téléphone, courrier...)"),
         new(Achat.ConsulterPlaintesSensibles, "Voir et traiter les plaintes sensibles (EAS/HS)"),
         new(Presence.Acceder, "Ouvrir le module Présence"),
+        new(Presence.GererReferentiel, "Gérer les agents, les fonctions et les succursales"),
         new(Presence.Pointer, "Tenir le registre de l'accueil (arrivées, départs, sorties, visites, clôture de la journée)"),
         new(Presence.CorrigerPointages, "Corriger le registre (départ erroné ou oublié, journée incomplète, sortie)"),
         new(Presence.SaisirAbsences, "Saisir, modifier, requalifier et annuler les absences (RH)"),
@@ -108,7 +111,6 @@ public static class CatalogueDroits
         new(Admin.GererComptes, "Créer et désactiver des comptes"),
         new(Admin.GererRoles, "Créer des rôles et choisir leurs permissions"),
         new(Admin.GererPostes, "Autoriser ou bloquer un poste"),
-        new(Admin.GererDonneesSocle, "Gérer projets, zones, structures, agents, contrats, indicateurs"),
         new(Admin.GererStatistiquesSite, "Importer l'historique des chiffres du site public"),
     ];
 }

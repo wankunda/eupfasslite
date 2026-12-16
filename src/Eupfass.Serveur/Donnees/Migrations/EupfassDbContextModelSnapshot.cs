@@ -57,6 +57,64 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("Agents");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Commun.Bailleur", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EstActif")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Sigle")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Bailleurs");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Commun.Fonction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Fonctions");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Commun.Projet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -65,6 +123,9 @@ namespace Eupfass.Serveur.Donnees.Migrations
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("IdBailleur")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");

@@ -1,12 +1,26 @@
 namespace Eupfass.Domaine.Commun;
 
-// Le « socle » : les données dont les modules ont besoin (géré dans Administration), réduites au strict nécessaire.
+// Le « socle » : les données de référence dont les modules ont besoin, réduites au strict nécessaire.
+// Chacune se gère dans le module qui s'en sert : bailleurs, projets, zones de santé et structures dans Achat de
+// prestations ; agents, fonctions et succursales dans Présence (voir ReglesSocle.PermissionPour).
 // Dans la Suite, elles étaient dispersées entre les modules Projets, Personnel et Parc.
+
+/// <summary>Bailleur de fonds (ex. « BM », Banque mondiale) : il finance un ou plusieurs projets.</summary>
+public class Bailleur : Entite
+{
+    /// <summary>Sigle court, ex. « BM ».</summary>
+    public string? Sigle { get; set; }
+    public string Nom { get; set; } = string.Empty;
+    public bool EstActif { get; set; } = true;
+}
 
 /// <summary>Projet financé (ex. un programme FASS). Porte le taux du fonds d'équité.</summary>
 public class Projet : Entite
 {
     public string Nom { get; set; } = string.Empty;
+
+    /// <summary>Le bailleur qui finance le projet (facultatif).</summary>
+    public Guid? IdBailleur { get; set; }
 
     /// <summary>Pourcentage : 10 veut dire 10 %.</summary>
     public decimal TauxFondsEquite { get; set; }
@@ -29,6 +43,15 @@ public class Structure : Entite
 
 /// <summary>Bureau ou antenne. Dans la Suite, cette table vivait dans le module Parc.</summary>
 public class Succursale : Entite
+{
+    public string Nom { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Fonction d'un agent (chauffeur, vérificateur, gardien...). La liste sert à choisir la fonction de l'agent ;
+/// l'agent garde le NOM de sa fonction (Agent.Fonction), ce qui permet à la Présence de reconnaître un gardien.
+/// </summary>
+public class Fonction : Entite
 {
     public string Nom { get; set; } = string.Empty;
 }

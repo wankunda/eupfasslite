@@ -20,8 +20,8 @@ public static class RolesTypes
     [
         new("Vérificateur", "Vérifie les dossiers des factures et remplit les fiches d'enquête",
             [A.Acceder, A.DeciderDossier, A.PasserVerifiee, A.SaisirFichesEnquete]),
-        new("Chef de cellule Achat", "Affecte et valide les factures, gère contrats, missions, enquêtes et performance",
-            [A.Acceder, A.AffecterFacture, A.ImporterFactures, A.ConsulterFactures, A.ModifierFactureVerifiee, A.SaisirAvance,
+        new("Chef de cellule Achat", "Affecte et valide les factures, gère le référentiel (projets, structures, contrats...), missions, enquêtes et performance",
+            [A.Acceder, A.GererReferentiel, A.AffecterFacture, A.ImporterFactures, A.ConsulterFactures, A.ModifierFactureVerifiee, A.SaisirAvance,
              A.RenvoyerVerification, A.ValiderFacture, A.AnnulerValidation, A.GererMissions, A.ApprouverMission,
              A.GererEnquetes, A.PublierEnquete, A.ConsulterContrats, A.GererAvenants, A.SaisirIndicateurs, A.ConfirmerPerformance]),
         new("Comptable", "Enregistre les paiements des factures validées et des mensualités",
@@ -30,8 +30,8 @@ public static class RolesTypes
             [A.Acceder, A.TraiterPlainte, A.ConsulterPlaintesSensibles]),
         new("Accueil", "Tient le registre : arrivées, départs, sorties, visites, clôture de la journée",
             [P.Acceder, P.Pointer]),
-        new("Ressources humaines", "Absences, corrections du registre, planning de garde et arbitrage des journées",
-            [P.Acceder, P.CorrigerPointages, P.SaisirAbsences, P.ApprouverAbsence, P.PlanifierGardes, P.Arbitrer]),
+        new("Ressources humaines", "Agents et fonctions, absences, corrections du registre, planning de garde et arbitrage des journées",
+            [P.Acceder, P.GererReferentiel, P.CorrigerPointages, P.SaisirAbsences, P.ApprouverAbsence, P.PlanifierGardes, P.Arbitrer]),
     ];
 
     /// <summary>Les rôles types qui n'existent pas encore (comparaison du nom sans tenir compte de la casse).</summary>

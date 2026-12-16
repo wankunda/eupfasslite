@@ -20,16 +20,10 @@
         {
             <LienMenu Href="administration/postes" Texte="Postes" Icone="@Icones.Computer" />
         }
-        @if (Session.APermission(CatalogueDroits.Admin.GererDonneesSocle))
+        @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel) || Session.APermission(CatalogueDroits.Presence.GererReferentiel))
         {
-            <div class="drawer-section-title">Données du socle</div>
-            <LienMenu Href="administration/projets" Texte="Projets" Icone="@Icones.Folder" />
-            <LienMenu Href="administration/zones" Texte="Zones de santé" Icone="@Icones.Map" />
-            <LienMenu Href="administration/structures" Texte="Structures" Icone="@Icones.LocalHospital" />
-            <LienMenu Href="administration/succursales" Texte="Succursales" Icone="@Icones.Business" />
-            <LienMenu Href="administration/agents" Texte="Agents" Icone="@Icones.Person" />
-            <LienMenu Href="administration/contrats" Texte="Contrats et tarifs" Icone="@Icones.Description" />
-            <LienMenu Href="administration/performance" Texte="Indicateurs et paliers" Icone="@Icones.Insights" />
+            @* Les écrans des données de référence sont dans Achat et Présence ; l'import Excel les remplit toutes *@
+            <div class="drawer-section-title">Données de départ</div>
             <LienMenu Href="administration/import" Texte="Import Excel" Icone="@Icones.GridOn" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))

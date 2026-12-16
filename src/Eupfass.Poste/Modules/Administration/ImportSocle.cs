@@ -20,10 +20,12 @@ public sealed class ImportSocle(BaseLocale db)
     /// <summary>Les colonnes attendues pour chaque type (affichées à l'écran pour préparer le fichier).</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Colonnes = new Dictionary<string, string[]>
     {
-        [nameof(Projet)] = ["Nom", "TauxFondsEquite"],
+        [nameof(Bailleur)] = ["Sigle", "Nom"],
+        [nameof(Projet)] = ["Nom", "Bailleur", "TauxFondsEquite"],
         [nameof(ZoneSante)] = ["Nom", "Province"],
         [nameof(Structure)] = ["Nom", "Projet", "ZoneSante"],
         [nameof(Succursale)] = ["Nom"],
+        [nameof(Fonction)] = ["Nom"],
         [nameof(Agent)] = ["NomComplet", "Fonction", "Succursale", "Actif"],
         [nameof(Contrat)] = ["Numero", "Structure", "Valeur", "DateDebut", "DateFin"],
         // Un tarif est reconnu par son contrat, son service et sa date de début : réimporter le corrige
@@ -49,6 +51,13 @@ public sealed class ImportSocle(BaseLocale db)
 
         // Les noms déjà connus sur le poste, pour retrouver les Id (doublons et références)
         var projets = await ParNomAsync<Projet>(p => p.Nom, ct);
+        var fonctions = await ParNomAsync<Fonction>(f => f.Nom, ct);
+        // Un bailleur se cite par son sigle OU par son nom
+        var bailleurs = await ParNomAsync<Bailleur>(b => b.Nom, ct);
+        foreach (var (sigle, id) in await ParNomAsync<Bailleur>(b => b.Sigle ?? "", ct))
+            if (sigle.Length > 0) bailleurs.TryAdd(sigle, id);
+        var nomsFonctions = (await db.Fonctions.AsNoTracking().Where(f => !f.EstSupprime).ToListAsync(ct))
+            .GroupBy(f => f.Nom, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.First().Id, g => g.First().Nom);
         var zones = await ParNomAsync<ZoneSante>(z => z.Nom, ct);
         var succursales = await ParNomAsync<Succursale>(s => s.Nom, ct);
         var structures = await ParNomAsync<Structure>(s => s.Nom, ct);
@@ -65,9 +74,16 @@ public sealed class ImportSocle(BaseLocale db)
             {
                 Entite entite = typeEntite switch
                 {
+                    nameof(Bailleur) => await PreparerAsync<Bailleur>(Lire("Nom"), b => b.Nom, b =>
+                    {
+                        b.Nom = Lire("Nom");
+                        b.Sigle = Vide(Lire("Sigle"));
+                    }, ct),
+                    nameof(Fonction) => await PreparerAsync<Fonction>(Lire("Nom"), f => f.Nom, f => f.Nom = Lire("Nom"), ct),
                     nameof(Projet) => await PreparerAsync<Projet>(Lire("Nom"), p => p.Nom, p =>
                     {
                         p.Nom = Lire("Nom");
+                        p.IdBailleur = Reference(bailleurs, Lire("Bailleur"), "bailleur");
                         p.TauxFondsEquite = string.IsNullOrEmpty(Lire("TauxFondsEquite")) ? 0
                             : decimal.Parse(Lire("TauxFondsEquite").Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
                     }, ct),
@@ -101,7 +117,8 @@ public sealed class ImportSocle(BaseLocale db)
                     _ => await PreparerAsync<Agent>(Lire("NomComplet"), a => a.NomComplet, a =>
                     {
                         a.NomComplet = Lire("NomComplet");
-                        a.Fonction = Vide(Lire("Fonction"));
+                        // La fonction doit exister dans la liste ; l'agent garde son nom tel qu'il est écrit dans la liste
+                        a.Fonction = Reference(fonctions, Lire("Fonction"), "fonction") is { } idFonction ? nomsFonctions[idFonction] : null;
                         a.IdSuccursale = Reference(succursales, Lire("Succursale"), "succursale");
                         a.EstActif = !Lire("Actif").Equals("Non", StringComparison.OrdinalIgnoreCase);
                     }, ct),

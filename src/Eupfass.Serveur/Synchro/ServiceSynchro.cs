@@ -37,7 +37,7 @@ public sealed class ServiceSynchro(
             string? refus = gestionnaire switch
             {
                 null => $"Opération inconnue : {operation.TypeOperation}.",
-                _ when !acteur.APermission(gestionnaire.Permission) => "Vous n'avez pas la permission de faire cette action.",
+                _ when gestionnaire.Permission.Length > 0 && !acteur.APermission(gestionnaire.Permission) => "Vous n'avez pas la permission de faire cette action.",
                 _ => await gestionnaire.AppliquerAsync(operation, acteur, db, ct),
             };
 

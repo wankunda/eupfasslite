@@ -13,6 +13,18 @@
         <LienMenu Href="presence/absences" Texte="Absences" Icone="@Icones.EventBusy" />
         <LienMenu Href="presence/planning" Texte="Planning de garde" Icone="@Icones.CalendarMonth" />
         <LienMenu Href="presence/arbitrage" Texte="Arbitrage des journées" Icone="@Icones.Balance" />
+        @if (Session.APermission(CatalogueDroits.Presence.GererReferentiel))
+        {
+            @* Les données de référence de la Présence (avant : Administration) *@
+            <div class="drawer-section-title">Référentiel</div>
+            <LienMenu Href="presence/referentiel/agents" Texte="Agents" Icone="@Icones.Person" />
+            <LienMenu Href="presence/referentiel/fonctions" Texte="Fonctions" Icone="@Icones.AssignmentInd" />
+            <LienMenu Href="presence/referentiel/succursales" Texte="Succursales" Icone="@Icones.Business" />
+        }
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>
+
+@code {
+    [Inject] private SessionPoste Session { get; set; } = default!;
+}
