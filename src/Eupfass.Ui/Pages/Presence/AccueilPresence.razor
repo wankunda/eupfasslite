@@ -16,11 +16,11 @@
     @* Les chiffres de l'accueil Présence de la Suite ; chaque carte ouvre l'écran où l'on agit *@
     <h2 class="groupe-chiffres">Aujourd'hui</h2>
     <div class="cartes">
-        <CarteChiffre Valeur="@(Compter(EtatJourAgent.Present) + Compter(EtatJourAgent.EnSortie))" Libelle="au bureau ou en sortie" Lien="presence/jour" />
-        <CarteChiffre Valeur="@Compter(EtatJourAgent.Present)" Libelle="physiquement au bureau" Lien="presence/jour" />
+        <CarteChiffre Valeur="@(Compter(EtatJourAgent.Present) + Compter(EtatJourAgent.EnSortie))" Libelle="au bureau ou en sortie" Lien="presence/jour?etat=pointes" />
+        <CarteChiffre Valeur="@Compter(EtatJourAgent.Present)" Libelle="physiquement au bureau" Lien="presence/jour?etat=bureau" />
         <CarteChiffre Valeur="@Compter(EtatJourAgent.EnSortie)" Libelle="en sortie" Lien="presence/sorties" />
-        <CarteChiffre Valeur="@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos)" Libelle="pas encore arrivés" Lien="presence/jour" Ton="attention" />
-        <CarteChiffre Valeur="@Compter(EtatJourAgent.Parti)" Libelle="partis pour la journée" Lien="presence/jour" />
+        <CarteChiffre Valeur="@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos)" Libelle="pas encore arrivés" Lien="presence/jour?etat=nonarrives" Ton="attention" />
+        <CarteChiffre Valeur="@Compter(EtatJourAgent.Parti)" Libelle="partis pour la journée" Lien="presence/jour?etat=partis" />
         <CarteChiffre Valeur="@_lignes.Count(l => l.DansAbsentsDuJour)" Libelle="absents ou en mission" Lien="presence/absences" />
         <CarteChiffre Valeur="@_lignes.Count(l => l.DeGarde == true)" Libelle="gardien(s) de garde" Lien="presence/planning" />
         <CarteChiffre Valeur="@_visiteurs" Libelle="visiteur(s) encore présent(s)" Lien="presence/visites" />

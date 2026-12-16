@@ -1,191 +1,308 @@
 @page "/presence/jour"
 @inject ServicePresencePoste Presence
 @inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
 
 @*
-    Présences du jour (écran « gardien » de la Suite). Décision du 16/12/2026 : c'est l'accueil qui tient le
-    registre (permission PRES.Pointer). Depuis la liste, il note les arrivées et départs, les sorties et
-    retours, et les visiteurs reçus par un agent. L'heure notée est celle du poste, même hors ligne.
-    Les agents absents ou en mission (sans pointage) sont dans « Absents du jour », en lecture seule.
-    Le soir, « Clôturer la journée » note le départ des présents, ferme les sorties non revenues et note une
-    absence non justifiée pour les agents attendus qui ne sont pas venus (les gardiens suivent leur planning).
+    Présences du jour : port de l'écran PresencesPage de la Suite (groupes de cartes par état, bloc
+    « Absents du jour » en lecture seule, fenêtre de saisie d'une sortie ou d'une visite pour l'agent choisi).
+    Différences voulues (décision du 16/12/2026) : c'est l'accueil qui tient le registre (permission
+    PRES.Pointer), donc pas de « présence signalée » à confirmer ; la journée se clôture par un bouton.
+    Ce que la Lite ajoute : filtre par succursale, gardiens au repos (planning de garde), retour d'un groupe.
 *@
 
-<h1>Présences du jour</h1>
-
-@if (_message is not null)
-{
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
-}
-
-<div class="actions">
-    <select @bind="IdSuccursale" @bind:after="ChargerAsync">
-        <option value="">Toutes les succursales</option>
-        @foreach (var s in _succursales) { <option value="@s.Id">@s.Nom</option> }
-    </select>
-    <input placeholder="Rechercher un agent" @bind="_recherche" @bind:event="oninput" />
-    <select @bind="_filtre">
-        <option value="">Tous les états</option>
-        <option value="@EtatJourAgent.NonArrive">Pas encore arrivés</option>
-        <option value="repos">Gardiens au repos</option>
-        <option value="@EtatJourAgent.Present">Présents</option>
-        <option value="@EtatJourAgent.EnSortie">En sortie</option>
-        <option value="@EtatJourAgent.Parti">Partis</option>
-    </select>
-    @if (Registre.TientLeRegistre)
-    {
-        <button class="secondaire" @onclick="OuvrirClotureAsync">Clôturer la journée</button>
-    }
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm" Href="presence"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Présence</FassButton>
+<div class="d-flex align-center justify-space-between flex-wrap gap-sm mb-md">
+    <div>
+        <h2 class="mb-xs">Présences du jour</h2>
+        <p class="text-muted mb-0">@Presence.Aujourdhui.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))</p>
+    </div>
+    <div class="d-flex align-center gap-sm flex-wrap">
+        @if (_succursales.Count > 1)
+        {
+            <div style="min-width:220px">
+                <FassInputSelect Placeholder="Toutes les succursales" @bind-Value="IdSuccursale" @bind-Value:after="ChargerAsync">
+                    @foreach (var s in _succursales)
+                    {
+                        <FassSelectOption Value="@((Guid?)s.Id)">@s.Nom</FassSelectOption>
+                    }
+                </FassInputSelect>
+            </div>
+        }
+        <div class="search-container" style="max-width:320px">
+            <div class="search-icon"><Icon IconName="@Icons.Material.Filled.Search" /></div>
+            <FassInputText Class="search-input" placeholder="Rechercher un agent..." Immediate @bind-Value="_recherche" />
+        </div>
+        @if (Registre.TientLeRegistre)
+        {
+            <FassButton Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.EventAvailable" IconSize="18" OnClick="OuvrirClotureAsync">
+                Clôturer la journée
+            </FassButton>
+        }
+    </div>
 </div>
 
-@if (_cloture is not null)
+@if (!Registre.TientLeRegistre)
 {
-    <div class="formulaire">
-        <strong>Clôturer la journée du @Presence.Aujourdhui.ToString("dd/MM/yyyy")</strong>
-        <span>Départ noté maintenant pour : @Noms(_cloture.Departs)</span>
-        <span>Sorties fermées (« N'est jamais revenu ») : @Noms(_cloture.SortiesNonRevenues)</span>
-        <span>Absence non justifiée (à décider par la RH) : @Noms(_cloture.Absents)</span>
-        <div class="actions">
-            <button @onclick="CloturerAsync">Clôturer</button>
-            <button class="secondaire" @onclick="() => _cloture = null">Fermer</button>
-        </div>
+    <div class="alert alert-info mb-md">
+        <Icon IconName="@Icons.Material.Filled.Info" />
+        <p>Vous voyez les présences en consultation. Le registre (arrivées, départs, sorties, visites) est tenu par l'accueil.</p>
     </div>
 }
 
-@if (_sortie is not null)
+@if (_lignes is null)
 {
-    <div class="formulaire">
-        <strong>Sortie de @_sortie.Agent.NomComplet</strong>
-        <label>Destination <input @bind="_destination" /></label>
-        <label>Moyen de transport
-            <select @bind="_transport">
-                <option value="@ReglesRegistre.APied">@ReglesRegistre.APied</option>
-                <option value="@ReglesRegistre.MoyenService">@ReglesRegistre.MoyenService</option>
-                <option value="@ReglesRegistre.MoyenPersonnel">@ReglesRegistre.MoyenPersonnel</option>
-                <option value="Autre">Autre</option>
-            </select>
-        </label>
-        @if (_transport == ReglesRegistre.MoyenService)
-        {
-            <label>Véhicule (marque, plaque) <input @bind="_engin" /></label>
-        }
-        <div class="groupe">Accompagné par (agents présents, ils sortent aussi)
-            <div class="cases">
-                @foreach (var l in _lignes.Where(l => l.Etat == EtatJourAgent.Present && l.Agent.Id != _sortie.Agent.Id && !l.EstGardien))
-                {
-                    <label><input type="checkbox" checked="@_accompagnateurs.Contains(l.Agent.Id)" @onchange="e => Cocher(l.Agent.Id, (bool)e.Value!)" /> @l.Agent.NomComplet</label>
-                }
-            </div>
-        </div>
-        <label>Autre accompagnateur (personne extérieure) <input @bind="_exterieur" /></label>
-        <label>Observation <input @bind="_observation" /></label>
-        <div class="actions">
-            <button @onclick="EnregistrerSortieAsync">Noter la sortie</button>
-            <button class="secondaire" @onclick="Fermer">Fermer</button>
-        </div>
-    </div>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
 }
-
-@if (_visite is not null)
+else if (_lignes.Count == 0)
 {
-    <div class="formulaire">
-        <strong>Visiteur pour @_visite.Agent.NomComplet</strong>
-        <label>Nom du visiteur <input @bind="_visiteur" /></label>
-        <label>Téléphone <input @bind="_telephone" /></label>
-        <label>Raison de la visite <input @bind="_raison" /></label>
-        <div class="actions">
-            <button @onclick="EnregistrerVisiteAsync">Noter la visite</button>
-            <button class="secondaire" @onclick="Fermer">Fermer</button>
-        </div>
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Groups" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucun agent</div>
+        <div class="empty-state-description">Les agents se saisissent dans Présence › Référentiel › Agents.</div>
     </div>
-}
-
-@if (_lignes.Count == 0)
-{
-    <p class="discret">Aucun agent actif. Les agents se saisissent dans Administration › Agents.</p>
 }
 else
 {
-    <table>
-        <thead><tr><th>Agent</th><th>Fonction</th><th>Succursale</th><th>État</th><th>Arrivée</th><th>Départ</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var l in Filtrees().Where(l => !l.DansAbsentsDuJour))
-            {
-                <tr>
-                    <td>@l.Agent.NomComplet</td>
-                    <td>
-                        @l.Agent.Fonction
-                        @if (l.DeGarde == true) { <span class="badge vert">de garde</span> }
-                        else if (l.AuRepos) { <span class="badge">au repos</span> }
-                        else if (l.EstGardien) { <span class="badge">gardien</span> }
-                    </td>
-                    <td>@l.Succursale</td>
-                    <td>
-                        <span class="badge @Couleur(l.Etat)">@Libelle(l.Etat)</span>
-                        @if (l.SortieEnCours is { } s) { <span class="discret"> vers @s.Destination depuis @s.Depart.ToString("HH:mm")</span> }
-                        @if (l.Absence is not null) { <span class="badge orange">@l.Absence</span> }
-                    </td>
-                    <td>@l.Arrivee?.ToString("HH:mm")</td>
-                    <td>@l.Depart?.ToString("HH:mm")</td>
-                    <td>
-                        @if (Registre.TientLeRegistre)
+    <div class="d-flex flex-column gap-md">
+        @foreach (var groupe in Groupes())
+        {
+            <div class="glass-panel">
+                <h3 class="mb-md d-flex align-center gap-sm">
+                    <Icon IconName="@groupe.Icone" /> @groupe.Titre
+                    <span class="badge @groupe.Badge">@groupe.Lignes.Count</span>
+                </h3>
+                @if (groupe.Lignes.Count == 0)
+                {
+                    <p class="text-muted mb-0">Personne.</p>
+                }
+                else
+                {
+                    <div class="agent-list">
+                        @foreach (var l in groupe.Lignes)
                         {
-                            <div class="actions">
-                                @switch (l.Etat)
+                            <div class="agent-card">
+                                <div class="agent-info">
+                                    <div class="agent-name">
+                                        <strong>@l.Agent.NomComplet</strong>
+                                        @if (l.DeGarde == true) { <span class="badge badge-success ms-sm">de garde</span> }
+                                        else if (l.AuRepos) { <span class="badge badge-secondary ms-sm">au repos</span> }
+                                    </div>
+                                    <div class="agent-fonction">
+                                        <small class="text-muted">@(string.IsNullOrEmpty(l.Agent.Fonction) ? "Fonction non définie" : l.Agent.Fonction)@(l.Succursale is null ? "" : $" · {l.Succursale}")</small>
+                                    </div>
+                                    <div class="agent-times">
+                                        @if (l.Arrivee is { } arrivee)
+                                        {
+                                            <small class="text-muted">Arrivée : <strong>@arrivee.ToString("HH:mm")</strong></small>
+                                        }
+                                        @if (l.Etat == EtatJourAgent.Parti && l.Depart is { } depart)
+                                        {
+                                            <small class="text-muted ms-md">Départ : <strong>@depart.ToString("HH:mm")</strong></small>
+                                        }
+                                        @if (l.SortieEnCours is { } sortie)
+                                        {
+                                            <small class="badge badge-warning">sorti à @sortie.Depart.ToString("HH:mm")@(string.IsNullOrEmpty(sortie.Destination) ? "" : $" — {sortie.Destination}")</small>
+                                        }
+                                        @if (l.Absence is { } absence)
+                                        {
+                                            <small class="badge badge-info">@absence</small>
+                                        }
+                                    </div>
+                                </div>
+                                @if (Registre.TientLeRegistre && l.Etat != EtatJourAgent.Parti)
                                 {
-                                    case EtatJourAgent.NonArrive:
-                                        <button class="@(l.AuRepos ? "secondaire" : "")" title="@(l.AuRepos ? "Pas de garde aujourd'hui : l'arrivée sera notée hors planning (arbitrage)" : null)" @onclick="() => PointerAsync(l, TypePointage.Entree)">Arrivée</button>
-                                        break;
-                                    case EtatJourAgent.Present:
-                                        <button class="secondaire" @onclick="() => PointerAsync(l, TypePointage.Sortie)">Départ</button>
-                                        @if (!l.EstGardien) { <button class="secondaire" @onclick="() => OuvrirSortie(l)">Sortie</button> }
-                                        <button class="secondaire" @onclick="() => OuvrirVisite(l)">Visiteur</button>
-                                        break;
-                                    case EtatJourAgent.EnSortie:
-                                        <button @onclick="() => RetourAsync(l, false)">Retour</button>
-                                        @if (l.SortieEnCours?.IdGroupe is not null) { <button class="secondaire" @onclick="() => RetourAsync(l, true)">Retour du groupe</button> }
-                                        break;
+                                    <div class="agent-actions">
+                                        @switch (l.Etat)
+                                        {
+                                            case EtatJourAgent.NonArrive:
+                                                <FassButton Variant="ButtonVariant.Success" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => PointerAsync(l, TypePointage.Entree)"
+                                                            Tooltip="@(l.AuRepos ? "Pas de garde aujourd'hui : l'arrivée sera notée hors planning (arbitrage)" : null)">
+                                                    Arrivée <Icon IconName="@Icons.Material.Filled.Login" Width="16" Height="16" />
+                                                </FassButton>
+                                                break;
+                                            case EtatJourAgent.Present:
+                                                <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => PointerAsync(l, TypePointage.Sortie)">
+                                                    Départ <Icon IconName="@Icons.Material.Filled.Logout" Width="16" Height="16" />
+                                                </FassButton>
+                                                @if (!l.EstGardien)
+                                                {
+                                                    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => OuvrirSortie(l)">
+                                                        Sortie <Icon IconName="@Icons.Material.Filled.DirectionsWalk" Width="16" Height="16" />
+                                                    </FassButton>
+                                                }
+                                                <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => OuvrirVisite(l)">
+                                                    Visite <Icon IconName="@Icons.Material.Filled.PersonAdd" Width="16" Height="16" />
+                                                </FassButton>
+                                                break;
+                                            case EtatJourAgent.EnSortie:
+                                                <FassButton Variant="ButtonVariant.Warning" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => RetourAsync(l, false)">
+                                                    Retour <Icon IconName="@Icons.Material.Filled.KeyboardReturn" Width="16" Height="16" />
+                                                </FassButton>
+                                                @if (l.SortieEnCours?.IdGroupe is not null)
+                                                {
+                                                    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => RetourAsync(l, true)">
+                                                        Retour du groupe <Icon IconName="@Icons.Material.Filled.Groups" Width="16" Height="16" />
+                                                    </FassButton>
+                                                }
+                                                break;
+                                        }
+                                    </div>
                                 }
                             </div>
                         }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-
-    @if (Filtrees().Any(l => l.DansAbsentsDuJour))
-    {
-        <h2>Absents du jour</h2>
-        <table>
-            <thead><tr><th>Agent</th><th>Fonction</th><th>Raison</th></tr></thead>
-            <tbody>
-                @foreach (var l in Filtrees().Where(l => l.DansAbsentsDuJour))
-                {
-                    <tr><td>@l.Agent.NomComplet</td><td>@l.Agent.Fonction</td><td>@l.Absence</td></tr>
+                    </div>
                 }
-            </tbody>
-        </table>
-    }
+            </div>
+        }
+
+        @* Absents du jour : absences approuvées (saisies par la RH) et missions, en lecture seule *@
+        @if (string.IsNullOrEmpty(Etat))
+        {
+            var absents = Filtrees().Where(l => l.DansAbsentsDuJour).ToList();
+            <div class="glass-panel">
+                <h3 class="mb-md d-flex align-center gap-sm">
+                    <Icon IconName="@Icons.Material.Filled.EventBusy" /> Absents du jour
+                    <span class="badge badge-info">@absents.Count</span>
+                </h3>
+                @if (absents.Count == 0)
+                {
+                    <p class="text-muted mb-0">Personne.</p>
+                }
+                else
+                {
+                    <div class="agent-list">
+                        @foreach (var a in absents)
+                        {
+                            <div class="agent-card">
+                                <div class="agent-info">
+                                    <div class="agent-name"><strong>@a.Agent.NomComplet</strong></div>
+                                    <div class="agent-fonction"><small class="text-muted">@(string.IsNullOrEmpty(a.Agent.Fonction) ? "Fonction non définie" : a.Agent.Fonction)</small></div>
+                                    <div class="agent-times"><small class="badge badge-info">@a.Absence</small></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div><FassButton Appearance="ButtonAppearance.Outline" Href="presence/jour">Voir tous les agents du jour</FassButton></div>
+        }
+    </div>
+}
+
+@* Fenêtre de saisie d'une sortie ou d'une visite pour l'agent choisi dans la liste (comme dans la Suite) *@
+@if (_formulaire is not null && _agentChoisi is not null)
+{
+    <div class="modal-overlay" @onclick="Fermer">
+        <div class="modal-content" style="max-width:640px" @onclick:stopPropagation>
+            @if (_formulaire == Formulaire.Sortie)
+            {
+                <h3 class="bloc-title">Sortie de @_agentChoisi.Agent.NomComplet</h3>
+                <div class="grid grid-2 gap-md mt-md">
+                    <FassInputText HelpText="Où l'agent se rend." Label="Destination" @bind-Value="_destination" />
+                    <FassInputSelect HelpText="Comment l'agent se déplace." Label="Moyen de transport" @bind-Value="_transport">
+                        <FassSelectOption Value="@ReglesRegistre.APied">@ReglesRegistre.APied</FassSelectOption>
+                        <FassSelectOption Value="@ReglesRegistre.MoyenService">@ReglesRegistre.MoyenService</FassSelectOption>
+                        <FassSelectOption Value="@ReglesRegistre.MoyenPersonnel">@ReglesRegistre.MoyenPersonnel</FassSelectOption>
+                        <FassSelectOption Value="@("Autre")">Autre (taxi, transport en commun...)</FassSelectOption>
+                    </FassInputSelect>
+                    @if (_transport == ReglesRegistre.MoyenService)
+                    {
+                        <FassInputText HelpText="Marque et plaque du véhicule." Label="Véhicule" placeholder="ex. Toyota Hilux 1234AB" @bind-Value="_engin" />
+                    }
+                    <div>
+                        <FassInputSelect HelpText="Ajoutez les agents qui sortent avec lui." Label="Accompagné par"
+                                         Placeholder="@(Candidats.Count == 0 ? "Aucun autre agent présent" : "Ajouter un agent...")"
+                                         Disabled="@(Candidats.Count == 0)" @bind-Value="_ajout" @bind-Value:after="AjouterAccompagnateur">
+                            @foreach (var c in Candidats)
+                            {
+                                <FassSelectOption Value="@((Guid?)c.Agent.Id)">@c.Agent.NomComplet@(string.IsNullOrEmpty(c.Agent.Fonction) ? "" : $" ({c.Agent.Fonction})")</FassSelectOption>
+                            }
+                        </FassInputSelect>
+                        @if (_accompagnateurs.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-xs mt-xs">
+                                @foreach (var id in _accompagnateurs)
+                                {
+                                    <span class="badge badge-primary">
+                                        @NomDe(id)
+                                        <button type="button" class="puce-retirer" aria-label="Retirer @NomDe(id)" @onclick="() => _accompagnateurs.Remove(id)">
+                                            <Icon IconName="@Icons.Material.Filled.Close" Width="14" Height="14" />
+                                        </button>
+                                    </span>
+                                }
+                            </div>
+                            <small class="text-muted">Ils sortent aussi : chacun aura sa sortie.</small>
+                        }
+                    </div>
+                    <FassInputText HelpText="Personne qui n'est pas agent." Label="Autre accompagnateur (extérieur)" @bind-Value="_exterieur" />
+                    <FassInputText HelpText="Remarque libre (heure de retour prévue…)." Label="Observation" @bind-Value="_observation" />
+                </div>
+            }
+            else
+            {
+                <h3 class="bloc-title">Visite pour @_agentChoisi.Agent.NomComplet</h3>
+                <div class="grid grid-2 gap-md mt-md">
+                    <FassInputText HelpText="Nom complet du visiteur, tel qu'il se présente." Label="Visiteur" Required placeholder="Nom du visiteur" @bind-Value="_visiteur" />
+                    <FassInputText HelpText="Numéro du visiteur, pour le recontacter." Label="Téléphone" @bind-Value="_telephone" />
+                    <FassInputText HelpText="Pourquoi la personne vient : rendez-vous, livraison, dépôt de courrier…" Label="Raison" @bind-Value="_raison" />
+                </div>
+            }
+            <div class="d-flex gap-sm mt-md">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Save" IconSize="16" Disabled="_occupe" OnClick="EnregistrerFormulaireAsync">
+                    @(_formulaire == Formulaire.Sortie ? "Noter la sortie" : "Noter la visite")
+                </FassButton>
+                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="Fermer">Annuler</FassButton>
+            </div>
+        </div>
+    </div>
+}
+
+@* Clôture de la journée : aperçu de ce qui sera noté, puis confirmation *@
+@if (_cloture is not null)
+{
+    <div class="modal-overlay" @onclick="() => _cloture = null">
+        <div class="modal-content" style="max-width:640px" @onclick:stopPropagation>
+            <h3 class="bloc-title">Clôturer la journée du @Presence.Aujourdhui.ToString("dd/MM/yyyy")</h3>
+            <div class="d-flex flex-column gap-sm mt-md">
+                <div><strong>Départ noté maintenant pour :</strong> @Noms(_cloture.Departs)</div>
+                <div><strong>Sorties fermées (« N'est jamais revenu ») :</strong> @Noms(_cloture.SortiesNonRevenues)</div>
+                <div><strong>Absence non justifiée (à décider par la RH) :</strong> @Noms(_cloture.Absents)</div>
+            </div>
+            <div class="d-flex gap-sm mt-md">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.EventAvailable" IconSize="16" Disabled="_occupe" OnClick="CloturerAsync">Clôturer</FassButton>
+                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="() => _cloture = null">Annuler</FassButton>
+            </div>
+        </div>
+    </div>
 }
 
 @code {
     private List<Succursale> _succursales = [];
-    private List<LignePresence> _lignes = [];
-    private string _recherche = "";
-    private string _filtre = "";
-    private string? _message;
-    private bool _succes;
+    private List<LignePresence>? _lignes;
+    private string? _recherche;
+    private bool _occupe;
 
-    // Formulaires (un seul ouvert à la fois)
+    private sealed record Groupe(string Cle, string Titre, string Icone, string Badge, List<LignePresence> Lignes);
+
+    // Fenêtre ouverte depuis la liste : sortie ou visite pour un agent présent
+    private enum Formulaire { Sortie, Visite }
+    private Formulaire? _formulaire;
+    private LignePresence? _agentChoisi;
+    private string? _destination, _engin, _exterieur, _observation;
+    private string _transport = ReglesRegistre.APied;
+    private Guid? _ajout;
+    private readonly List<Guid> _accompagnateurs = [];
+    private string? _visiteur, _telephone, _raison;
     private ApercuCloture? _cloture;
-    private LignePresence? _sortie;
-    private LignePresence? _visite;
-    private string _destination = "", _transport = ReglesRegistre.APied, _engin = "", _exterieur = "", _observation = "";
-    private readonly HashSet<Guid> _accompagnateurs = [];
-    private string _visiteur = "", _telephone = "", _raison = "";
 
-    // Guid? lié à un <select> : la valeur vide "" donne null (toutes les succursales)
+    /// <summary>Filtre optionnel venu d'une carte du tableau de bord : pointes | bureau | sortie | nonarrives | repos | partis.</summary>
+    [SupplyParameterFromQuery(Name = "etat")] public string? Etat { get; set; }
+
     private Guid? IdSuccursale { get; set; }
 
     protected override async Task OnInitializedAsync()
@@ -196,62 +313,113 @@ else
 
     private async Task ChargerAsync() => _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui, IdSuccursale);
 
-    private IEnumerable<LignePresence> Filtrees() => _lignes
-        .Where(l => _filtre switch
-        {
-            "" => true,
-            "repos" => l.AuRepos && l.Etat == EtatJourAgent.NonArrive,
-            _ when _filtre == nameof(EtatJourAgent.NonArrive) => l.Etat == EtatJourAgent.NonArrive && !l.AuRepos,
-            _ => l.Etat.ToString() == _filtre,
-        })
-        .Where(l => string.IsNullOrWhiteSpace(_recherche) || l.Agent.NomComplet.Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<LignePresence> Filtrees()
+    {
+        var texte = _recherche?.Trim();
+        return string.IsNullOrEmpty(texte) ? _lignes!
+            : _lignes!.Where(l => l.Agent.NomComplet.Contains(texte, StringComparison.OrdinalIgnoreCase));
+    }
 
-    private async Task PointerAsync(LignePresence l, TypePointage type)
-        => await TerminerAsync(await Presence.PointerAsync(l.Agent.Id, type),
-            $"{(type == TypePointage.Entree ? "Arrivée" : "Départ")} de {l.Agent.NomComplet} notée à {Presence.Maintenant:HH:mm}.");
+    private IEnumerable<Groupe> Groupes()
+    {
+        var liste = Filtrees().Where(l => !l.DansAbsentsDuJour).ToList();
+        var groupes = new List<Groupe>
+        {
+            new("nonarrives", "Pas encore arrivés", Icons.Material.Filled.PersonOff, "badge-danger", liste.Where(l => l.Etat == EtatJourAgent.NonArrive && !l.AuRepos).ToList()),
+            new("bureau", "Physiquement au bureau", Icons.Material.Filled.CheckCircle, "badge-success", liste.Where(l => l.Etat == EtatJourAgent.Present).ToList()),
+            new("sortie", "En sortie (pointés présents, hors du bureau)", Icons.Material.Filled.DirectionsWalk, "badge-warning", liste.Where(l => l.Etat == EtatJourAgent.EnSortie).ToList()),
+            new("partis", "Partis", Icons.Material.Filled.Logout, "badge-secondary", liste.Where(l => l.Etat == EtatJourAgent.Parti).ToList()),
+        };
+        // Gardiens au repos (planning de garde) : seulement s'il y en a, ils ne sont pas attendus aujourd'hui
+        var repos = liste.Where(l => l.Etat == EtatJourAgent.NonArrive && l.AuRepos).ToList();
+        if (repos.Count > 0)
+            groupes.Add(new("repos", "Gardiens au repos (pas de garde aujourd'hui)", Icons.Material.Filled.Bedtime, "badge-secondary", repos));
+
+        foreach (var g in groupes)
+        {
+            var garde = Etat?.ToLowerInvariant() switch
+            {
+                null or "" => true,
+                "pointes" => g.Cle is "bureau" or "sortie",
+                var e => g.Cle == e,
+            };
+            if (garde) yield return g;
+        }
+    }
+
+    // Accompagnateurs possibles : agents présents (pas sortis, pas partis), sauf l'agent principal, les gardiens et ceux déjà choisis
+    private List<LignePresence> Candidats => (_lignes ?? [])
+        .Where(l => l.Etat == EtatJourAgent.Present && !l.EstGardien && l.Agent.Id != _agentChoisi?.Agent.Id && !_accompagnateurs.Contains(l.Agent.Id))
+        .OrderBy(l => l.Agent.NomComplet).ToList();
+
+    private string NomDe(Guid id) => _lignes?.FirstOrDefault(l => l.Agent.Id == id)?.Agent.NomComplet ?? "?";
+
+    private void AjouterAccompagnateur()
+    {
+        if (_ajout is Guid id && !_accompagnateurs.Contains(id)) _accompagnateurs.Add(id);
+        _ajout = null;
+    }
+
+    private void OuvrirSortie(LignePresence l) { Fermer(); _agentChoisi = l; _formulaire = Formulaire.Sortie; }
+    private void OuvrirVisite(LignePresence l) { Fermer(); _agentChoisi = l; _formulaire = Formulaire.Visite; }
+    private async Task OuvrirClotureAsync() { Fermer(); _cloture = await Registre.ApercuClotureAsync(); }
 
     private void Fermer()
     {
-        _cloture = null; _sortie = null; _visite = null;
-        _destination = ""; _transport = ReglesRegistre.APied; _engin = ""; _exterieur = ""; _observation = "";
-        _accompagnateurs.Clear();
-        _visiteur = ""; _telephone = ""; _raison = "";
+        _formulaire = null; _agentChoisi = null; _cloture = null;
+        _destination = _engin = _exterieur = _observation = null; _transport = ReglesRegistre.APied;
+        _accompagnateurs.Clear(); _ajout = null;
+        _visiteur = _telephone = _raison = null;
     }
 
-    private void OuvrirSortie(LignePresence l) { Fermer(); _sortie = l; }
-    private void OuvrirVisite(LignePresence l) { Fermer(); _visite = l; }
-    private async Task OuvrirClotureAsync() { Fermer(); _cloture = await Registre.ApercuClotureAsync(); }
-
-    private void Cocher(Guid id, bool coche) { if (coche) _accompagnateurs.Add(id); else _accompagnateurs.Remove(id); }
-
-    private async Task EnregistrerSortieAsync()
-    {
-        var ids = new List<Guid> { _sortie!.Agent.Id };
-        ids.AddRange(_accompagnateurs);
-        await TerminerAsync(await Registre.EnregistrerSortieAsync(ids, _destination, _transport, _engin, _exterieur, _observation),
-            $"Sortie de {_sortie.Agent.NomComplet}{(_accompagnateurs.Count > 0 ? $" et {_accompagnateurs.Count} accompagnateur(s)" : "")} notée.");
-    }
+    private async Task PointerAsync(LignePresence l, TypePointage type)
+        => await TerminerAsync(() => Presence.PointerAsync(l.Agent.Id, type), "Pointage",
+            $"{(type == TypePointage.Entree ? "Arrivée" : "Départ")} de {l.Agent.NomComplet} notée à {Presence.Maintenant:HH:mm}.");
 
     private async Task RetourAsync(LignePresence l, bool groupe)
-        => await TerminerAsync(await Registre.NoterRetourAsync(l.SortieEnCours!.Id, groupe), $"Retour noté à {Presence.Maintenant:HH:mm}.");
+        => await TerminerAsync(() => Registre.NoterRetourAsync(l.SortieEnCours!.Id, groupe), "Sortie", $"Retour noté à {Presence.Maintenant:HH:mm}.");
 
-    private async Task EnregistrerVisiteAsync()
-        => await TerminerAsync(await Registre.EnregistrerVisiteAsync(_visite!.Agent.Id, _visiteur, _telephone, _raison), $"Visite de {_visiteur} notée.");
+    private async Task EnregistrerFormulaireAsync()
+    {
+        var agent = _agentChoisi!.Agent;
+        if (_formulaire == Formulaire.Sortie)
+        {
+            var ids = new List<Guid> { agent.Id };
+            ids.AddRange(_accompagnateurs);
+            var nb = _accompagnateurs.Count;
+            await TerminerAsync(() => Registre.EnregistrerSortieAsync(ids, _destination ?? "", _transport, _engin ?? "", _exterieur ?? "", _observation ?? ""), "Sortie",
+                $"Sortie de {agent.NomComplet}{(nb > 0 ? $" et {nb} accompagnateur(s)" : "")} notée.");
+        }
+        else
+        {
+            var visiteur = _visiteur ?? "";
+            await TerminerAsync(() => Registre.EnregistrerVisiteAsync(agent.Id, visiteur, _telephone, _raison), "Visite", $"Visite de {visiteur} notée.");
+        }
+    }
 
     private async Task CloturerAsync()
     {
+        _occupe = true;
         var (reussi, message) = await Registre.CloturerJourneeAsync();
-        _succes = reussi;
-        _message = message;
+        _occupe = false;
+        if (reussi) Toasts.ShowSuccess(message, "Clôture"); else Toasts.ShowWarning(message, "Clôture");
         Fermer();
         await ChargerAsync();
     }
 
-    private async Task TerminerAsync(string? refus, string succes)
+    /// <summary>Lance une action du registre (null = réussie, sinon le motif du refus), affiche le toast et recharge.</summary>
+    private async Task TerminerAsync(Func<Task<string?>> action, string titre, string succes)
     {
-        _succes = refus is null;
-        _message = refus ?? succes;
-        if (refus is null) Fermer();
+        _occupe = true;
+        var refus = await action();
+        _occupe = false;
+        if (refus is null)
+        {
+            Toasts.ShowSuccess(succes, titre);
+            Fermer();
+        }
+        else
+            Toasts.ShowWarning(refus, titre);
         await ChargerAsync();
     }
 
