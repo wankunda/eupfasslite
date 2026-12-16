@@ -21,21 +21,6 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
 {
     // ---------------- Lectures ----------------
 
-    /// <summary>Les factures confiées à l'utilisateur connecté et pas encore vérifiées.</summary>
-    public Task<List<Facture>> MesFacturesAsync(CancellationToken ct = default)
-    {
-        var moi = session.Utilisateur?.Id;
-        return Lister(f => f.IdVerificateur == moi && (f.Etat == EtatFacture.Affectee || f.Etat == EtatFacture.Ouverte), ct);
-    }
-
-    /// <summary>Les factures dont la vérification n'est pas terminée (écran d'affectation).</summary>
-    public Task<List<Facture>> FacturesEnVerificationAsync(CancellationToken ct = default) =>
-        Lister(f => f.Etat == EtatFacture.Normal || f.Etat == EtatFacture.Affectee || f.Etat == EtatFacture.Ouverte, ct);
-
-    /// <summary>Les factures vérifiées, validées ou payées (rubrique Validation et paiement).</summary>
-    public Task<List<Facture>> FacturesValidationAsync(CancellationToken ct = default) =>
-        Lister(f => f.Etat == EtatFacture.Verifiee || f.Etat == EtatFacture.Validee || f.Etat == EtatFacture.Payee, ct);
-
     /// <summary>Une facture avec ses dossiers ; AsNoTracking : l'écran lit, il ne modifie pas directement.</summary>
     public Task<Facture?> FactureAsync(Guid id, CancellationToken ct = default) =>
         db.Factures.AsNoTracking().Include(f => f.Dossiers.OrderBy(d => d.NumDossier)).FirstOrDefaultAsync(f => f.Id == id && !f.EstSupprime, ct);
@@ -48,13 +33,94 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
     public async Task<MontantsFacture> MontantsAsync(Facture facture, CancellationToken ct = default) =>
         ReglesFactures.CalculerMontants(facture, await TauxFondsEquiteAsync(facture.IdStructure, ct));
 
-    private Task<List<Facture>> Lister(System.Linq.Expressions.Expression<Func<Facture, bool>> filtre, CancellationToken ct) =>
-        db.Factures.AsNoTracking()
-            .Include(f => f.Dossiers)
-            .Where(f => !f.EstSupprime)
-            .Where(filtre)
-            .OrderByDescending(f => f.Periode).ThenBy(f => f.NumFacture)
-            .ToListAsync(ct);
+    /// <summary>
+    /// Vrai pour qui voit TOUTES les factures du poste (chef de cellule, data manager, comptable...).
+    /// Un simple vérificateur ne voit que celles qui lui sont confiées, comme dans la Suite.
+    /// </summary>
+    public bool VoitToutes =>
+        session.APermission(Domaine.Administration.CatalogueDroits.Achat.AffecterFacture)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.ConsulterFactures)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.ModifierFactureVerifiee)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.ValiderFacture)
+        || session.APermission(Domaine.Administration.CatalogueDroits.Achat.PayerFacture);
+
+    /// <summary>
+    /// La liste des factures (écran « Factures » repris de la Suite), avec le nom de la structure et du projet,
+    /// et l'état d'envoi au serveur. Les filtres sont ceux de la Suite : période, texte libre, « mes factures »,
+    /// « pas encore affectées ».
+    /// </summary>
+    public async Task<List<LigneFacture>> ListerAsync(FiltreFactures filtre, CancellationToken ct = default)
+    {
+        var moi = session.Utilisateur?.Id;
+        var requete = db.Factures.AsNoTracking().Include(f => f.Dossiers).Where(f => !f.EstSupprime);
+
+        // Le vérificateur ne voit que ses factures ; les autres filtres ne servent qu'à ceux qui voient tout
+        if (!VoitToutes || filtre.SeulementMesFactures) requete = requete.Where(f => f.IdVerificateur == moi);
+        if (filtre.SeulementNonAffectees) requete = requete.Where(f => f.IdVerificateur == null);
+        if (!string.IsNullOrWhiteSpace(filtre.Periode)) requete = requete.Where(f => f.Periode.StartsWith(filtre.Periode.Trim()));
+
+        var factures = await requete.OrderByDescending(f => f.Periode).ThenBy(f => f.NumFacture).ToListAsync(ct);
+        var structures = await NomsStructuresEtProjetsAsync(ct);
+        var envois = await EtatsEnvoiAsync(ct);
+
+        var lignes = factures.Select(f =>
+        {
+            var (structure, projet) = structures.GetValueOrDefault(f.IdStructure, ("—", null));
+            return new LigneFacture(f, structure, projet, EnvoiDe(envois, f));
+        });
+
+        // La recherche libre porte sur le n°, la structure et le projet (comme dans la Suite)
+        if (!string.IsNullOrWhiteSpace(filtre.Texte))
+        {
+            var texte = filtre.Texte.Trim();
+            lignes = lignes.Where(l => l.Facture.NumFacture.Contains(texte, StringComparison.OrdinalIgnoreCase)
+                                       || l.Structure.Contains(texte, StringComparison.OrdinalIgnoreCase)
+                                       || (l.Projet?.Contains(texte, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+        return lignes.ToList();
+    }
+
+    /// <summary>Le détail d'une facture : la facture et ses dossiers, la structure, le projet, les envois en attente.</summary>
+    public async Task<FicheFacture?> DetailAsync(Guid id, CancellationToken ct = default)
+    {
+        var facture = await FactureAsync(id, ct);
+        if (facture is null) return null;
+        var (structure, projet) = (await NomsStructuresEtProjetsAsync(ct)).GetValueOrDefault(facture.IdStructure, ("—", null));
+        var envois = await EtatsEnvoiAsync(ct);
+        var ids = facture.Dossiers.Select(d => d.Id).Append(facture.Id).ToList();
+        var enAttente = await db.OperationsEnAttente.AsNoTracking()
+            .Where(o => ids.Contains(o.EntiteId))
+            .OrderBy(o => o.CreeLe).ToListAsync(ct);
+        return new FicheFacture(facture, structure, projet, await MontantsAsync(facture, ct), EnvoiDe(envois, facture),
+            facture.Dossiers.ToDictionary(d => d.Id, d => envois.GetValueOrDefault(d.Id)), enAttente);
+    }
+
+    /// <summary>Pour chaque structure : son nom et celui de son projet.</summary>
+    private async Task<Dictionary<Guid, (string Structure, string? Projet)>> NomsStructuresEtProjetsAsync(CancellationToken ct)
+    {
+        var liste = await (from s in db.Structures.AsNoTracking()
+                           join p in db.Projets.AsNoTracking() on s.IdProjet equals p.Id into projets
+                           from p in projets.DefaultIfEmpty()
+                           select new { s.Id, s.Nom, Projet = p == null ? null : p.Nom }).ToListAsync(ct);
+        return liste.ToDictionary(x => x.Id, x => (x.Nom, x.Projet));
+    }
+
+    /// <summary>Les lignes qui ont une opération dans la file : en attente d'envoi, ou refusée par le serveur.</summary>
+    private async Task<Dictionary<Guid, EnvoiServeur>> EtatsEnvoiAsync(CancellationToken ct)
+    {
+        var operations = await db.OperationsEnAttente.AsNoTracking()
+            .Where(o => o.Module == global::Eupfass.Domaine.Commun.Modules.AchatPrestations)
+            .Select(o => new { o.EntiteId, o.Refus }).ToListAsync(ct);
+        return operations.GroupBy(o => o.EntiteId).ToDictionary(g => g.Key,
+            g => g.FirstOrDefault(o => o.Refus != null)?.Refus is string refus ? new EnvoiServeur(true, refus) : new EnvoiServeur(true, null));
+    }
+
+    /// <summary>L'état d'envoi d'une facture : le sien, ou celui d'un de ses dossiers.</summary>
+    private static EnvoiServeur? EnvoiDe(Dictionary<Guid, EnvoiServeur> envois, Facture f)
+    {
+        var tous = f.Dossiers.Select(d => d.Id).Prepend(f.Id).Select(envois.GetValueOrDefault).Where(e => e is not null).ToList();
+        return tous.FirstOrDefault(e => e!.Refus != null) ?? tous.FirstOrDefault();
+    }
 
     // ---------------- Actions ----------------
 
@@ -194,3 +260,28 @@ public sealed class ServiceFacturesPoste(BaseLocale db, SessionPoste session, Ti
         return null;
     }
 }
+
+/// <summary>Les filtres de la liste des factures (repris de la Suite).</summary>
+public sealed class FiltreFactures
+{
+    /// <summary>Mois de la facture, « 2026-10 » (ou le début : « 2026 »).</summary>
+    public string? Periode { get; set; }
+    public string? Texte { get; set; }
+    public bool SeulementMesFactures { get; set; }
+    public bool SeulementNonAffectees { get; set; }
+}
+
+/// <summary>Une ligne de la liste : la facture, sa structure, son projet, et son état d'envoi au serveur.</summary>
+public sealed record LigneFacture(Facture Facture, string Structure, string? Projet, EnvoiServeur? Envoi)
+{
+    /// <summary>Dossiers encore à examiner (déclarés) ou ajournés.</summary>
+    public int ATraiter => Facture.Dossiers.Count(d => d.Etat is EtatDossier.Declare or EtatDossier.Ajourne);
+}
+
+/// <summary>Une opération encore dans la file du poste : pas encore envoyée, ou refusée (avec la raison).</summary>
+public sealed record EnvoiServeur(bool EnAttente, string? Refus);
+
+/// <summary>Tout ce que montre la page d'une facture.</summary>
+public sealed record FicheFacture(
+    Facture Facture, string Structure, string? Projet, MontantsFacture Montants, EnvoiServeur? Envoi,
+    Dictionary<Guid, EnvoiServeur?> EnvoisDossiers, List<OperationEnAttente> EnAttente);

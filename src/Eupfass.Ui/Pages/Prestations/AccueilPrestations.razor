@@ -24,13 +24,13 @@ else
         <div class="cartes">
             @if (A(CatalogueDroits.Achat.DeciderDossier))
             {
-                <CarteChiffre Valeur="_t.MesFactures" Libelle="facture(s) à vérifier (les miennes)" Lien="prestations/verification" Ton="attention" />
-                <CarteChiffre Valeur="_t.MesDossiersAVerifier" Libelle="dossier(s) encore à décider" Lien="prestations/verification" />
+                <CarteChiffre Valeur="_t.MesFactures" Libelle="facture(s) à vérifier (les miennes)" Lien="prestations/verification?mes=1" Ton="attention" />
+                <CarteChiffre Valeur="_t.MesDossiersAVerifier" Libelle="dossier(s) encore à décider" Lien="prestations/verification?mes=1&etat=Ouverte" />
             }
             @if (A(CatalogueDroits.Achat.AffecterFacture))
             {
-                <CarteChiffre Valeur="_t.FacturesAAffecter" Libelle="facture(s) à affecter" Lien="prestations/verification/affectation" Ton="attention" />
-                <CarteChiffre Valeur="_t.FacturesEnVerification" Libelle="facture(s) en vérification" Lien="prestations/verification/affectation" />
+                <CarteChiffre Valeur="_t.FacturesAAffecter" Libelle="facture(s) à affecter" Lien="prestations/verification?nonaffectees=1" Ton="attention" />
+                <CarteChiffre Valeur="_t.FacturesEnVerification" Libelle="facture(s) en vérification" Lien="prestations/verification" />
             }
             <CarteChiffre Valeur="_t.DossiersAjournes" Libelle="dossier(s) ajourné(s)" />
         </div>
@@ -40,9 +40,9 @@ else
     {
         <h2 class="groupe-chiffres">Validation et paiement</h2>
         <div class="cartes">
-            <CarteChiffre Valeur="_t.FacturesAValider" Libelle="facture(s) vérifiée(s), à valider" Lien="prestations/validation" Ton="@(A(CatalogueDroits.Achat.ValiderFacture) ? "attention" : "")" />
-            <CarteChiffre Valeur="_t.FacturesAPayer" Libelle="facture(s) validée(s), à payer" Lien="prestations/validation" Ton="@(A(CatalogueDroits.Achat.PayerFacture) ? "attention" : "")" />
-            <CarteChiffre Valeur="_t.FacturesPayeesCeMois" Libelle="facture(s) payée(s) ce mois" Lien="prestations/validation" />
+            <CarteChiffre Valeur="_t.FacturesAValider" Libelle="facture(s) vérifiée(s), à valider" Lien="prestations/validation?etat=Verifiee" Ton="@(A(CatalogueDroits.Achat.ValiderFacture) ? "attention" : "")" />
+            <CarteChiffre Valeur="_t.FacturesAPayer" Libelle="facture(s) validée(s), à payer" Lien="prestations/validation?etat=Validee" Ton="@(A(CatalogueDroits.Achat.PayerFacture) ? "attention" : "")" />
+            <CarteChiffre Valeur="_t.FacturesPayeesCeMois" Libelle="facture(s) payée(s) ce mois" Lien="prestations/validation?etat=Payee" />
         </div>
     }
 
