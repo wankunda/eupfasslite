@@ -27,6 +27,10 @@
             <NavLink href="administration/performance">Indicateurs et paliers</NavLink>
             <NavLink href="administration/import">Import Excel</NavLink>
         }
+        @if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))
+        {
+            <NavLink href="administration/statistiques-site">Chiffres du site</NavLink>
+        }
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>

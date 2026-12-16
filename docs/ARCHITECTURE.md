@@ -433,6 +433,32 @@ Protections du formulaire public : jeton antiforgery, champ piège invisible pou
 
 ---
 
+## 5 octies. L'enquête communautaire (lot 5)
+
+But : vérifier auprès des patients eux-mêmes qu'ils ont bien reçu les soins déclarés sur une facture.
+
+1. **Le questionnaire** (`Questionnaire`) : un intitulé et une liste de questions gardée en JSON
+   (`QuestionsJson`). Brouillon, puis Publié (alors **figé** : on ne le modifie plus, on le duplique), puis Archivé.
+2. **Le tirage** (`Echantillon`) : sur une facture Vérifiée, Validée ou Payée, on tire au hasard
+   30 dossiers (au plus 500) parmi les dossiers **validés**. Le tirage utilise une **graine**
+   (un nombre) : avec la même graine et la même facture, on retrouve exactement les mêmes dossiers.
+   Le serveur **refait** le tirage et refuse un échantillon « fabriqué » à la main.
+   Une seule enquête active par facture.
+3. **Les fiches** (`FicheEnquete`) : une par dossier tiré, numéro `EC-{facture}-{rang}`.
+   On imprime les fiches en PDF, l'enquêteur va sur le terrain, puis on saisit l'identité et les réponses
+   (droit `ACHAT.Enquetes.SaisirFiches`). Une fiche est « Répondue » quand toutes les questions obligatoires le sont.
+4. **Clôture et résultats** : on clôture l'échantillon (ou on l'annule avec un motif).
+   Les résultats agrègent les fiches répondues des échantillons clôturés, par sexe et par tranche d'âge.
+5. **Page publique** `/resultats-enquete` : seulement si le questionnaire est publié côté résultats
+   et a **au moins 10 fiches** ; les réponses en texte libre ne sortent jamais sur le site.
+6. **Vie privée** : les identités des patients sont copiées sur chaque poste (base chiffrée SQLCipher).
+   12 mois après la clôture, l'action « Anonymiser » efface nom, date de naissance, adresse et téléphone ;
+   on garde seulement le sexe et la tranche d'âge pour les statistiques.
+
+Fichiers : règles dans `Domaine/Prestations/Enquetes/Enquete.cs`, 7 opérations dans
+`Serveur/Modules/Prestations/GestionnairesEnquetes.cs`, service poste `ServiceEnquetesPoste`, écrans
+`Ui/Pages/Prestations/Enquetes/`.
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :
@@ -458,6 +484,24 @@ il ne connaît aucun module en particulier. Ajouter un module ne demande donc **
 `Eupfass.Web` sert le site en **rendu statique** (chaque page est du HTML simple, sans connexion SignalR
 permanente) et l'API `/api/...` des postes. La mise en page de la Suite est reprise (`Layout/MainLayout.razor`,
 `wwwroot/app.css`, menu mobile dans `wwwroot/site.js`). Les pages Offres et Transparence ne sont **pas** reprises.
+
+### Les chiffres du site (décision du 16/12/2026)
+
+Les pages Expériences, Vérification, Paiement, Structures, Contractualisation et le bandeau de l'accueil
+affichent des chiffres qui viennent de **deux sources**, fusionnées par `ReglesStatistiques.Fusionner` (Domaine/Site) :
+
+1. **L'historique importé** (tables `Stat...`, serveur seulement) : Administration > « Chiffres du site ».
+   Le poste fabrique le modèle Excel (feuilles PROJET, MISSIONS, PAIEMENTS, CONTRATS), lit le fichier rempli,
+   montre les erreurs (`ReglesHistorique.Controler`), puis l'envoie **en ligne** (`/api/admin/statistiques`,
+   droit `ADMIN.GererStatistiquesSite`). Le serveur refait les contrôles. Un import **remplace** tout l'historique :
+   on corrige le fichier et on le réimporte, sans doublon.
+2. **Le calcul depuis Lite** (`CalculVitrine.Calculer`) : une facture Validée ou Payée = une mission (dossiers
+   déclarés / validés+ajournés) ; une facture Payée = un paiement ; chaque contrat du socle = un contrat.
+   Le projet est celui de la structure. La monnaie des montants de Lite se règle dans `Site:MonnaieLite` (CDF par défaut).
+
+Pour une même case (projet + structure + période), **l'historique l'emporte**. Le résultat est gardé 10 minutes en
+mémoire (`ServiceVitrine`) ; un import vide ce cache. Le site ne montre que des totaux, jamais un patient.
+L'adresse d'une fiche projet est calculée depuis son nom : `/experiences/projet-sante-ue`.
 
 Un formulaire en rendu statique est un vrai `<form method="post">` : Blazor remplit la propriété marquée
 `[SupplyParameterFromForm(Name = "Saisie")]`. Le `Name` doit correspondre au préfixe des champs

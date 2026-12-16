@@ -370,29 +370,137 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("Tarifs");
                 });
 
-            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Enquete", b =>
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Echantillon", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("EstPubliee")
+                    b.Property<string>("Algorithme")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("DateCloture")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DateTirage")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstAnonymise")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("Graine")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("IdEnqueteur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdFacture")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdQuestionnaire")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("IdStructure")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("IdTireur")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Motif")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("NbEligibles")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("NbTires")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NumFacture")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Periode")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<decimal>("Score")
+                    b.Property<int>("Statut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Echantillons");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.FicheEnquete", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Adresse")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AgeEstime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("DateNaissance")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("DateReponse")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdDossier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdEchantillon")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomPatient")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NumDossier")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Rang")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Repere")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReponsesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sexe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Telephone")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrancheAge")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("Version")
@@ -400,7 +508,47 @@ namespace Eupfass.Poste.Donnees.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Enquetes");
+                    b.ToTable("FichesEnquete");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Questionnaire", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DatePublicationResultats")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Intitule")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("QuestionsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ResultatsPublics")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Questionnaires");
                 });
 
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Factures.Dossier", b =>

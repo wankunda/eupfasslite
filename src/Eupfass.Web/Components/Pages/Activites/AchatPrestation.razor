@@ -1,0 +1,70 @@
+@page "/activites/achat-prestation"
+
+<PageTitle>Achat des prestations - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Comment le FASS KORLS finance les centres de santé (forfait mensuel) et les hôpitaux généraux de référence (dotation et paiement mensuel selon les prestations)." />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container site-narrow">
+        <a class="site-back" href="activites">← Retour aux activités</a>
+        <p class="site-eyebrow">Achat des prestations</p>
+        <h1>Organisation de l'achat</h1>
+        <p>Mécanismes de financement des prestations.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container site-narrow">
+        <LienLexique />
+        <div class="site-prose">
+            <h2>1. Centres de Santé (CS)</h2>
+            <p>Chaque Centre de Santé reçoit un <strong>forfait mensuel</strong> calculé selon quatre critères pondérés :</p>
+        </div>
+
+        @* Chaque barre prend la largeur du pourcentage (variable CSS --w) *@
+        <div class="site-weights">
+            <div class="site-weight">
+                <strong>15 %</strong><span>Existence du CS.</span>
+                <div class="site-weight-bar" style="--w: 15%"></div>
+            </div>
+            <div class="site-weight">
+                <strong>5 %</strong><span>Présence d'un bâtiment en dur.</span>
+                <div class="site-weight-bar" style="--w: 5%"></div>
+            </div>
+            <div class="site-weight">
+                <strong>20 %</strong><span>Nombre total d'activités intégrées dans le PMA.</span>
+                <div class="site-weight-bar" style="--w: 20%"></div>
+            </div>
+            <div class="site-weight">
+                <strong>60 %</strong><span>Volume des prestations réalisées.</span>
+                <div class="site-weight-bar" style="--w: 60%"></div>
+            </div>
+        </div>
+
+        <div class="site-prose">
+            <h2>2. Centre de Santé Mentale (CSMU)</h2>
+            <p>
+                Le CSMU reçoit un montant forfaitaire mensuel basé sur le coût historique pour couvrir les besoins immédiats,
+                en transition vers un contrat d'achat standard.
+            </p>
+
+            <h2>3. Hôpitaux Généraux (HGR)</h2>
+            <p>Chaque hôpital reçoit une dotation budgétaire basée sur :</p>
+            <ul class="site-list">
+                <li>le nombre moyen de patients (6 à 12 derniers mois) ;</li>
+                <li>une allocation prioritaire (plus de 50 %) aux services Mère-Enfant (Pédiatrie, Maternité) ;</li>
+                <li>une pondération plus élevée pour les actes cliniques complexes.</li>
+            </ul>
+            <p>
+                Le paiement est mensuel en fonction des prestations, complété par un fonds d'équité pour les patients indigents.
+            </p>
+
+            <h2>4. Zones de Santé (ZS) &amp; ECZ</h2>
+            <p>
+                Les activités de routine (monitorage, formations) sont financées sur présentation de Termes de Référence.
+                Le fonctionnement de l'ECZ est assuré par une régie d'avance mensuelle.
+            </p>
+        </div>
+    </div>
+</section>

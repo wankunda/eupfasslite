@@ -1,4 +1,111 @@
 @page "/prestations/enquetes"
+@inject ServiceEnquetesPoste Enquetes
 
-<h1>Enquêtes</h1>
-<p>Rubrique à construire (voir docs/ARCHITECTURE.md, « Ajouter une action »).</p>
+@*
+    Enquête communautaire : la liste des échantillons, et le tirage d'un nouvel échantillon sur une facture vérifiée.
+    Les questionnaires et les résultats ont leurs propres écrans (liens ci-dessous).
+*@
+
+<h1>Enquêtes communautaires</h1>
+
+<div class="actions">
+    <a href="prestations/enquetes/questionnaires">Questionnaires</a>
+    <a href="prestations/enquetes/resultats">Résultats et publication</a>
+</div>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+@if (Enquetes.PeutGerer)
+{
+    <h2>Tirer un échantillon</h2>
+    @if (_factures.Count == 0 || _questionnaires.Count == 0)
+    {
+        <p>
+            Il faut une facture vérifiée sans échantillon (avec au moins un dossier validé) et un questionnaire publié.
+            @(_questionnaires.Count == 0 ? "Aucun questionnaire n'est publié." : "Aucune facture n'attend d'échantillon.")
+        </p>
+    }
+    else
+    {
+        <div class="formulaire">
+            <label>Facture
+                <select @bind="_idFacture">
+                    <option value="@Guid.Empty">Choisir...</option>
+                    @foreach (var f in _factures)
+                    {
+                        <option value="@f.Id">@f.Structure · @f.Periode · @f.NumFacture (@f.NbValides dossiers validés)</option>
+                    }
+                </select>
+            </label>
+            <label>Questionnaire
+                <select @bind="_idQuestionnaire">
+                    @foreach (var q in _questionnaires) { <option value="@q.Id">@q.Intitule</option> }
+                </select>
+            </label>
+            <label>Nombre de dossiers à tirer <input type="number" min="1" max="@ReglesEnquete.EffectifMax" @bind="_effectif" /></label>
+            <p>Le tirage se fait au hasard parmi les dossiers validés. Il ne se refait pas : pour changer, il faut annuler l'échantillon.</p>
+            <button @onclick="TirerAsync" disabled="@(_idFacture == Guid.Empty)">Tirer l'échantillon</button>
+        </div>
+    }
+}
+
+<h2>Échantillons</h2>
+@if (_echantillons.Count == 0)
+{
+    <p>Aucun échantillon pour le moment.</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Tiré le</th><th>Structure</th><th>Mois</th><th>Questionnaire</th><th>Enquêteur</th><th>Fiches prêtes</th><th>Répondues</th><th>État</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var e in _echantillons)
+            {
+                <tr>
+                    <td>@e.Echantillon.DateTirage.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@e.Structure</td>
+                    <td>@e.Echantillon.Periode</td>
+                    <td>@e.Questionnaire</td>
+                    <td>@(e.Enqueteur ?? "—")</td>
+                    <td>@e.NbCompletes / @e.NbFiches</td>
+                    <td>@e.NbRepondues / @e.NbFiches</td>
+                    <td>@ReglesEnquete.Libelle(e.Echantillon.Statut)@(e.Echantillon.EstAnonymise ? " (anonymisé)" : "")</td>
+                    <td><a href="prestations/enquetes/echantillons/@e.Echantillon.Id">Ouvrir</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<EchantillonResume> _echantillons = [];
+    private List<FactureTirable> _factures = [];
+    private List<Questionnaire> _questionnaires = [];
+    private Guid _idFacture;
+    private Guid _idQuestionnaire;
+    private int _effectif = ReglesEnquete.EffectifParDefaut;
+    private string? _message;
+    private bool _succes;
+
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _echantillons = await Enquetes.ListerEchantillonsAsync();
+        _factures = await Enquetes.FacturesTirablesAsync();
+        _questionnaires = (await Enquetes.ListerQuestionnairesAsync()).Where(q => q.Statut == StatutQuestionnaire.Publie).ToList();
+        if (_questionnaires.Count > 0 && _questionnaires.All(q => q.Id != _idQuestionnaire)) _idQuestionnaire = _questionnaires[0].Id;
+    }
+
+    private async Task TirerAsync()
+    {
+        var (id, refus) = await Enquetes.TirerAsync(_idFacture, _idQuestionnaire, _effectif);
+        if (refus is not null) { (_message, _succes) = (refus, false); return; }
+        Navigation.NavigateTo($"prestations/enquetes/echantillons/{id}");
+    }
+}

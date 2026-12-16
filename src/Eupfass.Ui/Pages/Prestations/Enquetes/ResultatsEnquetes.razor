@@ -1,0 +1,95 @@
+@page "/prestations/enquetes/resultats"
+@inject ServiceEnquetesPoste Enquetes
+
+@*
+    Dépouillement d'un questionnaire : toutes les fiches répondues des échantillons non annulés (textes libres compris).
+    La publication sur le site ne montre que les échantillons CLÔTURÉS, jamais les textes libres, et seulement à partir
+    de 10 fiches répondues : sous ce seuil, un résultat pourrait désigner un patient.
+*@
+
+<p><a href="prestations/enquetes">← Retour aux enquêtes</a></p>
+<h1>Résultats des enquêtes</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<label>Questionnaire
+    <select value="@_idQuestionnaire" @onchange="ChoisirAsync">
+        <option value="@Guid.Empty">Choisir...</option>
+        @foreach (var q in _questionnaires.Where(q => q.Statut != StatutQuestionnaire.Brouillon))
+        {
+            <option value="@q.Id">@q.Intitule (@ReglesQuestionnaire.Libelle(q.Statut))</option>
+        }
+    </select>
+</label>
+
+@if (_resultats is { } r)
+{
+    <p>
+        <strong>@r.Resultats.NbFiches</strong> fiche(s) répondue(s) dans @r.Resultats.NbEchantillons échantillon(s) ·
+        <strong>@r.NbPubliables</strong> comptent pour le site (échantillons clôturés, il en faut @ReglesEnquete.SeuilPublication).
+        Sur le site : <strong>@(r.Resultats.Questionnaire.ResultatsPublics ? "publiés" : "non publiés")</strong>.
+    </p>
+    @if (Enquetes.PeutPublier)
+    {
+        <div class="actions">
+            @if (r.Resultats.Questionnaire.ResultatsPublics)
+            {
+                <button class="secondaire" @onclick="() => PublierAsync(false)">Retirer du site</button>
+            }
+            else
+            {
+                <button @onclick="() => PublierAsync(true)" disabled="@(r.NbPubliables < ReglesEnquete.SeuilPublication)">Publier sur le site</button>
+            }
+        </div>
+    }
+
+    <p>Hommes : @r.Resultats.ParSexe[0].Nombre · Femmes : @r.Resultats.ParSexe[1].Nombre ·
+        @string.Join(" · ", r.Resultats.ParTranche.Select(t => $"{t.Libelle} : {t.Nombre}"))</p>
+
+    @foreach (var q in r.Resultats.Questions)
+    {
+        <h3>@q.Question.Libelle</h3>
+        <p>@q.NbReponses réponse(s) sur @q.NbFiches fiche(s)@(q.Moyenne is { } m ? $" · moyenne {m}" : "")@(q.Minimum is { } mi ? $" · de {mi} à {q.Maximum}" : "")</p>
+        @if (q.Repartition.Count > 0)
+        {
+            <table>
+                <tbody>
+                    @foreach (var c in q.Repartition)
+                    {
+                        <tr><td>@c.Libelle</td><td>@c.Nombre</td><td>@(q.NbReponses == 0 ? "—" : $"{Math.Round(100m * c.Nombre / q.NbReponses)} %")</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+        @if (q.Textes.Count > 0)
+        {
+            <ul>@foreach (var t in q.Textes) { <li>@t</li> }</ul>
+        }
+    }
+}
+
+@code {
+    private List<Questionnaire> _questionnaires = [];
+    private Guid _idQuestionnaire;
+    private (ResultatsQuestionnaire Resultats, int NbPubliables)? _resultats;
+    private string? _message;
+    private bool _succes;
+
+    protected override async Task OnInitializedAsync() => _questionnaires = await Enquetes.ListerQuestionnairesAsync();
+
+    private async Task ChoisirAsync(ChangeEventArgs e)
+    {
+        _idQuestionnaire = Guid.TryParse(e.Value?.ToString(), out var id) ? id : Guid.Empty;
+        _resultats = _idQuestionnaire == Guid.Empty ? null : await Enquetes.ResultatsAsync(_idQuestionnaire);
+    }
+
+    private async Task PublierAsync(bool publier)
+    {
+        var refus = await Enquetes.PublierResultatsAsync(new PublicationResultats(_idQuestionnaire, publier));
+        (_message, _succes) = (refus ?? (publier ? "Résultats publiés : ils apparaissent sur le site après la synchronisation." : "Résultats retirés du site."), refus is null);
+        _resultats = await Enquetes.ResultatsAsync(_idQuestionnaire);
+    }
+}

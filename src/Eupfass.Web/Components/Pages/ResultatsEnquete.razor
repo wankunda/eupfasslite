@@ -1,0 +1,85 @@
+@page "/resultats-enquete"
+@using Eupfass.Domaine.Prestations.Enquetes
+@inject ServiceResultatsEnquete Service
+@inject ILogger<ResultatsEnquete> Logger
+
+<PageTitle>Résultats de l'enquête communautaire - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Résultats de l'enquête communautaire du FASS KORLS : ce que disent les patients des services de santé, sans aucune donnée personnelle." />
+</HeadContent>
+
+@* Seulement des comptages d'échantillons clôturés, publiés depuis le poste (Enquêtes > Résultats).
+   Jamais de nom, d'adresse, de téléphone ni de texte libre. *@
+
+<section class="site-page-head">
+    <div class="site-container">
+        <p class="site-eyebrow">Enquête communautaire</p>
+        <h1>Ce que disent les patients</h1>
+        <p>Après chaque vérification, des patients sont interrogés sur les soins reçus. Voici les résultats, sans aucune donnée personnelle.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container site-narrow">
+        @if (_erreur)
+        {
+            <div class="alert alert-warning" role="alert">Les résultats ne sont pas disponibles pour le moment. Réessayez dans quelques minutes.</div>
+        }
+        else if (_enquetes.Count == 0)
+        {
+            <div class="site-vide"><strong>Aucun résultat publié pour le moment</strong>Les résultats sont publiés une fois l'enquête clôturée et assez de réponses recueillies pour protéger l'anonymat des patients.</div>
+        }
+        else
+        {
+            @foreach (var e in _enquetes)
+            {
+                <article class="site-enquete">
+                    <h2>@e.Questionnaire.Intitule</h2>
+                    <p class="site-maj">
+                        @e.NbFiches patients interrogés dans @e.NbEchantillons structure(s) ·
+                        @e.ParSexe[0].Nombre hommes, @e.ParSexe[1].Nombre femmes
+                        @if (e.Questionnaire.DatePublicationResultats is { } d) { <span> · publié le @d.ToLocalTime().ToString("dd/MM/yyyy")</span> }
+                    </p>
+                    @foreach (var q in e.Questions.Where(q => q.Question.Type != TypeQuestion.TexteLibre && q.Question.Type != TypeQuestion.Date))
+                    {
+                        <h3>@q.Question.Libelle</h3>
+                        @if (q.Repartition.Count > 0)
+                        {
+                            <div class="site-weights">
+                                @foreach (var c in q.Repartition)
+                                {
+                                    var pourcent = q.NbReponses == 0 ? 0 : Math.Round(100m * c.Nombre / q.NbReponses);
+                                    <div class="site-weight">
+                                        <strong>@pourcent %</strong><span>@c.Libelle (@c.Nombre)</span>
+                                        <div class="site-weight-bar" style="--w: @(pourcent.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        <p class="site-maj">
+                            @q.NbReponses réponse(s)@(q.Moyenne is { } m ? $" · moyenne {m.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}" : "")
+                        </p>
+                    }
+                </article>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    private List<ResultatsQuestionnaire> _enquetes = [];
+    private bool _erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _enquetes = await Service.PublicsAsync();
+        }
+        catch (Exception ex)
+        {
+            _erreur = true;
+            Logger.LogError(ex, "Lecture des résultats d'enquête impossible");
+        }
+    }
+}

@@ -52,6 +52,8 @@
                         <li><a href="@adresse">@libelle</a></li>
                     }
                     <li><a href="plaintes/suivi">Suivre ma plainte</a></li>
+                    <li><a href="resultats-enquete">Résultats de l'enquête</a></li>
+                    <li><a href="lexique">Lexique des sigles</a></li>
                 </ul>
             </div>
         </div>
@@ -66,6 +68,9 @@
     /// <summary>Les pages du menu (et des liens rapides). Une ligne à ajouter pour chaque nouvelle page reprise.</summary>
     private static readonly (string Adresse, string Libelle)[] Menu =
     [
+        ("activites", "Activités"),
+        ("experiences", "Expériences"),
+        ("vision", "Vision"),
         ("plaintes", "Déposer une plainte"),
         ("contact", "Contact"),
     ];

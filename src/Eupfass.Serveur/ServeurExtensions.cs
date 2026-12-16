@@ -12,6 +12,7 @@ using Eupfass.Serveur.Connexion;
 using Eupfass.Serveur.Donnees;
 using Eupfass.Serveur.Modules.Administration;
 using Eupfass.Serveur.Modules.Prestations;
+using Eupfass.Serveur.Modules.Site;
 using Eupfass.Serveur.Synchro;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Routing;
@@ -39,6 +40,7 @@ public static class ServeurExtensions
             ?? throw new InvalidOperationException("Chaîne de connexion « Eupfass » absente (appsettings.json).");
         services.AddDbContext<EupfassDbContext>(options => options.UseSqlServer(chaineConnexion));
         services.Configure<OptionsJetons>(configuration.GetSection(OptionsJetons.Section));
+        services.Configure<OptionsSite>(configuration.GetSection(OptionsSite.Section));
         return services.AddEupfassServeurSansBase();
     }
 
@@ -64,11 +66,24 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutMission>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerPlainte>();
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutPlainte>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerQuestionnaire>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerQuestionnaire>();
+        services.AddScoped<IGestionnaireOperation, GestionnairePublierResultats>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireTirerEchantillon>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerEchantillon>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSaisirIdentite>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSaisirReponses>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
 
         // Site public : plaintes déposées sans compte
         services.AddScoped<ServicePlaintesPubliques>();
         services.AddSingleton<LimiteurDepots>();
+
+        // Site public : chiffres (historique importé + calcul Lite), gardés 10 minutes en mémoire
+        services.AddMemoryCache();
+        services.AddScoped<ServiceVitrine>();
+        services.AddScoped<ServiceHistorique>();
+        services.AddScoped<ServiceResultatsEnquete>();
 
         // Tables envoyées aux postes (une ligne par table)
         services.AddScoped<ISourceSynchro, SourceSynchro<Projet>>();
@@ -89,7 +104,9 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<PalierPerformance>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ValeurIndicateur>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<EvaluationPerformance>>();
-        services.AddScoped<ISourceSynchro, SourceSynchro<Enquete>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Questionnaire>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Echantillon>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<FicheEnquete>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Plainte>>();
 
         return services;

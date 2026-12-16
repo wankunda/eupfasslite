@@ -1,0 +1,74 @@
+@page "/lexique"
+
+<PageTitle>Lexique des sigles et termes - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Lexique du FASS KORLS : signification des sigles (HGR, CS, ZS, PMA, PCA…) et des termes des tableaux (déclaré, validé, écart, taux d'exécution)." />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container site-narrow">
+        <p class="site-eyebrow">Lexique</p>
+        <h1>Sigles et termes utilisés</h1>
+        <p>Le sens des sigles du domaine de la santé et des mots des tableaux de chiffres.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container site-narrow">
+        <h2>Sigles</h2>
+        <dl class="site-lexique">
+            @foreach (var (sigle, sens) in Sigles)
+            {
+                <dt id="@Ancre(sigle)">@sigle</dt>
+                <dd>@sens</dd>
+            }
+        </dl>
+
+        <h2 class="mt-lg">Termes des tableaux</h2>
+        <dl class="site-lexique">
+            @foreach (var (terme, sens) in Termes)
+            {
+                <dt>@terme</dt>
+                <dd>@sens</dd>
+            }
+        </dl>
+    </div>
+</section>
+
+@code {
+    private static readonly (string Sigle, string Sens)[] Sigles =
+    [
+        ("CS", "Centre de Santé : structure de premier niveau, qui reçoit un forfait mensuel."),
+        ("CSMU", "Centre de Santé Mentale."),
+        ("CSU", "Couverture Sanitaire Universelle : l'accès de toute la population aux soins de qualité sans difficulté financière."),
+        ("ECZ / ECZS", "Équipe Cadre de Zone de Santé : l'équipe qui pilote une zone de santé."),
+        ("EUP", "Établissement d'Utilité Publique."),
+        ("FASS", "Fonds d'Achat des Services de Santé."),
+        ("HGR", "Hôpital Général de Référence : hôpital de première référence d'une zone de santé."),
+        ("KORLS", "Kasaï Oriental, Lomami et Sankuru : les trois provinces où le FASS intervient."),
+        ("PCA", "Paquet Complémentaire d'Activités : les soins de première référence dispensés à l'hôpital."),
+        ("PMA", "Paquet Minimum d'Activités : les soins de base dispensés au centre de santé."),
+        ("RDC", "République Démocratique du Congo."),
+        ("TP", "Tiers payant : le FASS paie la structure de soins à la place du patient."),
+        ("UE", "Union Européenne."),
+        ("UG-PDSS", "Unité de Gestion du Projet de Développement du Système de Santé."),
+        ("ZS", "Zone de Santé : territoire sanitaire qui regroupe un hôpital général de référence et des centres de santé.")
+    ];
+
+    private static readonly (string Terme, string Sens)[] Termes =
+    [
+        ("Budget", "Somme prévue pour le projet."),
+        ("Exécution", "Somme réellement dépensée sur le projet. « en cours » : le projet n'est pas terminé, le montant n'est pas encore connu."),
+        ("Taux d'exécution", "Exécution divisée par le budget, en pourcentage. « — » : calcul impossible, faute de montant."),
+        ("Dépenses inéligibles", "Dépenses que le bailleur de fonds n'accepte pas de financer."),
+        ("Taux d'inéligibilité", "Dépenses inéligibles divisées par l'exécution, en pourcentage."),
+        ("Dossier déclaré / vérifié", "Dossier de prestations présenté par une structure de soins, puis contrôlé par le FASS."),
+        ("Dossier validé", "Dossier accepté après vérification, donc payable."),
+        ("Écart", "Différence entre ce qui est déclaré et ce qui est validé."),
+        ("Taux de validation", "Dossiers validés divisés par dossiers vérifiés, en pourcentage."),
+        ("Montant déclaré / validé", "Montant présenté par la structure, puis montant accepté après vérification."),
+        ("Fonds d'équité", "Complément qui aide à payer les soins des patients en incapacité de payer le ticket modérateur dans les hôpitaux.")
+    ];
+
+    private static string Ancre(string sigle) => sigle.ToLowerInvariant().Replace(" / ", "-").Replace(" ", "-");
+}

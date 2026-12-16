@@ -1,0 +1,188 @@
+@page "/activites/verification"
+@inject ServiceVitrine Vitrine
+@inject ILogger<Verification> Logger
+
+<PageTitle>Vérification - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Les vérifications administrative, qualitative et communautaire du FASS KORLS, avec les dossiers vérifiés et validés par projet et par structure." />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container site-narrow">
+        <a class="site-back" href="activites">← Retour aux activités</a>
+        <p class="site-eyebrow">Vérification</p>
+        <h1>La vérification</h1>
+        <p>Assurer la transparence et la qualité.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container site-narrow">
+        <LienLexique />
+        <div class="site-prose">
+            <p>
+                Une cellule de vérification assure le suivi du financement, l'archivage des données et la prévention des fraudes
+                pour garantir la pérennisation du financement.
+            </p>
+        </div>
+
+        <div class="site-pile">
+            <div class="site-card">
+                <span class="site-icon"><span aria-hidden="true">✅</span></span>
+                <h3>1. Vérification administrative</h3>
+                <p>
+                    <strong>HGR :</strong> mensuelle. <strong>CS :</strong> semestrielle.<br />
+                    Vérification de la concordance des déclarations avec les registres et respect des clauses contractuelles.
+                    Identification des dossiers suspects pour enquête approfondie.
+                </p>
+            </div>
+
+            <div class="site-card">
+                <span class="site-icon"><span aria-hidden="true">🏥</span></span>
+                <h3>2. Vérification qualitative (Médecin Conseil)</h3>
+                <p>
+                    Un Médecin Conseil indépendant vérifie trimestriellement un échantillon de dossiers dans les HGR.
+                    Il évalue l'éligibilité des patients et la conformité des actes facturés.
+                </p>
+            </div>
+
+            <div class="site-card">
+                <span class="site-icon"><span aria-hidden="true">👥</span></span>
+                <h3>3. Vérification communautaire</h3>
+                <p>Missions semestrielles basées sur un échantillon aléatoire de 30 cas par mois. <a href="resultats-enquete">Voir les résultats de l'enquête →</a></p>
+
+                <div class="site-note">
+                    <h4>Objectifs</h4>
+                    <ul class="site-checklist">
+                        <li>Confirmer l'existence des malades déclarés.</li>
+                        <li>Confirmer l'effectivité des prestations.</li>
+                        <li>Évaluer la satisfaction communautaire (qualité perçue).</li>
+                        <li>Recueillir les avis des usagers.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@* ------------------------------------------------------------------ chiffres (historique + calcul Lite) *@
+<section class="site-section site-section-alt" id="chiffres">
+    <div class="site-container">
+        <header class="site-section-head">
+            <p class="site-eyebrow">En chiffres</p>
+            <h2>Missions de vérification</h2>
+            <p>Dossiers vérifiés et validés par projet, et la liste des structures vérifiées.</p>
+        </header>
+
+        @if (_donnees is null || _donnees.Missions.Count == 0)
+        {
+            <div class="site-vide"><strong>Aucune mission publiée</strong>Les chiffres des missions de vérification seront bientôt disponibles.</div>
+        }
+        else
+        {
+            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" Ancre="chiffres" />
+
+            <h3>Dossiers par projet</h3>
+            <div class="site-table-zone">
+                <table class="site-table">
+                    <caption class="sr-only">Dossiers vérifiés et validés par projet</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Projet</th>
+                            <th scope="col" class="num">Missions</th>
+                            <th scope="col" class="num">Structures</th>
+                            <th scope="col" class="num">Dossiers vérifiés</th>
+                            <th scope="col" class="num">Dossiers validés</th>
+                            <th scope="col" class="num">Écart</th>
+                            <th scope="col" class="num">Taux de validation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in _dossiers)
+                        {
+                            <tr>
+                                <td><strong>@d.Projet</strong></td>
+                                <td class="num">@R.Nombre(d.Missions)</td>
+                                <td class="num">@R.Nombre(d.Structures)</td>
+                                <td class="num">@R.Nombre(d.DossiersVerifies)</td>
+                                <td class="num">@R.Nombre(d.DossiersValides)</td>
+                                <td class="num">@R.Nombre(d.Ecart)</td>
+                                <td class="num">@R.Pourcent(d.TauxValidation)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_dossiers.Count == 0)
+            {
+                <p>Aucune mission pour ce choix.</p>
+            }
+
+            @if (_missions.Count > 0)
+            {
+                <h3 class="site-sous-titre">Structures vérifiées</h3>
+                <div class="site-table-zone">
+                    <table class="site-table">
+                        <caption class="sr-only">Structures vérifiées : période, projet, dossiers déclarés et validés</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Période</th>
+                                <th scope="col">Projet</th>
+                                <th scope="col">Structure</th>
+                                <th scope="col" class="num">Déclarés</th>
+                                <th scope="col" class="num">Validés</th>
+                                <th scope="col" class="num">Écart</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in _missions.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                            {
+                                <tr>
+                                    <td>@m.DateDebut.ToString("dd/MM/yyyy") au @m.DateFin.ToString("dd/MM/yyyy")</td>
+                                    <td>@m.Projet</td>
+                                    <td>@m.Structure</td>
+                                    <td class="num">@R.Nombre(m.DossiersDeclares)</td>
+                                    <td class="num">@R.Nombre(m.DossiersValides)</td>
+                                    <td class="num">@R.Nombre(m.Ecart)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <PaginationLiens Page="_page" TotalLignes="_missions.Count" />
+            }
+            <MiseAJourStatistiques Donnees="_donnees" />
+        }
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
+    [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+
+    private DonneesVitrine? _donnees;
+    private FiltreVitrine _filtre = new();
+    private List<int> _annees = [];
+    private List<DossiersParProjet> _dossiers = [];
+    private List<MissionVitrine> _missions = [];
+    private int _page = 1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _donnees = await Vitrine.DonneesAsync();
+            _filtre = new FiltreVitrine(string.IsNullOrEmpty(ProjetQ) ? null : ProjetQ, int.TryParse(AnneeQ, out var a) ? a : null);
+            _annees = R.Annees(_donnees);
+            _dossiers = R.DossiersParProjet(_donnees, _filtre);
+            _missions = R.Missions(_donnees, _filtre);
+            _page = PaginationLiens.Lire(PageQ, _missions.Count);
+        }
+        catch (Exception ex)
+        {
+            // Le texte de la page reste lisible même si les chiffres ne peuvent pas être lus
+            Logger.LogError(ex, "Lecture des chiffres de vérification impossible");
+        }
+    }
+}

@@ -40,6 +40,7 @@ public static class CatalogueDroits
         public const string ApprouverMission = "ACHAT.Missions.Approuver";
         public const string GererEnquetes = "ACHAT.Enquetes.Gerer";
         public const string PublierEnquete = "ACHAT.Enquetes.Publier";
+        public const string SaisirFichesEnquete = "ACHAT.Enquetes.SaisirFiches";
         public const string ConsulterContrats = "ACHAT.Contrats.Consulter";
         public const string GererAvenants = "ACHAT.Contrats.GererAvenants";
         public const string PayerMensualite = "ACHAT.Contrats.PayerMensualite";
@@ -64,6 +65,7 @@ public static class CatalogueDroits
         public const string GererRoles = "ADMIN.GererRoles";
         public const string GererPostes = "ADMIN.GererPostes";
         public const string GererDonneesSocle = "ADMIN.GererDonneesSocle";
+        public const string GererStatistiquesSite = "ADMIN.GererStatistiquesSite";
     }
 
     public static readonly IReadOnlyList<DefinitionPermission> Permissions =
@@ -82,8 +84,9 @@ public static class CatalogueDroits
         new(Achat.PayerFacture, "Saisir le paiement d'une facture validée"),
         new(Achat.GererMissions, "Créer et soumettre une mission de vérification"),
         new(Achat.ApprouverMission, "Approuver ou refuser une mission"),
-        new(Achat.GererEnquetes, "Saisir les enquêtes communautaires"),
+        new(Achat.GererEnquetes, "Gérer les enquêtes (questionnaires, tirage, clôture)"),
         new(Achat.PublierEnquete, "Publier les résultats d'enquête sur le site"),
+        new(Achat.SaisirFichesEnquete, "Compléter les fiches d'enquête (identité du patient, réponses)"),
         new(Achat.ConsulterContrats, "Consulter le suivi des contrats"),
         new(Achat.GererAvenants, "Enregistrer un avenant"),
         new(Achat.PayerMensualite, "Saisir le paiement d'une mensualité (contrats au forfait et de performance)"),
@@ -100,5 +103,6 @@ public static class CatalogueDroits
         new(Admin.GererRoles, "Créer des rôles et choisir leurs permissions"),
         new(Admin.GererPostes, "Autoriser ou bloquer un poste"),
         new(Admin.GererDonneesSocle, "Gérer projets, zones, structures, agents, contrats, indicateurs"),
+        new(Admin.GererStatistiquesSite, "Importer l'historique des chiffres du site public"),
     ];
 }

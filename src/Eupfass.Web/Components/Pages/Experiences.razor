@@ -1,0 +1,105 @@
+@page "/experiences"
+@inject ServiceVitrine Vitrine
+@inject ILogger<Experiences> Logger
+@inject NavigationManager Navigation
+
+<PageTitle>Nos expériences - FASS KORLS</PageTitle>
+<HeadContent>
+    <meta name="description" content="Les projets gérés par le FASS KORLS pour ses partenaires au Kasaï Oriental, Lomami et Sankuru : période, budget, exécution et dépenses inéligibles." />
+</HeadContent>
+
+<section class="site-page-head">
+    <div class="site-container">
+        <p class="site-eyebrow">Expériences</p>
+        <h1>Nos expériences</h1>
+        <p>Depuis sa création, le FASS KORLS a géré plusieurs projets pour divers partenaires dans les provinces du Kasaï Oriental, Lomami et Sankuru.</p>
+    </div>
+</section>
+
+<section class="site-section">
+    <div class="site-container">
+        @if (_donnees is null || _donnees.Projets.Count == 0)
+        {
+            <div class="site-vide"><strong>Aucun projet</strong>Il n'y a aucun projet publié pour le moment.</div>
+        }
+        else
+        {
+            <LienLexique />
+            @* Onglets : « Tous », puis un lien par bailleur de fonds (?bailleur=...) *@
+            @if (_bailleurs.Count > 1)
+            {
+                <nav class="site-onglets" aria-label="Bailleurs de fonds">
+                    <a href="@Lien(null)" class="@(_bailleur is null ? "active" : null)">Tous</a>
+                    @foreach (var b in _bailleurs)
+                    {
+                        <a href="@Lien(b)" class="@(_bailleur == b ? "active" : null)">@b</a>
+                    }
+                </nav>
+            }
+
+            <h2>@(_bailleur is null ? "Projets gérés par l'EUP FASS" : $"Projets financés par {_bailleur}")</h2>
+            <div class="site-table-zone">
+                <table class="site-table">
+                    <caption class="sr-only">Projets : période, budget, exécution et dépenses inéligibles</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Période</th>
+                            <th scope="col">Projet</th>
+                            <th scope="col" class="num">Budget</th>
+                            <th scope="col" class="num">Exécution</th>
+                            <th scope="col" class="num">Taux exéc.</th>
+                            <th scope="col" class="num">Dépenses inéligibles</th>
+                            <th scope="col" class="num">Taux d'inéligibilité</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Affiches)
+                        {
+                            <tr>
+                                <td>@R.Periode(p.DateDebut, p.DateFin)</td>
+                                <td><a href="experiences/@p.Code"><strong>@p.Designation</strong></a></td>
+                                <td class="num">@R.Formater(p.Budget, p.BudgetTexte, p.Monnaie)</td>
+                                <td class="num">@R.Formater(p.Execution, p.ExecutionTexte, p.Monnaie)</td>
+                                <td class="num">@R.Pourcent(p.TauxExecution)</td>
+                                <td class="num">@R.Formater(p.Ineligibles, p.IneligiblesTexte, p.Monnaie)</td>
+                                <td class="num">@R.Pourcent(p.TauxIneligibilite)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <MiseAJourStatistiques Donnees="_donnees" />
+        }
+    </div>
+</section>
+
+@code {
+    private const string SansBailleur = "Autres";
+
+    /// <summary>Bailleur choisi, lu dans l'adresse (?bailleur=...) ; vide = tous.</summary>
+    [SupplyParameterFromQuery(Name = "bailleur")] public string? BailleurQ { get; set; }
+
+    private DonneesVitrine? _donnees;
+    private List<string> _bailleurs = [];
+    private string? _bailleur;
+
+    private IEnumerable<ProjetVitrine> Affiches =>
+        _donnees!.Projets.Where(p => _bailleur is null || (p.Bailleur ?? SansBailleur) == _bailleur);
+
+    private string Lien(string? bailleur) => Navigation.GetUriWithQueryParameter("bailleur", bailleur);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _donnees = await Vitrine.DonneesAsync();
+            _bailleurs = _donnees.Projets.Select(p => p.Bailleur ?? SansBailleur).Distinct().Order().ToList();
+            _bailleur = BailleurQ is not null && _bailleurs.Contains(BailleurQ) ? BailleurQ : null;
+        }
+        catch (Exception ex)
+        {
+            // La page reste lisible même si les chiffres ne peuvent pas être lus
+            Logger.LogError(ex, "Lecture des projets impossible");
+        }
+    }
+}
