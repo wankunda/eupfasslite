@@ -1,0 +1,127 @@
+@attribute [ModalTaille(ModalSize.ExtraLarge)]
+@inject ServicePlaintesPoste Plaintes
+@inject DialogService Dialogue
+
+@*
+    Fiche d'une plainte dans la fenêtre (port de PlainteFiche de la Suite) : où elle en est, ses délais, les actions possibles
+    (corriger la saisie, changer le statut). Une plainte ne se supprime jamais : « Annuler la plainte » demande un motif.
+    Lite : pas d'historique détaillé ni de responsable désigné ; le dernier motif reste sur la plainte.
+*@
+
+@if (_p is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else
+{
+    var horsDelai = ReglesPlaintes.HorsDelai(_p, Plaintes.Aujourdhui);
+    <div class="d-flex gap-sm align-center flex-wrap mb-sm">
+        <span class="badge @AffichagePlaintes.ClasseStatut(_p.Statut)">@ReglesPlaintes.Libelle(_p.Statut)</span>
+        <span class="badge @AffichagePlaintes.ClasseGravite(_p.Gravite)">Gravité : @ReglesPlaintes.Libelle(_p.Gravite)</span>
+        @if (ReglesPlaintes.EstSensible(_p.Categorie)) { <span class="badge badge-danger">Plainte sensible (accès restreint)</span> }
+        @if (horsDelai) { <span class="badge badge-danger">Hors délai</span> }
+        @if (string.IsNullOrEmpty(_p.Numero)) { <span class="badge badge-warning">Pas encore envoyée au serveur</span> }
+    </div>
+
+    <FassGrilleInfos Titre="Réception">
+        <FassInfo Libelle="Numéro">@AffichagePlaintes.Numero(_p)</FassInfo>
+        <FassInfo Libelle="Reçue le">@AffichagePlaintes.Jour(_p.DateReception)</FassInfo>
+        <FassInfo Libelle="Canal">@ReglesPlaintes.Libelle(_p.Canal)</FassInfo>
+        <FassInfo Libelle="Catégorie">@ReglesPlaintes.Libelle(_p.Categorie)</FassInfo>
+        <FassInfo Libelle="Type de plaignant">@ReglesPlaintes.Libelle(_p.TypePlaignant)</FassInfo>
+        <FassInfo Libelle="Entité concernée">@(_p.IdStructure is { } id ? Structures.GetValueOrDefault(id, "—") : _p.EntiteLibre ?? "—")</FassInfo>
+        <FassInfo Libelle="Province ou zone">@(_p.Province ?? "—")</FassInfo>
+        <FassInfo Libelle="Plaignant">@(_p.Anonyme ? "Anonyme" : _p.NomPlaignant ?? "—")</FassInfo>
+        <FassInfo Libelle="Contact">@(_p.Anonyme ? "—" : _p.ContactPlaignant ?? "—")</FassInfo>
+    </FassGrilleInfos>
+
+    <FassGrilleInfos Titre="Traitement et délais">
+        <FassInfo Libelle="Date limite de réponse">@AffichagePlaintes.Jour(_p.DateLimiteReponse)</FassInfo>
+        <FassInfo Libelle="Date de réponse">@AffichagePlaintes.Jour(_p.DateReponse)</FassInfo>
+        <FassInfo Libelle="Délai effectif">@(_p.DateReponse is { } r ? $"{r.DayNumber - _p.DateReception.DayNumber} jour(s)" : "—")</FassInfo>
+        <FassInfo Libelle="Hors délai">@(horsDelai ? "Oui" : "Non")</FassInfo>
+        <FassInfo Libelle="Plaignant satisfait">@AffichagePlaintes.OuiNon(_p.PlaignantSatisfait)</FassInfo>
+        <FassInfo Libelle="Dernier motif">@(_p.MotifStatut ?? "—")</FassInfo>
+    </FassGrilleInfos>
+
+    <h4>Description</h4>
+    <p style="white-space:pre-line">@_p.Description</p>
+    @if (!string.IsNullOrWhiteSpace(_p.Decision))
+    {
+        <h4>Décision</h4>
+        <p style="white-space:pre-line">@_p.Decision</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(_p.ReponseAuPlaignant))
+    {
+        <h4>Réponse communiquée au plaignant</h4>
+        <p style="white-space:pre-line">@_p.ReponseAuPlaignant</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(_p.Observations))
+    {
+        <h4>Observations</h4>
+        <p style="white-space:pre-line">@_p.Observations</p>
+    }
+
+    <div class="d-flex gap-sm flex-wrap my-md">
+        @if (_p.Statut is not (StatutPlainte.Cloturee or StatutPlainte.Annulee))
+        {
+            <FassButton Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Edit" OnClick="Modifier">Corriger la saisie</FassButton>
+        }
+        @foreach (var s in ReglesPlaintes.Transitions(_p.Statut))
+        {
+            var statut = s;
+            <FassButton Variant="@(statut == StatutPlainte.Annulee ? ButtonVariant.Danger : ButtonVariant.Primary)" Appearance="ButtonAppearance.Outline"
+                        Icon="@IconeStatut(statut)" OnClick="() => ChangerStatut(statut)">@LibelleAction(statut)</FassButton>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid IdPlainte { get; set; }
+
+    /// <summary>Noms des structures (déjà lus par la liste).</summary>
+    [Parameter] public Dictionary<Guid, string> Structures { get; set; } = [];
+
+    /// <summary>Appelé avec l'identifiant de la plainte après chaque changement : la liste se recharge et rouvre la fiche.</summary>
+    [Parameter] public EventCallback<Guid> SurChangement { get; set; }
+
+    private Plainte? _p;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _p = (await Plaintes.ListerAsync()).FirstOrDefault(p => p.Id == IdPlainte);
+        if (_p is null) Dialogue.Close();
+    }
+
+    private static string LibelleAction(StatutPlainte s) => s switch
+    {
+        StatutPlainte.EnCours => "Prendre en charge / rouvrir",
+        StatutPlainte.ReponseDonnee => "Donner la réponse",
+        StatutPlainte.Escaladee => "Escalader",
+        StatutPlainte.Cloturee => "Clôturer",
+        _ => "Annuler la plainte",
+    };
+
+    private static string IconeStatut(StatutPlainte s) => s switch
+    {
+        StatutPlainte.EnCours => Icons.Material.Filled.PlayArrow,
+        StatutPlainte.ReponseDonnee => Icons.Material.Filled.Reply,
+        StatutPlainte.Escaladee => Icons.Material.Filled.TrendingUp,
+        StatutPlainte.Cloturee => Icons.Material.Filled.TaskAlt,
+        _ => Icons.Material.Filled.Block,
+    };
+
+    private void ChangerStatut(StatutPlainte statut) =>
+        Dialogue.Show<PlainteStatutFormulaire>($"{AffichagePlaintes.Numero(_p!)} : {ReglesPlaintes.Libelle(statut).ToLowerInvariant()}", new Dictionary<string, object>
+        {
+            [nameof(PlainteStatutFormulaire.Plainte)] = _p!,
+            [nameof(PlainteStatutFormulaire.Nouveau)] = statut,
+            [nameof(PlainteStatutFormulaire.SurEnregistrement)] = SurChangement
+        });
+
+    private void Modifier() => Dialogue.Show<PlainteFormulaire>($"Corriger {AffichagePlaintes.Numero(_p!)}", new Dictionary<string, object>
+    {
+        [nameof(PlainteFormulaire.Existante)] = _p!,
+        [nameof(PlainteFormulaire.SurEnregistrement)] = SurChangement
+    });
+}
