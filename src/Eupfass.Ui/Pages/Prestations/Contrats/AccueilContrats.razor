@@ -2,65 +2,145 @@
 @inject ServiceContratsPoste Contrats
 @inject ServiceSoclePoste Socle
 @inject SessionPoste Session
+@inject NavigationManager Navigation
 
 @*
-    Suivi de contrats : pour chaque contrat, ce qui a été déclaré, validé et payé, calculé à partir des
-    factures de ce poste (donc hors ligne). Les alertes portent sur le PAYÉ, comme dans la Suite.
+    Liste des contrats : port de ContratsSuiviPage de la Suite (en-tête, cartes d'alertes qui filtrent, recherche,
+    « Seulement les contrats en alerte », tableau paginé avec barre de consommation ; un clic ouvre la fiche).
+    Calculé à partir des factures de ce poste (donc hors ligne). Les alertes portent sur le PAYÉ, comme dans la Suite.
     Contrats au forfait et de performance : pas de factures ; « Validé ou dû » = mensualités dues à ce jour.
 *@
 
-<h1>Suivi de contrats</h1>
+<FassEnTetePage Titre="Liste des contrats" Icone="@Icons.Material.Filled.Handshake" RetourHref="prestations" RetourTexte="Tableau de bord"
+                SousTitre="Valeur, factures et paiements des contrats des structures sanitaires">
+    <Actions>
+        @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel))
+        {
+            <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Href="prestations/referentiel/contrats"
+                        Icon="@Icons.Material.Filled.Edit" IconSize="16">Contrats et tarifs (Référentiel)</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
 
 @if (!Session.APermission(CatalogueDroits.Achat.ConsulterContrats))
 {
-    <p class="alerte">Vous n'avez pas la permission de consulter le suivi des contrats.</p>
+    <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez pas la permission de consulter le suivi des contrats.</p></div>
     return;
 }
 
-@if (_suivis is null)
+@if (_tous is null)
 {
-    <p>Chargement...</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+    return;
 }
-else if (_suivis.Count == 0)
+
+<div class="cartes-chiffres">
+    <FassCarteChiffre Valeur="@_tous.Count(s => s.Contrat.DateFin >= Contrats.Aujourdhui).ToString()" Libelle="contrat(s) en cours" Icone="@Icons.Material.Filled.Description" Ton="TonCarte.Info"
+                      Actif="@(_alerte is null && !_enAlerte)" OnClick="() => FiltrerAlertes(null)" />
+    <FassCarteChiffre Valeur="@Compter(AlerteContrat.Seuil80).ToString()" Libelle="@($"payé(s) à {ReglesContrats.SeuilAlerte:0} % ou plus")" Icone="@Icons.Material.Filled.Description" Ton="TonCarte.Alerte"
+                      Actif="@(_alerte == AlerteContrat.Seuil80)" OnClick="() => FiltrerAlertes(AlerteContrat.Seuil80)" />
+    <FassCarteChiffre Valeur="@Compter(AlerteContrat.Depasse).ToString()" Libelle="payé au-delà de la valeur" Icone="@Icons.Material.Filled.Description" Ton="TonCarte.Danger"
+                      Actif="@(_alerte == AlerteContrat.Depasse)" OnClick="() => FiltrerAlertes(AlerteContrat.Depasse)" />
+    <FassCarteChiffre Valeur="@Compter(AlerteContrat.FinProche).ToString()" Libelle="@($"fin dans moins de {ReglesContrats.JoursAvantFin} jours")" Icone="@Icons.Material.Filled.Description" Ton="TonCarte.Info"
+                      Actif="@(_alerte == AlerteContrat.FinProche)" OnClick="() => FiltrerAlertes(AlerteContrat.FinProche)" />
+    <FassCarteChiffre Valeur="@Compter(AlerteContrat.FactureApresFin).ToString()" Libelle="facture(s) après la fin du contrat" Icone="@Icons.Material.Filled.Description" Ton="TonCarte.Danger"
+                      Actif="@(_alerte == AlerteContrat.FactureApresFin)" OnClick="() => FiltrerAlertes(AlerteContrat.FactureApresFin)" />
+</div>
+
+<div class="d-flex gap-md flex-wrap align-end mb-md">
+    <div class="search-container" style="max-width:360px;flex:1 1 240px">
+        <FassInputText Class="search-input" PrefixIcon="@Icons.Material.Filled.Search" Clearable="true"
+                       placeholder="Rechercher (n°, structure...)" Immediate @bind-Value="_recherche" />
+    </div>
+    <div style="min-width:220px">
+        <FassInputSelect TValue="string" @bind-Value="_type">
+            <FassSelectOption Value="@("")">Tous les types</FassSelectOption>
+            @foreach (var t in Enum.GetValues<TypeContrat>())
+            {
+                <FassSelectOption Value="@t.ToString()">@ReglesContrats.Libelle(t)</FassSelectOption>
+            }
+        </FassInputSelect>
+    </div>
+    <FassCheckbox Id="enalerte" HelpText="Contrats presque consommés ou qui arrivent à échéance." Label="Seulement les contrats en alerte" @bind-Value="_enAlerte" />
+    @if (_alerte is { } alerte)
+    {
+        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Clear" IconSize="16"
+                    OnClick="() => FiltrerAlertes(null)">@ReglesContrats.Libelle(alerte) : tout afficher</FassButton>
+    }
+</div>
+
+@if (Filtres.Count == 0)
 {
-    <p>Aucun contrat sur ce poste. Les contrats se saisissent dans Administration → Contrats et tarifs.</p>
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Handshake" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucun contrat</div>
+        <div class="empty-state-description">
+            @(_tous.Count == 0 ? "Aucun contrat sur ce poste : ils se saisissent dans Référentiel › Contrats et tarifs." : "Aucun contrat ne correspond à ces filtres.")
+        </div>
+    </div>
 }
 else
 {
-    <table>
-        <thead><tr><th>Contrat</th><th>Structure</th><th>Type</th><th>Fin</th><th>Valeur</th><th>Déclaré</th><th>Validé ou dû</th><th>Payé</th><th>Payé %</th><th>Alertes</th></tr></thead>
-        <tbody>
-            @foreach (var s in _suivis)
-            {
-                <tr>
-                    <td><a href="prestations/contrats/@s.Contrat.Id">@s.Contrat.Numero</a></td>
-                    <td>@_structures.GetValueOrDefault(s.Contrat.IdStructure)</td>
-                    <td>@ReglesContrats.Libelle(s.Contrat.TypeContrat)</td>
-                    <td>@s.Contrat.DateFin.ToString("dd/MM/yyyy")</td>
-                    <td>@s.Contrat.ValeurContrat.ToString("N2")</td>
-                    <td>@(s.EstMensualise ? "—" : s.Declare.ToString("N2"))</td>
-                    <td>@s.Valide.ToString("N2")</td>
-                    <td>@s.Paye.ToString("N2")</td>
-                    <td>@s.TauxPaye.ToString("0.#") %</td>
-                    <td>
-                        @foreach (var a in ReglesContrats.Alertes(s, Contrats.Aujourdhui))
-                        {
-                            <span class="badge @(a >= AlerteContrat.Depasse ? "rouge" : "")">@ReglesContrats.Libelle(a)</span>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <FassListePaginee Items="Filtres" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Contrat</th><th>Structure</th><th>Fin</th><th>Valeur</th><th>Validé ou dû</th><th>Payé</th><th>Alertes</th></tr></thead>
+                <tbody>
+                    @foreach (var s in page)
+                    {
+                        <tr @onclick="@(() => Navigation.NavigateTo($"prestations/contrats/{s.Contrat.Id}"))" style="cursor:pointer">
+                            <td data-label="Contrat">
+                                <strong>@s.Contrat.Numero</strong>
+                                <br /><small class="text-muted">@ReglesContrats.Libelle(s.Contrat.TypeContrat)</small>
+                            </td>
+                            <td data-label="Structure">@_structures.GetValueOrDefault(s.Contrat.IdStructure, "—")</td>
+                            <td data-label="Fin">@s.Contrat.DateFin.ToString("dd/MM/yyyy")</td>
+                            <td data-label="Valeur">@s.Contrat.ValeurContrat.ToString("N2")</td>
+                            <td data-label="Validé ou dû">@s.Valide.ToString("N2")</td>
+                            <td data-label="Payé" style="min-width:150px">
+                                @s.Paye.ToString("N2") <small class="text-muted">(@s.TauxPaye.ToString("0.#") %)</small>
+                                <BarreConsommation Taux="s.TauxPaye" />
+                            </td>
+                            <td data-label="Alertes"><BadgesAlertes Suivi="s" Aujourdhui="Contrats.Aujourdhui" AfficherOk /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
 }
 
 @code {
-    private List<SuiviContrat>? _suivis;
+    /// <summary>?alerte=Seuil80 (par exemple) : chiffre cliqué sur le tableau de bord.</summary>
+    [SupplyParameterFromQuery(Name = "alerte")] public string? AlerteParametre { get; set; }
+
+    private List<SuiviContrat>? _tous;
     private Dictionary<Guid, string> _structures = [];
+    private string? _recherche;
+    private string _type = string.Empty;
+    private bool _enAlerte;
+    private AlerteContrat? _alerte;
+
+    /// <summary>Les contrats en alerte d'abord (comme la Suite), puis par date de fin.</summary>
+    private List<SuiviContrat> Filtres => _tous?
+        .Where(s => string.IsNullOrEmpty(_type) || s.Contrat.TypeContrat.ToString() == _type)
+        .Where(s => string.IsNullOrWhiteSpace(_recherche)
+                    || s.Contrat.Numero.Contains(_recherche, StringComparison.OrdinalIgnoreCase)
+                    || _structures.GetValueOrDefault(s.Contrat.IdStructure, "").Contains(_recherche, StringComparison.OrdinalIgnoreCase))
+        .Where(s => !_enAlerte || ReglesContrats.Alertes(s, Contrats.Aujourdhui).Count > 0)
+        .Where(s => _alerte is null || ReglesContrats.Alertes(s, Contrats.Aujourdhui).Contains(_alerte.Value))
+        .OrderByDescending(s => ReglesContrats.Alertes(s, Contrats.Aujourdhui).Count > 0)
+        .ThenBy(s => s.Contrat.DateFin)
+        .ToList() ?? [];
 
     protected override async Task OnInitializedAsync()
     {
+        if (Enum.TryParse<AlerteContrat>(AlerteParametre, out var a) && a != AlerteContrat.Aucune) _alerte = a;
         _structures = (await Socle.ListerAsync<Structure>()).ToDictionary(s => s.Id, s => s.Nom);
-        _suivis = await Contrats.SuivisAsync();
+        if (Session.APermission(CatalogueDroits.Achat.ConsulterContrats)) _tous = await Contrats.SuivisAsync();
     }
+
+    private int Compter(AlerteContrat alerte) => _tous?.Count(s => ReglesContrats.Alertes(s, Contrats.Aujourdhui).Contains(alerte)) ?? 0;
+
+    private void FiltrerAlertes(AlerteContrat? alerte) => _alerte = alerte;
 }
