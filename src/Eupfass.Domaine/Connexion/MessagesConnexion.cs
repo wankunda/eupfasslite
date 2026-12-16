@@ -28,7 +28,8 @@ public sealed record ReponseConnexion(
     bool DoitChangerMotDePasse = false);
 
 /// <summary>L'utilisateur connecté change son propre mot de passe (obligatoire après un mot de passe provisoire).</summary>
-public sealed record DemandeChangementMotDePasse(string Ancien, string Nouveau);
+/// <param name="DeconnecterAutresPostes">« Déconnecter mes autres postes » (comme la Suite) : ils devront redemander le mot de passe.</param>
+public sealed record DemandeChangementMotDePasse(string Ancien, string Nouveau, bool DeconnecterAutresPostes = true);
 
 /// <summary>« Mot de passe oublié ? » envoyé par l'écran de connexion, sans être connecté.</summary>
 public sealed record DemandeMotDePasseOublie(string Identifiant, Guid IdPoste, string? NomPoste);

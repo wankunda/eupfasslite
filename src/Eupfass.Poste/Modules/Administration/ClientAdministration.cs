@@ -14,7 +14,7 @@ public sealed record ResultatApi<T>(T? Valeur, string? Erreur)
 }
 
 /// <summary>
-/// Les appels en ligne au serveur (comptes, rôles, postes, et la liste des vérificateurs). Contrairement au reste du poste,
+/// Les appels en ligne au serveur (comptes, rôles, postes, « Mon profil », et la liste des vérificateurs). Contrairement au reste du poste,
 /// ces actions demandent le réseau : elles touchent à la sécurité, le serveur doit répondre tout de suite.
 /// </summary>
 public class ClientAdministration(HttpClient http, FournisseurBadge badge)
@@ -51,6 +51,12 @@ public class ClientAdministration(HttpClient http, FournisseurBadge badge)
     /// <summary>Les vérificateurs (comptes actifs pouvant décider un dossier), pour l'écran d'affectation.</summary>
     public Task<ResultatApi<List<Domaine.Synchro.VerificateurResume>>> ListerVerificateursAsync() =>
         LireAsync<List<Domaine.Synchro.VerificateurResume>>("api/prestations/verificateurs");
+
+    /// <summary>« Mon profil » : le compte de l'utilisateur connecté (aucune permission demandée, seulement en ligne).</summary>
+    public Task<ResultatApi<ProfilUtilisateur>> ProfilAsync() => LireAsync<ProfilUtilisateur>("api/profil");
+    public Task<ResultatApi<bool>> ModifierCoordonneesAsync(CoordonneesProfil c) => EcrireAsync(HttpMethod.Put, "api/profil/coordonnees", c);
+    public Task<ResultatApi<List<MonPoste>>> MesPostesAsync() => LireAsync<List<MonPoste>>("api/profil/postes");
+    public Task<ResultatApi<bool>> RetirerMonPosteAsync(Guid idPoste) => EcrireAsync<object?>(HttpMethod.Delete, $"api/profil/postes/{idPoste}", null);
 
     // ---- La mécanique commune ----
 

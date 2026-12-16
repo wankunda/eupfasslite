@@ -62,7 +62,7 @@
                     @if (_menuUtilisateur)
                     {
                         <div class="drawer-user-menu" @onclick:stopPropagation="true">
-                            <a href="mot-de-passe" @onclick="FermerMenus"><Icone Nom="@Icones.Lock" Taille="18" /> Changer mon mot de passe</a>
+                            <a href="profil" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Person" Width="18" Height="18" /> Mon profil</a>
                             <a href="synchronisation" @onclick="FermerMenus"><Icone Nom="@Icones.Sync" Taille="18" /> Synchronisation</a>
                             <a href="notifications" @onclick="FermerMenus">
                                 <Icon IconName="@Icons.Material.Filled.Notifications" Width="18" Height="18" /> Notifications
@@ -115,7 +115,7 @@
                         <a class="appbar-icone" href="synchronisation" title="Synchronisation" aria-label="Synchronisation"><Icone Nom="@Icones.Sync" /></a>
                         <button type="button" class="appbar-icone" @onclick="SeDeconnecter" title="Se déconnecter" aria-label="Se déconnecter"><Icone Nom="@Icones.Logout" /></button>
                     }
-                    <a class="admin-user-badge" href="mot-de-passe" title="Changer mon mot de passe">
+                    <a class="admin-user-badge" href="profil" title="Mon profil">
                         <div class="user-avatar">@Initiale</div>
                         <div class="badge-textes">
                             <div class="badge-nom">@Session.Utilisateur!.NomComplet</div>
