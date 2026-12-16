@@ -3,23 +3,23 @@
 @* Layout du module Présence : thème « Clinique » de la Suite (vert d'eau, menu vert foncé). Règles de la Suite. *@
 <CadreModule Titre="Présence" Theme="clinique" Permission="@CatalogueDroits.Presence.Acceder">
     <Menu>
-        <LienMenu Href="presence" Texte="Tableau de bord" Icone="@Icones.Dashboard" Match="NavLinkMatch.All" />
+        <LienMenu Href="presence" Texte="Tableau de bord" Icone="@Icons.Material.Filled.Dashboard" Match="NavLinkMatch.All" />
         <div class="drawer-section-title">Registre de l'accueil</div>
-        <LienMenu Href="presence/jour" Texte="Présences du jour" Icone="@Icones.Today" />
-        <LienMenu Href="presence/sorties" Texte="Sorties" Icone="@Icones.ExitToApp" />
-        <LienMenu Href="presence/visites" Texte="Visites" Icone="@Icones.Badge" />
-        <LienMenu Href="presence/pointages" Texte="Journal des pointages" Icone="@Icones.History" />
+        <LienMenu Href="presence/jour" Texte="Présences du jour" Icone="@Icons.Material.Filled.Today" />
+        <LienMenu Href="presence/sorties" Texte="Sorties" Icone="@Icons.Material.Filled.ExitToApp" />
+        <LienMenu Href="presence/visites" Texte="Visites" Icone="@Icons.Material.Filled.Badge" />
+        <LienMenu Href="presence/pointages" Texte="Journal des pointages" Icone="@Icons.Material.Filled.History" />
         <div class="drawer-section-title">Ressources humaines</div>
-        <LienMenu Href="presence/absences" Texte="Absences" Icone="@Icones.EventBusy" />
-        <LienMenu Href="presence/planning" Texte="Planning de garde" Icone="@Icones.CalendarMonth" />
-        <LienMenu Href="presence/arbitrage" Texte="Arbitrage des journées" Icone="@Icones.Balance" />
+        <LienMenu Href="presence/absences" Texte="Absences" Icone="@Icons.Material.Filled.EventBusy" />
+        <LienMenu Href="presence/planning" Texte="Planning de garde" Icone="@Icons.Material.Filled.CalendarMonth" />
+        <LienMenu Href="presence/arbitrage" Texte="Arbitrage des journées" Icone="@Icons.Material.Filled.Balance" />
         @if (Session.APermission(CatalogueDroits.Presence.GererReferentiel))
         {
             @* Les données de référence de la Présence (avant : Administration) *@
             <div class="drawer-section-title">Référentiel</div>
-            <LienMenu Href="presence/referentiel/agents" Texte="Agents" Icone="@Icones.Person" />
-            <LienMenu Href="presence/referentiel/fonctions" Texte="Fonctions" Icone="@Icones.AssignmentInd" />
-            <LienMenu Href="presence/referentiel/succursales" Texte="Succursales" Icone="@Icones.Business" />
+            <LienMenu Href="presence/referentiel/agents" Texte="Agents" Icone="@Icons.Material.Filled.Person" />
+            <LienMenu Href="presence/referentiel/fonctions" Texte="Fonctions" Icone="@Icons.Material.Filled.AssignmentInd" />
+            <LienMenu Href="presence/referentiel/succursales" Texte="Succursales" Icone="@Icons.Material.Filled.Business" />
         }
     </Menu>
     <ChildContent>@Body</ChildContent>

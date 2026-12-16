@@ -3,27 +3,27 @@
 @* Layout du module Achat de prestations : thème « Ardoise ». Un lien (icône + texte) par rubrique. *@
 <CadreModule Titre="Achat de prestations" Theme="ardoise" Permission="@CatalogueDroits.Achat.Acceder">
     <Menu>
-        <LienMenu Href="prestations" Texte="Tableau de bord" Icone="@Icones.Dashboard" Match="NavLinkMatch.All" />
+        <LienMenu Href="prestations" Texte="Tableau de bord" Icone="@Icons.Material.Filled.Dashboard" Match="NavLinkMatch.All" />
         <div class="drawer-section-title">Vérification</div>
-        <LienMenu Href="prestations/verification" Texte="Factures" Icone="@Icones.Receipt" Match="NavLinkMatch.All" />
-        <LienMenu Href="prestations/verification/import" Texte="Import des factures" Icone="@Icones.UploadFile" />
-        <LienMenu Href="prestations/validation" Texte="Validation et paiement" Icone="@Icones.Payments" />
-        <LienMenu Href="prestations/missions" Texte="Missions de vérification" Icone="@Icones.DirectionsCar" />
+        <LienMenu Href="prestations/verification" Texte="Factures" Icone="@Icons.Material.Filled.Receipt" Match="NavLinkMatch.All" />
+        <LienMenu Href="prestations/verification/import" Texte="Import des factures" Icone="@Icons.Material.Filled.UploadFile" />
+        <LienMenu Href="prestations/validation" Texte="Validation et paiement" Icone="@Icons.Material.Filled.Payments" />
+        <LienMenu Href="prestations/missions" Texte="Missions de vérification" Icone="@Icons.Material.Filled.DirectionsCar" />
         <div class="drawer-section-title">Suivi</div>
-        <LienMenu Href="prestations/contrats" Texte="Suivi de contrats" Icone="@Icones.Handshake" />
-        <LienMenu Href="prestations/indicateurs" Texte="Indicateurs de performance" Icone="@Icones.TrendingUp" />
-        <LienMenu Href="prestations/enquetes" Texte="Enquêtes" Icone="@Icones.Poll" />
-        <LienMenu Href="prestations/plaintes" Texte="Plaintes" Icone="@Icones.Feedback" />
+        <LienMenu Href="prestations/contrats" Texte="Suivi de contrats" Icone="@Icons.Material.Filled.Handshake" />
+        <LienMenu Href="prestations/indicateurs" Texte="Indicateurs de performance" Icone="@Icons.Material.Filled.TrendingUp" />
+        <LienMenu Href="prestations/enquetes" Texte="Enquêtes" Icone="@Icons.Material.Filled.Poll" />
+        <LienMenu Href="prestations/plaintes" Texte="Plaintes" Icone="@Icons.Material.Filled.Feedback" />
         @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel))
         {
             @* Les données de référence de l'achat de prestations (avant : Administration) *@
             <div class="drawer-section-title">Référentiel</div>
-            <LienMenu Href="prestations/referentiel/bailleurs" Texte="Bailleurs" Icone="@Icones.Business" />
-            <LienMenu Href="prestations/referentiel/projets" Texte="Projets" Icone="@Icones.Folder" />
-            <LienMenu Href="prestations/referentiel/zones" Texte="Zones de santé" Icone="@Icones.Map" />
-            <LienMenu Href="prestations/referentiel/structures" Texte="Structures" Icone="@Icones.LocalHospital" />
-            <LienMenu Href="prestations/referentiel/contrats" Texte="Contrats et tarifs" Icone="@Icones.Description" />
-            <LienMenu Href="prestations/referentiel/indicateurs" Texte="Indicateurs et paliers" Icone="@Icones.Insights" />
+            <LienMenu Href="prestations/referentiel/bailleurs" Texte="Bailleurs" Icone="@Icons.Material.Filled.Business" />
+            <LienMenu Href="prestations/referentiel/projets" Texte="Projets" Icone="@Icons.Material.Filled.Folder" />
+            <LienMenu Href="prestations/referentiel/zones" Texte="Zones de santé" Icone="@Icons.Material.Filled.Map" />
+            <LienMenu Href="prestations/referentiel/structures" Texte="Structures" Icone="@Icons.Material.Filled.LocalHospital" />
+            <LienMenu Href="prestations/referentiel/contrats" Texte="Contrats et tarifs" Icone="@Icons.Material.Filled.Description" />
+            <LienMenu Href="prestations/referentiel/indicateurs" Texte="Indicateurs et paliers" Icone="@Icons.Material.Filled.Insights" />
         }
     </Menu>
     <ChildContent>@Body</ChildContent>

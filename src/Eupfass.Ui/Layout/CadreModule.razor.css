@@ -1,92 +1,14 @@
 /* Mise en page des modules, reprise du layout de la Suite (Style.css : .admin-layout, .admin-drawer,
-   .drawer-*, .admin-appbar...). Aucune couleur en dur : tout vient des jetons du thème (wwwroot/themes.css).
-   La classe « theme-xxx » posée sur .admin-layout choisit le thème du module.
-   « ::deep » : la règle atteint aussi les composants enfants (LienMenu, Icone, liens du menu, pages). */
-.admin-layout { display: flex; min-height: 100vh; font-family: var(--font-sans); color: var(--text-primary); background: var(--bg-color); }
-.admin-layout ::deep .icone { flex: none; }
+   .drawer-*, .admin-appbar...). Aucune couleur en dur : tout vient des jetons du style (StylesApplication.css).
+   Le style du module est posé sur <html> par StyleSuite (data-style, comme la Suite).
+   « ::deep » : la règle atteint aussi les composants enfants (LienMenu, Icon, liens du menu, pages). */
 
-/* ===== Menu latéral (couleurs « sidebar » du thème : marine, blanc, vert foncé ou lavande) ===== */
-.admin-drawer { width: 256px; background: var(--sidebar-bg); border-right: 1px solid var(--sidebar-border); color: var(--sidebar-text); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 30; transition: transform .2s ease, width .2s ease; }
-.admin-main { flex: 1; display: flex; flex-direction: column; min-width: 0; margin-left: 256px; transition: margin-left .2s ease; }
-.drawer-header { height: 60px; box-sizing: border-box; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--sidebar-border); flex-shrink: 0; }
-.drawer-brand { font-size: 1.15rem; font-weight: 700; letter-spacing: .06em; color: var(--sidebar-title); text-decoration: none; white-space: nowrap; }
-.drawer-brand::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sidebar-active-text); vertical-align: middle; }
-.drawer-nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px; }
-.drawer-nav::-webkit-scrollbar { width: 4px; }
-.drawer-nav::-webkit-scrollbar-thumb { background: var(--sidebar-border); }
-.admin-layout ::deep .drawer-link { display: flex; align-items: center; gap: 12px; padding: .55rem .75rem; margin-bottom: 1px; border-radius: var(--radius-md); color: var(--sidebar-text); text-decoration: none; font-size: .92rem; font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
-.admin-layout ::deep .drawer-link:hover { background: var(--sidebar-hover-bg); color: var(--sidebar-title); }
-.admin-layout ::deep .drawer-link.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); font-weight: 600; }
-.admin-layout ::deep .drawer-section-title { padding: 1.25rem .75rem .4rem; font-size: .7rem; font-weight: 600; color: var(--sidebar-muted); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* Bloc utilisateur en bas du menu */
-.drawer-user { position: relative; border-top: 1px solid var(--sidebar-border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; color: var(--sidebar-title); flex-shrink: 0; cursor: pointer; }
-.user-avatar { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); background: var(--accent-color); color: var(--accent-contrast); font-weight: 600; font-size: .85rem; }
-.drawer-user .user-avatar { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); border-radius: 50%; }
-.drawer-user-textes { min-width: 0; flex: 1; }
-.drawer-user-nom { font-weight: 600; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer-user-role { color: var(--sidebar-muted); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer-user-bouton { background: none; border: 0; color: var(--sidebar-text); cursor: pointer; padding: 4px; border-radius: var(--radius-md); display: flex; }
-.drawer-user-bouton:hover { background: var(--sidebar-hover-bg); }
-.drawer-user-menu { position: absolute; left: 12px; bottom: calc(100% + 4px); min-width: 232px; width: max-content; white-space: nowrap; z-index: 30; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); cursor: default; }
-.drawer-user-menu a { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); color: inherit; text-decoration: none; font-weight: 500; font-size: .92rem; }
-.drawer-user-menu a:hover { background: var(--hover-bg); }
-.drawer-user-menu a.deconnexion { color: var(--danger-color); font-weight: 600; }
-.drawer-user-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
-.drawer-user-fond { position: fixed; inset: 0; z-index: 29; background: transparent; }
-
-/* ===== Barre du haut : blanche, nom du module en couleur d'accent, badge de l'utilisateur ===== */
-.admin-appbar { height: 60px; box-sizing: border-box; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 1.75rem; position: sticky; top: 0; z-index: 20; }
-.appbar-gauche { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.appbar-brand { font-weight: 700; letter-spacing: .06em; color: var(--text-primary); text-decoration: none; white-space: nowrap; }
+/* Le menu latéral, la barre du haut, le bloc utilisateur et le menu réduit viennent tels quels de Style.css
+   (Fass.Components), comme dans la Suite : on n'ajoute ici que le nom du module, propre à Lite. */
 .appbar-titre { font-weight: 600; font-size: 1.05rem; color: var(--accent-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar-brand + .appbar-titre { padding-left: 12px; border-left: 1px solid var(--border); }
-.appbar-actions { display: flex; align-items: center; gap: 12px; }
-.appbar-icone { display: inline-flex; padding: 8px; border: 0; background: none; border-radius: var(--radius-md); color: var(--text-muted); cursor: pointer; text-decoration: none; }
-.appbar-icone:hover { background: var(--hover-bg); color: var(--text-primary); }
-.admin-user-badge { display: flex; align-items: center; gap: 10px; padding: .3rem .6rem; border-radius: var(--radius-md); border: 1px solid transparent; color: inherit; text-decoration: none; }
-.admin-user-badge:hover { background: var(--hover-bg); border-color: var(--border); }
-.badge-textes { display: flex; flex-direction: column; line-height: 1.2; }
-.badge-nom { font-weight: 600; font-size: .9rem; }
-.badge-role { color: var(--text-muted); font-size: .78rem; }
-.drawer-toggle-btn, .drawer-reduire-btn { display: none; background: none; border: none; color: var(--text-primary); cursor: pointer; padding: 8px; border-radius: var(--radius-md); }
-.drawer-toggle-btn:hover, .drawer-reduire-btn:hover { background: var(--hover-bg); }
-
-/* ===== Contenu ===== */
-.admin-content-body { flex: 1; padding: 24px 1.75rem; min-width: 0; }
-.admin-content-body ::deep h1 { margin-top: 0; font-size: 1.6em; }
-
-/* Accueil : pas de menu latéral, le contenu prend toute la largeur */
-.admin-layout.sans-menu .admin-main { margin-left: 0; }
-
-/* Grand écran : bouton « réduire » ; menu réduit à 64 px, seules les icônes restent (nom au survol) */
-@media (min-width: 1200px) {
-    .drawer-reduire-btn { display: flex; }
-    .admin-layout.menu-reduit .admin-drawer { width: 64px; }
-    .admin-layout.menu-reduit .admin-main { margin-left: 64px; }
-    .admin-layout.menu-reduit ::deep .drawer-link { justify-content: center; padding-left: 0; padding-right: 0; }
-    .admin-layout.menu-reduit ::deep .drawer-link > span { display: none; }
-    .admin-layout.menu-reduit ::deep .drawer-section-title { font-size: 0; padding: 8px 0; border-bottom: 1px solid var(--sidebar-border); margin: 0 8px 8px; }
-    .admin-layout.menu-reduit .drawer-header { padding: 0; justify-content: center; }
-    .admin-layout.menu-reduit .drawer-brand { font-size: 0; }
-    .admin-layout.menu-reduit .drawer-brand::before { content: "EL"; font-size: .95rem; }
-    .admin-layout.menu-reduit .drawer-brand::after { display: none; }
-    .admin-layout.menu-reduit .drawer-user-textes, .admin-layout.menu-reduit .drawer-user-bouton { display: none; }
-    .admin-layout.menu-reduit .drawer-user { justify-content: center; padding-left: 0; padding-right: 0; }
-}
-
-/* Petit écran : le menu est caché à gauche ; le bouton ☰ le fait glisser par-dessus la page */
-@media (max-width: 1199px) {
-    .admin-drawer { left: -256px; }
-    .admin-drawer.open { transform: translateX(256px); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
-    .admin-main { margin-left: 0; }
-    .drawer-toggle-btn { display: flex; }
-    .admin-appbar { padding: 0 16px; }
-    .admin-content-body { padding: 20px 16px; }
-    .drawer-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 25; display: none; }
-    .drawer-overlay.open { display: block; }
-}
-@media (max-width: 700px) { .badge-textes { display: none; } }
+/* Menu réduit : les initiales de Lite au lieu de « FK » (FASS KORLS) de la Suite */
+.admin-layout.menu-reduit .drawer-brand::before { content: "EL"; }
 
 /* ATTENTION : depuis l'arrivée des composants de la Suite (Fass.Components, Style.css), les règles ci-dessous ne
    visent que les éléments SANS classe des anciens écrans de la Lite (« :not([class]) »). Les composants de la Suite

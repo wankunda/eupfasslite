@@ -1,0 +1,30 @@
+@inject IJSRuntime JS
+
+@*
+    Applique un des 4 styles de la Suite (Institution, Ardoise, Clinique, Lavande) avec le MÊME mécanisme que la Suite :
+    Theme.js de Fass.Components pose data-style="..." sur <html>, et StylesApplication.css fournit les couleurs.
+    Dans la Suite l'utilisateur choisit son style ; dans Lite chaque module a le sien, fixé par son layout.
+    « false » : on ne mémorise pas le choix (le prochain module posera le sien).
+    Ce composant n'affiche rien.
+*@
+
+@code {
+    /// <summary>« institution », « ardoise », « clinique » ou « lavande ».</summary>
+    [Parameter, EditorRequired] public string Nom { get; set; } = "institution";
+
+    private string? _applique;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_applique == Nom) return;
+        _applique = Nom;
+        try
+        {
+            await JS.InvokeAsync<string>("fassTheme.setStyle", Nom, false);
+        }
+        catch (JSException)
+        {
+            // Theme.js absent (page sans le script) : on garde le style de base, rien de grave
+        }
+    }
+}

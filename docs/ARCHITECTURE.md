@@ -67,11 +67,13 @@ un style. Lite reprend les 4 styles de la Suite, mais chaque module a le SIEN, f
 | Administration | Lavande | violet doux, coins arrondis, Manrope |
 
 Comment ça marche :
-- `Eupfass.Ui/wwwroot/themes.css` définit, pour chaque thème, des **jetons** (variables CSS comme
-  `--accent-color`, `--sidebar-bg`, `--radius-md`) avec les valeurs de la Suite (mode clair) ;
-- le layout du module donne le thème au cadre : `<CadreModule Theme="clinique" ...>` pose la classe
-  `theme-clinique` ;
-- les `.razor.css` n'écrivent **jamais** une couleur en dur, seulement `var(--jeton)`. Changer le thème
+- on utilise le mécanisme de la Suite, sans copie : `Fass.Components/wwwroot/Style.css` (Institution) et
+  `StylesApplication.css` (Ardoise, Clinique, Lavande) définissent les **jetons** (variables CSS comme
+  `--accent-color`, `--sidebar-bg`, `--radius-md`), et `Theme.js` pose `data-style="..."` sur `<html>` ;
+- le layout du module donne son style au cadre : `<CadreModule Theme="clinique" ...>` ; le composant
+  `StyleSuite` appelle `fassTheme.setStyle("clinique", false)` (dans la Suite, c'est l'utilisateur qui choisit) ;
+- Lite reste en mode clair : `index.html` fixe `fass-theme = light` avant de charger `Theme.js` ;
+- les `.razor.css` n'écrivent **jamais** une couleur en dur, seulement `var(--jeton)`. Changer le style
   d'un module = changer un mot dans son layout.
 
 **La connexion.** La page ne connaît que l'interface `IAuthentification` (`Eupfass.Poste/Session`).

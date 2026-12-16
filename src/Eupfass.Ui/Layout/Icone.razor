@@ -1,9 +1,0 @@
-@* Une icône SVG (contenu pris dans la classe Icones). La couleur suit le texte (fill="currentColor"). *@
-<svg class="icone" width="@Taille" height="@Taille" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">@((MarkupString)Nom)</svg>
-
-@code {
-    /// <summary>Une constante de <see cref="Icones"/>, par exemple <c>Icones.Home</c>.</summary>
-    [Parameter, EditorRequired] public string Nom { get; set; } = "";
-
-    [Parameter] public int Taille { get; set; } = 20;
-}
