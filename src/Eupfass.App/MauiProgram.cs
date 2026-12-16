@@ -33,6 +33,10 @@ public static class MauiProgram
         var cheminParametres = Path.Combine(FileSystem.AppDataDirectory, "parametres.json");
         builder.Services.AddEupfassPoste(cheminBase, LireOuCreerCleBase(), cheminParametres, AdresseServeurParDefaut);
         builder.Services.AddEupfassUi(); // toasts, fenêtre modale, questions (composants de la Suite)
+#if WINDOWS
+        // Bulles Windows des notifications (Paramètres › Notifications permet de les couper)
+        builder.Services.AddSingleton<Eupfass.Poste.Notifications.IBullesWindows, Eupfass.App.WinUI.BullesWindowsNatives>();
+#endif
 
 #if DEBUG
         // Pour travailler sur les écrans sans serveur, décommenter la ligne suivante
