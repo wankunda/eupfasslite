@@ -1,7 +1,7 @@
 @page "/prestations"
 @inject TableauDeBordAchatPoste Tableau
 @inject SessionPoste Session
-@inject MoteurSynchro Moteur
+@inject PlanificateurSynchro Planificateur
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 
@@ -190,26 +190,10 @@ else
     private async Task SynchroniserAsync()
     {
         _synchro = true;
-        try
-        {
-            var bilan = await Moteur.SynchroniserAsync();
-            if (bilan.Refusees == 0)
-                Toasts.ShowSuccess($"{bilan.Envoyees} envoi(s), {bilan.Recues} changement(s) reçu(s).", "Synchronisation");
-            else
-                Toasts.ShowWarning($"{bilan.Refusees} opération(s) refusée(s) par le serveur : voir l'écran Synchronisation.", "Synchronisation");
-        }
-        catch (SessionExpireeException e)
-        {
-            Toasts.ShowWarning(e.Message, "Synchronisation");
-        }
-        catch (HttpRequestException)
-        {
-            Toasts.ShowWarning("Serveur injoignable. Votre travail est gardé sur ce poste ; réessayez plus tard.", "Synchronisation");
-        }
-        finally
-        {
-            _synchro = false;
-        }
+        // Même passage que la synchronisation automatique (une seule à la fois, notée dans l'historique)
+        var resultat = await Planificateur.SynchroniserAsync(DeclencheurSynchro.Manuel);
+        _synchro = false;
+        AffichageSynchro.Annoncer(Toasts, resultat);
         await ChargerAsync();
     }
 }

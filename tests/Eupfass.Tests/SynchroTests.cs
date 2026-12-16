@@ -231,7 +231,7 @@ public class SynchroTests
     private static readonly Guid IdVerificateur = Guid.NewGuid();
 
     /// <summary>Le vérificateur du test, avec toutes les permissions (le contrôle des permissions a son propre test).</summary>
-    private static readonly Acteur ToutPermis = new(IdVerificateur, _ => true);
+    internal static readonly Acteur ToutPermis = new(IdVerificateur, _ => true);
 
     internal static ServiceProvider CreerServeur()
     {

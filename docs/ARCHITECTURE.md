@@ -551,6 +551,12 @@ refuse un `http://` qui n'est pas local, et `ConnexionChiffreeHandler` bloque to
 Au lancement, si « Se souvenir de moi » était coché, `IAuthentification.RestaurerAsync` reprend la session :
 en ligne avec le jeton de renouvellement, sinon hors ligne avec les droits gardés (30 jours au plus).
 
+La synchronisation est **automatique**, comme dans la Suite (`PlanificateurSynchro`, démarré par MauiProgram) :
+3 s après la connexion, 30 s après le retour du réseau, puis toutes les minutes en arrière-plan ; le bouton
+« Synchroniser maintenant » passe par le même chemin (une seule synchronisation à la fois). `EtatApplication`
+dit aux écrans si le poste est en ligne ; chaque passage utile est noté (`PassageSynchro`) et s'affiche dans
+le panneau « Historique » de l'écran Synchronisation.
+
 Ouvrez `ServeurExtensions.cs` : une ligne par opération acceptée, une ligne par table envoyée aux postes.
 `ServiceSynchro` reçoit **toutes** les opérations et sources par injection (`IEnumerable<IGestionnaireOperation>`) :
 il ne connaît aucun module en particulier. Ajouter un module ne demande donc **aucune modification** de la synchro.

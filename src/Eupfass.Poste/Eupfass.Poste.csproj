@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Eupfass.Tests" />
     <!-- SQLite pour EF Core SANS moteur fourni : on fournit SQLCipher, qui chiffre tout le fichier (comme la Suite) -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.16" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />

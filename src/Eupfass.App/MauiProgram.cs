@@ -2,6 +2,7 @@ using Eupfass.Poste;
 using Eupfass.Ui;
 using Eupfass.Poste.Donnees;
 using Eupfass.Poste.Session;
+using Eupfass.Poste.Synchro;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -47,6 +48,13 @@ public static class MauiProgram
         // de l'application (migrations EF Core rangées dans Eupfass.Poste/Donnees/Migrations).
         using (var scope = app.Services.CreateScope())
             scope.ServiceProvider.GetRequiredService<BaseLocale>().Database.Migrate();
+
+        // Synchronisation automatique, comme la Suite : après la connexion, toutes les minutes, et 30 s après
+        // le retour du réseau (Windows prévient l'application quand le réseau change).
+        var planificateur = app.Services.GetRequiredService<PlanificateurSynchro>();
+        planificateur.Demarrer();
+        Connectivity.Current.ConnectivityChanged += (_, e) =>
+            planificateur.SignalerReseau(e.NetworkAccess is not (NetworkAccess.None or NetworkAccess.Unknown)); // « Local » : serveur sur le réseau local
 
         return app;
     }

@@ -1492,6 +1492,39 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("OperationsEnAttente");
                 });
 
+            modelBuilder.Entity("Eupfass.Poste.Donnees.PassageSynchro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Debut")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Declencheur")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("NbEnvoyees")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("NbRecues")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("NbRefusees")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Reussi")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PassagesSynchro");
+                });
+
             modelBuilder.Entity("Eupfass.Poste.Session.ParametrePoste", b =>
                 {
                     b.Property<string>("Cle")

@@ -73,6 +73,8 @@ public static class PosteExtensions
         services.AddScoped<IAuthentification, AuthentificationServeur>();
 
         services.AddScoped<MoteurSynchro>();
+        services.AddSingleton<EtatApplication>();
+        services.AddSingleton<PlanificateurSynchro>(); // synchronisation automatique (connexion, retour du réseau, routine)
         services.AddScoped<ServiceFacturesPoste>();
         services.AddScoped<ImportFacturesPoste>();
         services.AddScoped<DocumentsFacturesPoste>();

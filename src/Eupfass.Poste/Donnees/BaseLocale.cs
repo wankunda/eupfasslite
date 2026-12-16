@@ -51,6 +51,7 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
 
     public DbSet<OperationEnAttente> OperationsEnAttente => Set<OperationEnAttente>();
     public DbSet<EtatSynchro> EtatSynchro => Set<EtatSynchro>();
+    public DbSet<PassageSynchro> PassagesSynchro => Set<PassageSynchro>();
     public DbSet<ProfilLocal> ProfilsLocaux => Set<ProfilLocal>();
     public DbSet<ParametrePoste> ParametresPoste => Set<ParametrePoste>();
 
@@ -95,4 +96,20 @@ public class EtatSynchro
     public int Id { get; set; } = 1;
     public long DerniereVersion { get; set; }
     public DateTime? DerniereSynchro { get; set; }
+}
+
+/// <summary>
+/// Une ligne de l'historique de l'écran Synchronisation (le « SyncRun » de la Suite) :
+/// quand, pourquoi (déclencheur), et ce qui a été envoyé, refusé, reçu.
+/// </summary>
+public class PassageSynchro
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTime Debut { get; set; }
+    public string Declencheur { get; set; } = string.Empty;
+    public bool Reussi { get; set; }
+    public string? Message { get; set; }
+    public int NbEnvoyees { get; set; }
+    public int NbRefusees { get; set; }
+    public int NbRecues { get; set; }
 }
