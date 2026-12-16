@@ -162,6 +162,7 @@ public static class ServeurExtensions
         services.AddScoped<ServiceJetons>();
         services.AddScoped<ServiceConnexion>();
         services.AddScoped<ServiceMotDePasseOublie>();
+        services.AddScoped<ServiceProfil>();
         services.AddScoped<ServiceInitialisation>();
         services.AddScoped<ServiceAdministration>();
 
@@ -203,6 +204,7 @@ public static class ServeurExtensions
     public static IEndpointRouteBuilder MapEupfassApi(this IEndpointRouteBuilder routes)
     {
         routes.MapEndpointsConnexion();
+        routes.MapEndpointsProfil();
         routes.MapEndpointsSynchro();
         routes.MapEndpointsAdministration();
         routes.MapEndpointsPrestations();
