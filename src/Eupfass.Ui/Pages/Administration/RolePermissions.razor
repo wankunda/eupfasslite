@@ -1,0 +1,163 @@
+@page "/administration/roles/{Id:guid}"
+@inject ClientAdministration Api
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@*
+    Matrice des droits d'un rôle : port de RolesPage de la Suite. Choix du rôle, recherche, « Cochées seulement »,
+    modules et rubriques qui se déplient, « Tout cocher / Tout décocher », puis « Enregistrer ».
+    La rubrique est la partie du milieu du code (ACHAT.Validation.Valider → « Validation »).
+    Le rôle Administrateur est en lecture seule : il a toujours toutes les permissions.
+*@
+
+<FassEnTetePage Titre="Permissions du rôle" Icone="@Icons.Material.Filled.Lock" RetourHref="administration/roles" RetourTexte="Rôles et permissions" />
+
+@if (_roles is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (_role is null)
+{
+    <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Info" /><p>@(_erreur ?? "Ce rôle n'existe plus.")</p></div>
+}
+else
+{
+    <div class="glass-panel mb-md">
+        <div class="grid grid-2 gap-sm">
+            <div>
+                <FassInputSelect TValue="Guid" Label="Rôle" HelpText="Rôle dont vous voulez voir ou modifier les permissions."
+                                 Items="@_roles.Select(r => r.Id)" ItemText="@(id => _roles.First(r => r.Id == id).Nom)"
+                                 Value="Id" ValueChanged="@((Guid id) => Navigation.NavigateTo($"administration/roles/{id}"))" ValueExpression="@(() => Id)" />
+                <p class="text-muted mt-sm mb-0">@(_role.Description ?? "Sans description") — @_coches.Count permission(s)</p>
+            </div>
+            <div>
+                <FassInputText Label="Rechercher une permission" HelpText="Une partie du libellé, du code ou de la rubrique." Immediate Clearable autocomplete="off" @bind-Value="_texte" />
+                <div class="d-flex gap-md mt-sm flex-wrap">
+                    <FassCheckbox Id="f-cochees" Label="Cochées seulement" @bind-Value="_cocheesSeulement" />
+                    <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => _ouverts.UnionWith(Modules.Select(m => m.Code))">Tout déplier</FassButton>
+                    <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="_ouverts.Clear">Tout replier</FassButton>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!Modifiable)
+    {
+        <div class="alert alert-info mb-md"><Icon IconName="@Icons.Material.Filled.Info" /><p>Le rôle Administrateur a toujours toutes les permissions : il ne se modifie pas.</p></div>
+    }
+
+    @foreach (var module in Modules)
+    {
+        var permissions = Filtrer(module.Code).ToList();
+        if (permissions.Count == 0 && FiltreActif) continue;
+        var ouvert = FiltreActif || _ouverts.Contains(module.Code);
+        var total = CatalogueDroits.Permissions.Count(p => p.Code.StartsWith(module.Code + "."));
+        var coches = CatalogueDroits.Permissions.Count(p => p.Code.StartsWith(module.Code + ".") && _coches.Contains(p.Code));
+        <div class="glass-panel mb-sm">
+            <div class="d-flex justify-space-between align-center flex-wrap">
+                <FassButton Appearance="ButtonAppearance.Text" OnClick="() => Basculer(module.Code)">
+                    @(ouvert ? "▾" : "▸") @module.Nom <span class="text-muted ml-xs">(@module.Code)</span>
+                    <span class="badge @(coches > 0 ? "badge-primary" : "badge-secondary") ml-xs">@coches/@total</span>
+                </FassButton>
+                @if (Modifiable && ouvert)
+                {
+                    <div class="d-flex gap-sm">
+                        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => CocherPlusieurs(permissions, true)">Tout cocher</FassButton>
+                        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => CocherPlusieurs(permissions, false)">Tout décocher</FassButton>
+                    </div>
+                }
+            </div>
+            @if (ouvert)
+            {
+                @foreach (var groupe in permissions.GroupBy(Rubrique))
+                {
+                    <h5 class="mt-sm mb-xs text-muted">@groupe.Key
+                        <span class="badge badge-secondary ml-xs">@groupe.Count(p => _coches.Contains(p.Code))/@groupe.Count()</span></h5>
+                    @foreach (var p in groupe)
+                    {
+                        var codePerm = p.Code;
+                        <FassCheckbox Id="@($"p-{codePerm}")" Disabled="@(!Modifiable)" Value="@_coches.Contains(codePerm)" ValueChanged="@((bool v) => Cocher(codePerm, v))" ValueExpression="@(() => _faux)">
+                            @p.Libelle <span class="text-muted">(@codePerm)</span>
+                        </FassCheckbox>
+                    }
+                }
+            }
+        </div>
+    }
+
+    @if (Modifiable)
+    {
+        <FassButton Class="mt-sm" Loading="_occupe" Icon="@Icons.Material.Filled.Save" OnClick="EnregistrerAsync">Enregistrer les permissions du rôle @_role.Nom</FassButton>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private List<RoleResume>? _roles;
+    private RoleResume? _role;
+    private HashSet<string> _coches = [];
+    private readonly HashSet<string> _ouverts = [];
+    private string? _texte;
+    private bool _cocheesSeulement;
+    private string? _erreur;
+    private bool _occupe;
+    private bool _faux; // seulement pour ValueExpression des cases à cocher
+
+    private bool Modifiable => _role is not null && _role.Nom != ReglesAdministration.RoleAdministrateur;
+    private bool FiltreActif => !string.IsNullOrWhiteSpace(_texte) || _cocheesSeulement;
+    private static IEnumerable<DefinitionModule> Modules => CatalogueDroits.Modules.OrderBy(m => m.Ordre);
+
+    /// <summary>La rubrique d'une permission : la partie du milieu de son code.</summary>
+    private static string Rubrique(DefinitionPermission p) => p.Code.Split('.') is { Length: > 2 } parties ? parties[1] : "Général";
+
+    private IEnumerable<DefinitionPermission> Filtrer(string module) => CatalogueDroits.Permissions.Where(p =>
+        p.Code.StartsWith(module + ".")
+        && (!_cocheesSeulement || _coches.Contains(p.Code))
+        && (string.IsNullOrWhiteSpace(_texte)
+            || p.Libelle.Contains(_texte, StringComparison.OrdinalIgnoreCase)
+            || p.Code.Contains(_texte, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var resultat = await Api.ListerRolesAsync();
+        _roles = [.. (resultat.Valeur ?? []).OrderBy(r => r.Nom)];
+        _erreur = resultat.Erreur;
+        _role = _roles.FirstOrDefault(r => r.Id == Id);
+        _coches = _role?.Permissions.ToHashSet() ?? [];
+        if (_ouverts.Count == 0) _ouverts.UnionWith(Modules.Select(m => m.Code)); // tout déplié à l'ouverture
+    }
+
+    private void Basculer(string cle)
+    {
+        if (!_ouverts.Remove(cle)) _ouverts.Add(cle);
+    }
+
+    private void Cocher(string code, bool coche)
+    {
+        if (coche) _coches.Add(code); else _coches.Remove(code);
+    }
+
+    private void CocherPlusieurs(IEnumerable<DefinitionPermission> permissions, bool coche)
+    {
+        foreach (var p in permissions) Cocher(p.Code, coche);
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (ReglesAdministration.RaisonRefusRole(_role!.Nom, _coches) is { } refus)
+        {
+            Toasts.ShowWarning(refus, "Rôles");
+            return;
+        }
+        _occupe = true;
+        var resultat = await Api.ModifierRoleAsync(_role.Id, new DemandeRole(_role.Nom, _role.Description, [.. _coches]));
+        _occupe = false;
+        if (!resultat.EstReussi)
+        {
+            Toasts.ShowWarning(resultat.Erreur!, "Rôles");
+            return;
+        }
+        Toasts.ShowSuccess("Permissions enregistrées. Les comptes les reçoivent au prochain renouvellement du badge (15 minutes au plus).", "Rôles");
+    }
+}
