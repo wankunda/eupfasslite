@@ -15,12 +15,36 @@ public class NotificationsTests : IDisposable
 {
     private readonly SqliteConnection _connexion = new("Data Source=:memory:");
     private readonly ServiceProvider _poste;
+    private readonly BullesNotees _bulles = new();
+
+    private sealed class BullesNotees : IBullesWindows
+    {
+        public List<string> Titres { get; } = [];
+        public void Afficher(string titre, string texte) => Titres.Add(titre);
+    }
+
+    [Fact]
+    public async Task Les_rappels_vont_aussi_en_bulle_Windows_sauf_si_on_les_coupe()
+    {
+        Connecter();
+        await Centre.NotifierAsync(NiveauNotification.Info, "Info", "pas de bulle");
+        await Centre.NotifierAsync(NiveauNotification.Rappel, "Rappel", "bulle");
+
+        var reglages = _poste.GetRequiredService<StockageParametresLocaux>();
+        var p = reglages.Lire();
+        p.BullesWindows = false;
+        reglages.Enregistrer(p);
+        await Centre.NotifierAsync(NiveauNotification.Alerte, "Alerte", "coupée");
+
+        Assert.Equal(["Rappel"], _bulles.Titres);
+    }
 
     public NotificationsTests()
     {
         _connexion.Open();
         var services = new ServiceCollection();
         services.AddDbContext<BaseLocale>(o => o.UseSqlite(_connexion));
+        services.AddSingleton<IBullesWindows>(_bulles);
         services.AddEupfassPosteSansBase();
         _poste = services.BuildServiceProvider();
         _poste.GetRequiredService<BaseLocale>().Database.Migrate();
