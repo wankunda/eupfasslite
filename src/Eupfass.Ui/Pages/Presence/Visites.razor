@@ -1,105 +1,112 @@
 @page "/presence/visites"
 @inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
+@inject DialogService Dialogue
 
 @*
-    Registre des visiteurs (registre de l'accueil) : arrivée, agent visité, raison, puis départ.
-    Une visite se note depuis « Présences du jour » (bouton « Visiteur » sur la ligne de l'agent) ou ici.
+    Registre des visiteurs : port de l'écran VisitesPage de la Suite (en-tête, cartes chiffrées, tableau paginé,
+    « Nouvelle visite » dans la fenêtre modale). Lite : c'est l'accueil qui note (PRES.Pointer).
+    Une visite peut aussi se noter depuis « Présences du jour » (bouton « Visite » sur la carte de l'agent).
 *@
 
-<h1>Visites</h1>
+<FassEnTetePage Titre="Visites" Icone="@Icons.Material.Filled.Groups" RetourHref="presence" RetourTexte="Tableau de bord">
+    <Actions>
+        <FassInputDate @bind-Value="_jour" @bind-Value:after="ChargerAsync" Clearable="false" />
+        @if (Registre.TientLeRegistre && Jour == Registre.Aujourdhui)
+        {
+            <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.PersonAdd" IconSize="16" OnClick="Nouvelle">Nouvelle visite</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
 
-@if (_message is not null)
+@if (_lignes is not null)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
-}
-
-<div class="actions">
-    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
-    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
-    @if (Registre.TientLeRegistre)
-    {
-        <button @onclick="() => _nouvelle = true">Nouvelle visite</button>
-    }
-</div>
-
-@if (_nouvelle)
-{
-    <div class="formulaire">
-        <label>Agent visité
-            <select @bind="_idAgent">
-                <option value="@Guid.Empty">(choisir)</option>
-                @foreach (var a in _agents) { <option value="@a.Id">@a.NomComplet</option> }
-            </select>
-        </label>
-        <label>Nom du visiteur <input @bind="_visiteur" /></label>
-        <label>Téléphone <input @bind="_telephone" /></label>
-        <label>Raison de la visite <input @bind="_raison" /></label>
-        <div class="actions">
-            <button @onclick="EnregistrerAsync">Noter l'arrivée du visiteur</button>
-            <button class="secondaire" @onclick="() => _nouvelle = false">Fermer</button>
-        </div>
+    <div class="cartes-chiffres">
+        <FassCarteChiffre Valeur="@_lignes.Count.ToString()" Libelle="Visites" Icone="@Icons.Material.Filled.Groups" Ton="TonCarte.Info" />
+        <FassCarteChiffre Valeur="@_lignes.Count(l => l.Visite.Depart is null).ToString()" Libelle="Sur place" Icone="@Icons.Material.Filled.Place" Ton="TonCarte.Alerte" />
+        <FassCarteChiffre Valeur="@_lignes.Count(l => l.Visite.Depart is not null).ToString()" Libelle="Parties" Icone="@Icons.Material.Filled.CheckCircle" Ton="TonCarte.Succes" />
     </div>
 }
 
-<table>
-    <thead><tr><th>Jour</th><th>Visiteur</th><th>Téléphone</th><th>Agent visité</th><th>Raison</th><th>Arrivée</th><th>Départ</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var l in _lignes)
-        {
-            var v = l.Visite;
-            <tr>
-                <td>@v.Jour.ToString("dd/MM/yyyy")</td>
-                <td>@v.Visiteur</td>
-                <td>@v.Telephone</td>
-                <td>@l.Agent</td>
-                <td>@v.Raison</td>
-                <td>@v.Arrivee.ToString("HH:mm")</td>
-                <td>@if (v.Depart is { } d) { @d.ToString("HH:mm") } else { <span class="badge orange">sur place</span> }</td>
-                <td>
-                    @if (Registre.TientLeRegistre && v.Depart is null)
+@if (_lignes is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (_lignes.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.PersonAdd" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucune visite</div>
+        <div class="empty-state-description">Aucune visite notée ce jour-là.</div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="_lignes" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Arrivée</th><th>Départ</th><th>Visiteur</th><th>Téléphone</th><th>Reçu par</th><th>Raison</th><th>Noté par</th></tr></thead>
+                <tbody>
+                    @foreach (var l in page)
                     {
-                        <button class="secondaire" @onclick="() => DepartAsync(v)">Départ</button>
+                        var v = l.Visite;
+                        <tr>
+                            <td data-label="Arrivée">@v.Arrivee.ToString("HH:mm")</td>
+                            <td data-label="Départ">
+                                @if (v.Depart is { } d)
+                                {
+                                    @d.ToString("HH:mm")
+                                }
+                                else if (Registre.TientLeRegistre)
+                                {
+                                    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => DepartAsync(v)">Noter le départ</FassButton>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Sur place</span>
+                                }
+                            </td>
+                            <td data-label="Visiteur">@v.Visiteur</td>
+                            <td data-label="Téléphone">@v.Telephone</td>
+                            <td data-label="Reçu par">@l.Agent</td>
+                            <td data-label="Raison">@v.Raison</td>
+                            <td data-label="Noté par">@v.SaisiPar</td>
+                        </tr>
                     }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
 
 @code {
-    private List<LigneVisite> _lignes = [];
-    private List<Agent> _agents = [];
-    private DateOnly _du, _au;
-    private string? _message;
-    private bool _succes;
-    private bool _nouvelle;
-    private Guid _idAgent;
-    private string _visiteur = "", _telephone = "", _raison = "";
+    private DateTime _jour;
+    private List<LigneVisite>? _lignes;
+    private bool _occupe;
+
+    private DateOnly Jour => DateOnly.FromDateTime(_jour);
 
     protected override async Task OnInitializedAsync()
     {
-        _au = Registre.Aujourdhui;
-        _du = _au.AddDays(-7);
-        _agents = await Registre.AgentsActifsAsync();
+        _jour = Registre.Aujourdhui.ToDateTime(TimeOnly.MinValue);
         await ChargerAsync();
     }
 
-    private async Task ChargerAsync() => _lignes = await Registre.VisitesAsync(_du, _au);
+    private async Task ChargerAsync() => _lignes = await Registre.VisitesAsync(Jour, Jour);
 
-    private async Task EnregistrerAsync()
+    // Le formulaire vit dans VisiteFormulaire, affiché par la fenêtre modale ; la liste se recharge après l'enregistrement
+    private void Nouvelle() => Dialogue.Show<VisiteFormulaire>("Nouvelle visite", new Dictionary<string, object>
     {
-        var refus = await Registre.EnregistrerVisiteAsync(_idAgent, _visiteur, _telephone, _raison);
-        _succes = refus is null;
-        _message = refus ?? $"Visite de {_visiteur} notée.";
-        if (refus is null) { _nouvelle = false; _visiteur = _telephone = _raison = ""; _idAgent = Guid.Empty; }
-        await ChargerAsync();
-    }
+        [nameof(VisiteFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 
     private async Task DepartAsync(Visite v)
     {
+        _occupe = true;
         var refus = await Registre.NoterDepartVisiteurAsync(v.Id);
-        _succes = refus is null;
-        _message = refus ?? $"Départ de {v.Visiteur} noté.";
+        _occupe = false;
+        if (refus is null) Toasts.ShowSuccess($"Départ de {v.Visiteur} noté.", "Visites");
+        else Toasts.ShowWarning(refus, "Visites");
         await ChargerAsync();
     }
 }

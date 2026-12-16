@@ -1,0 +1,120 @@
+@inject ServicePresencePoste Presence
+@inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Formulaire « Nouvelle sortie » (port de SortieFormulaire + ChampsSortie de la Suite), affiché dans la fenêtre
+    modale. Ouvert depuis l'écran Sorties : on choisit un agent présent, puis la destination, le moyen de
+    transport et les accompagnateurs (agents présents, ils sortent aussi, chacun sa sortie).
+    Fonctionne hors ligne. Se ferme après l'enregistrement ; en cas de refus il reste ouvert.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputSelect HelpText="Agent qui sort (il doit être pointé présent)." Label="Agent" Required
+                     Placeholder="@(Presents.Count == 0 ? "Aucun agent présent" : "-- Sélectionner un agent --")"
+                     Disabled="@(Presents.Count == 0)" @bind-Value="_idAgent">
+        @foreach (var l in Presents)
+        {
+            <FassSelectOption Value="@((Guid?)l.Agent.Id)">@Nom(l)</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputText HelpText="Où l'agent se rend." Label="Destination" @bind-Value="_destination" />
+    <FassInputSelect HelpText="Comment l'agent se déplace." Label="Moyen de transport" @bind-Value="_transport">
+        <FassSelectOption Value="@ReglesRegistre.APied">@ReglesRegistre.APied</FassSelectOption>
+        <FassSelectOption Value="@ReglesRegistre.MoyenService">@ReglesRegistre.MoyenService</FassSelectOption>
+        <FassSelectOption Value="@ReglesRegistre.MoyenPersonnel">@ReglesRegistre.MoyenPersonnel</FassSelectOption>
+        <FassSelectOption Value="@("Autre")">Autre (taxi, transport en commun...)</FassSelectOption>
+    </FassInputSelect>
+    @if (_transport == ReglesRegistre.MoyenService)
+    {
+        <FassInputText HelpText="Marque et plaque du véhicule." Label="Véhicule" placeholder="ex. Toyota Hilux 1234AB" @bind-Value="_engin" />
+    }
+    <div>
+        <FassInputSelect HelpText="Ajoutez les agents qui sortent avec lui." Label="Accompagné par"
+                         Placeholder="@(Candidats.Count == 0 ? "Aucun autre agent présent" : "Ajouter un agent...")"
+                         Disabled="@(Candidats.Count == 0)" @bind-Value="_ajout" @bind-Value:after="Ajouter">
+            @foreach (var c in Candidats)
+            {
+                <FassSelectOption Value="@((Guid?)c.Agent.Id)">@Nom(c)</FassSelectOption>
+            }
+        </FassInputSelect>
+        @if (_accompagnateurs.Count > 0)
+        {
+            <div class="d-flex flex-wrap gap-xs mt-xs">
+                @foreach (var id in _accompagnateurs)
+                {
+                    <span class="badge badge-primary">
+                        @NomDe(id)
+                        <button type="button" class="puce-retirer" aria-label="Retirer @NomDe(id)" @onclick="() => _accompagnateurs.Remove(id)">
+                            <Icon IconName="@Icons.Material.Filled.Close" Width="14" Height="14" />
+                        </button>
+                    </span>
+                }
+            </div>
+            <small class="text-muted">Ils sortent aussi : chacun aura sa sortie.</small>
+        }
+    </div>
+    <FassInputText HelpText="Personne qui n'est pas agent." Label="Autre accompagnateur (extérieur)" @bind-Value="_exterieur" />
+    <FassInputText HelpText="Remarque libre (heure de retour prévue…)." Label="Observation" @bind-Value="_observation" />
+</div>
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.DirectionsWalk" Loading="_occupe" OnClick="EnregistrerAsync">Noter la sortie</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Appelé après un enregistrement réussi, pour que la page recharge sa liste.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private List<LignePresence> _lignes = [];
+    private Guid? _idAgent, _ajout;
+    private string? _destination, _engin, _exterieur, _observation;
+    private string _transport = ReglesRegistre.APied;
+    private readonly List<Guid> _accompagnateurs = [];
+    private bool _occupe;
+
+    protected override async Task OnInitializedAsync()
+        => _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui, null);
+
+    // Seuls les agents physiquement au bureau peuvent sortir ; le gardien ne sort jamais (règle de la Suite)
+    private List<LignePresence> Presents => _lignes
+        .Where(l => l.Etat == EtatJourAgent.Present && !l.EstGardien)
+        .OrderBy(l => l.Agent.NomComplet).ToList();
+
+    private List<LignePresence> Candidats => Presents
+        .Where(l => l.Agent.Id != _idAgent && !_accompagnateurs.Contains(l.Agent.Id)).ToList();
+
+    private static string Nom(LignePresence l)
+        => string.IsNullOrEmpty(l.Agent.Fonction) ? l.Agent.NomComplet : $"{l.Agent.NomComplet} ({l.Agent.Fonction})";
+
+    private string NomDe(Guid id) => _lignes.FirstOrDefault(l => l.Agent.Id == id)?.Agent.NomComplet ?? "?";
+
+    private void Ajouter()
+    {
+        if (_ajout is Guid id && id != _idAgent && !_accompagnateurs.Contains(id)) _accompagnateurs.Add(id);
+        _ajout = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (_idAgent is not Guid idAgent)
+        {
+            Toasts.ShowWarning("Choisissez l'agent qui sort.", "Sorties");
+            return;
+        }
+        var ids = new List<Guid> { idAgent };
+        ids.AddRange(_accompagnateurs.Where(id => id != idAgent));
+        _occupe = true;
+        var refus = await Registre.EnregistrerSortieAsync(ids, _destination ?? "", _transport, _engin ?? "", _exterieur ?? "", _observation ?? "");
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Sorties"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess($"Sortie de {NomDe(idAgent)}{(ids.Count > 1 ? $" et {ids.Count - 1} accompagnateur(s)" : "")} notée.", "Sorties");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}
