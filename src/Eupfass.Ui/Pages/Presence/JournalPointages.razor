@@ -48,7 +48,7 @@
                                     @if (Gardes.PeutArbitrer)
                                     {
                                         <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Gavel" IconSize="16"
-                                                    Href="presence/arbitrage">Arbitrer</FassButton>
+                                                    Href="@($"presence/arbitrage?agent={e.IdAgent}&jour={e.Jour:yyyy-MM-dd}")">Arbitrer</FassButton>
                                     }
                                 </td>
                             </tr>
