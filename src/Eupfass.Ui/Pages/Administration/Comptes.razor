@@ -1,173 +1,192 @@
 @page "/administration/comptes"
 @inject ClientAdministration Api
-@inject SessionPoste Session
+@inject DialogService Dialogue
+@inject ToastService Toasts
 
 @*
-    Comptes de connexion. Écran EN LIGNE : chaque action part tout de suite au serveur.
-    Un compte n'est lié ni à un agent ni à une succursale : il porte seulement ses rôles.
+    Comptes de connexion : port de ComptesPage de la Suite (cartes qui filtrent, onglets Tous / Actifs / Désactivés,
+    recherche, tableau avec initiales et rôles, fiche rapide dans un panneau à droite). Création, modification et
+    nouveau mot de passe s'ouvrent dans une fenêtre.
+    Écran EN LIGNE : chaque action part tout de suite au serveur. Lite : un compte n'est lié ni à un agent ni à une
+    succursale, il porte seulement ses rôles.
 *@
 
-<h1>Comptes</h1>
+<FassEnTetePage Titre="Comptes" Icone="@Icons.Material.Filled.Group" SousTitre="Utilisateurs de l'application et leurs rôles"
+                RetourHref="administration" RetourTexte="Administration">
+    <Actions>
+        <FassButton Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Sync" OnClick="ChargerAsync">Actualiser</FassButton>
+        <FassButton Icon="@Icons.Material.Filled.Add" OnClick="Nouveau">Nouveau compte</FassButton>
+    </Actions>
+</FassEnTetePage>
 
-@if (_message is not null)
+@if (_erreur is not null)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="alert alert-warning mb-md"><Icon IconName="@Icons.Material.Filled.CloudOff" /><p>@_erreur</p></div>
 }
 
-<div class="actions">
-    <button @onclick="NouveauCompte">Nouveau compte</button>
-    <button class="secondaire" @onclick="ChargerAsync">Actualiser</button>
+@* Cartes de chiffres : cliquer sur une carte filtre la liste *@
+<div class="cartes-chiffres">
+    <FassCarteChiffre Valeur="@_comptes.Count.ToString()" Libelle="Comptes au total" Icone="@Icons.Material.Filled.Group"
+                      Ton="TonCarte.Info" Actif="@(_onglet == Onglet.Tous)" OnClick="() => _onglet = Onglet.Tous" />
+    <FassCarteChiffre Valeur="@NombreActifs.ToString()" Libelle="Actifs" Icone="@Icons.Material.Filled.CheckCircle"
+                      Ton="TonCarte.Succes" Pourcentage="@Part(NombreActifs)" Actif="@(_onglet == Onglet.Actifs)" OnClick="() => _onglet = Onglet.Actifs" />
+    <FassCarteChiffre Valeur="@NombreDesactives.ToString()" Libelle="Désactivés" Icone="@Icons.Material.Filled.Block"
+                      Ton="TonCarte.Danger" Pourcentage="@Part(NombreDesactives)" Actif="@(_onglet == Onglet.Desactives)" OnClick="() => _onglet = Onglet.Desactives" />
+    <FassCarteChiffre Valeur="@_comptes.Count(c => c.EstBloque).ToString()" Libelle="Bloqués (trop d'essais)" Icone="@Icons.Material.Filled.Lock"
+                      Ton="TonCarte.Alerte" />
 </div>
 
-@if (_saisie is not null)
-{
-    <div class="formulaire">
-        <h2>@(_saisie.Id is null ? "Nouveau compte" : $"Modifier « {_saisie.Identifiant} »")</h2>
+<FassOnglets>
+    <FassOnglet Actif="@(_onglet == Onglet.Tous)" Compteur="@_comptes.Count" OnClick="() => _onglet = Onglet.Tous">Tous</FassOnglet>
+    <FassOnglet Actif="@(_onglet == Onglet.Actifs)" Compteur="@NombreActifs" OnClick="() => _onglet = Onglet.Actifs">Actifs</FassOnglet>
+    <FassOnglet Actif="@(_onglet == Onglet.Desactives)" Compteur="@NombreDesactives" OnClick="() => _onglet = Onglet.Desactives">Désactivés</FassOnglet>
+</FassOnglets>
 
-        <label>Identifiant
-            <input @bind="_saisie.Identifiant" disabled="@(_saisie.Id is not null)" />
-        </label>
-        <label>Nom complet
-            <input @bind="_saisie.NomComplet" />
-        </label>
-
-        @if (_saisie.Id is null)
-        {
-            <label>Mot de passe provisoire (8 caractères au moins, avec un chiffre, une minuscule et une majuscule)
-                <input type="password" @bind="_saisie.MotDePasse" autocomplete="new-password" />
-            </label>
-        }
-        else
-        {
-            <label><span><input type="checkbox" @bind="_saisie.EstActif" /> Compte actif</span></label>
-        }
-
-        <label>Rôles</label>
-        <div class="cases">
-            @foreach (var role in _roles)
-            {
-                <label>
-                    <input type="checkbox" checked="@_saisie.Roles.Contains(role.Nom)"
-                           @onchange="e => Cocher(_saisie.Roles, role.Nom, (bool)e.Value!)" />
-                    @role.Nom
-                </label>
-            }
-        </div>
-
-        <div class="actions">
-            <button @onclick="EnregistrerAsync" disabled="@_enCours">Enregistrer</button>
-            <button class="secondaire" @onclick="() => _saisie = null">Annuler</button>
-        </div>
-
-        @if (_saisie.Id is { } id)
-        {
-            <label>Nouveau mot de passe (si l'utilisateur l'a oublié)
-                <input type="password" @bind="_nouveauMotDePasse" autocomplete="new-password" />
-            </label>
-            <div class="actions">
-                <button class="secondaire" @onclick="() => ChangerMotDePasseAsync(id)" disabled="@_enCours">Changer le mot de passe</button>
-            </div>
-        }
+<div class="glass-panel mb-sm">
+    <div class="grid grid-3 gap-md">
+        <FassInputText placeholder="Identifiant, nom, rôle…" PrefixIcon="@Icons.Material.Filled.Search" Clearable="true" Immediate @bind-Value="_texte" />
     </div>
-}
+</div>
 
-@if (_comptes is null)
+@if (_chargement)
 {
-    <p>Chargement...</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (!Affiches.Any())
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Person" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucun compte</div>
+        <div class="empty-state-description">Aucun compte ne correspond à la recherche.</div>
+    </div>
 }
 else
 {
-    <table>
-        <thead><tr><th>Identifiant</th><th>Nom</th><th>Rôles</th><th>État</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var compte in _comptes)
-            {
-                <tr>
-                    <td>@compte.Identifiant</td>
-                    <td>@compte.NomComplet</td>
-                    <td>@string.Join(", ", compte.Roles)</td>
-                    <td>
-                        @if (!compte.EstActif) { <span class="badge rouge">Désactivé</span> }
-                        else if (compte.EstBloque) { <span class="badge rouge">Bloqué (trop d'essais)</span> }
-                        else { <span class="badge vert">Actif</span> }
-                    </td>
-                    <td><button class="secondaire" @onclick="() => Modifier(compte)">Modifier</button></td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <div class="liste-avec-panneau @(_choisi is not null ? "panneau-ouvert" : "")">
+        <div>
+            <FassListePaginee Items="Affiches.ToList()" Context="page">
+                <div class="glass-table-container">
+                    <table class="glass-table">
+                        <thead><tr><th>Compte</th><th>Rôles</th><th>État</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in page)
+                            {
+                                <tr class="@(_choisi?.Id == c.Id ? "ligne-choisie" : "")" style="cursor:pointer" @onclick="() => _choisi = c">
+                                    <td data-label="Compte">
+                                        <div class="d-flex align-center gap-sm">
+                                            <span class="avatar-initiales">@Initiales(c)</span>
+                                            <div>
+                                                <strong>@c.Identifiant</strong>
+                                                <div class="text-muted" style="font-size:var(--fs-xs)">@c.NomComplet</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Rôles">
+                                        @foreach (var r in c.Roles) { <span class="badge badge-primary m-xs">@r</span> }
+                                        @if (c.Roles.Count == 0) { <span class="text-muted">aucun</span> }
+                                    </td>
+                                    <td data-label="État"><BadgesCompte Compte="c" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </FassListePaginee>
+        </div>
+
+        @* Fiche rapide à droite, avec les actions *@
+        <FassPanneauLateral Class="mt-sm" Ouvert="@(_choisi is not null)" Titre="Compte" OnFermer="() => _choisi = null">
+            <ChildContent>
+                @if (_choisi is { } c)
+                {
+                    <div class="panneau-fiche-tete">
+                        <span class="avatar-initiales grand">@Initiales(c)</span>
+                        <div>
+                            <div class="fw-bold">@c.NomComplet</div>
+                            <BadgesCompte Compte="c" />
+                        </div>
+                    </div>
+                    <div class="panneau-fiche-ligne"><span>Identifiant</span><span>@c.Identifiant</span></div>
+                    <div class="panneau-fiche-ligne"><span>Rôles</span><span>@(c.Roles.Count == 0 ? "aucun" : string.Join(", ", c.Roles))</span></div>
+                    @if (c.EstBloque)
+                    {
+                        <p class="text-muted mt-sm">Trop d'essais de mot de passe : le compte se débloque tout seul après 5 minutes,
+                            ou tout de suite avec un nouveau mot de passe.</p>
+                    }
+                }
+            </ChildContent>
+            <Pied>
+                <FassButton Appearance="ButtonAppearance.Outline" OnClick="() => _choisi = null">Fermer</FassButton>
+                @if (_choisi is { } c)
+                {
+                    <FassButton Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Lock" OnClick="() => ChangerMotDePasse(c)">Mot de passe</FassButton>
+                    <FassButton Icon="@Icons.Material.Filled.Edit" OnClick="() => Modifier(c)">Modifier</FassButton>
+                }
+            </Pied>
+        </FassPanneauLateral>
+    </div>
 }
 
 @code {
-    private List<CompteResume>? _comptes;
+    private enum Onglet { Tous, Actifs, Desactives }
+
+    private List<CompteResume> _comptes = [];
     private List<RoleResume> _roles = [];
-    private SaisieCompte? _saisie;
-    private string? _nouveauMotDePasse;
-    private string? _message;
-    private bool _succes;
-    private bool _enCours;
+    private CompteResume? _choisi;
+    private Onglet _onglet = Onglet.Tous;
+    private string? _texte;
+    private string? _erreur;
+    private bool _chargement = true;
+
+    private int NombreActifs => _comptes.Count(c => c.EstActif);
+    private int NombreDesactives => _comptes.Count(c => !c.EstActif);
+
+    /// <summary>Part (en %) d'un nombre dans le total, pour la jauge des cartes.</summary>
+    private int Part(int n) => _comptes.Count > 0 ? (int)Math.Round(100.0 * n / _comptes.Count) : 0;
+
+    private IEnumerable<CompteResume> Affiches => _comptes.Where(c =>
+        _onglet switch { Onglet.Actifs => c.EstActif, Onglet.Desactives => !c.EstActif, _ => true }
+        && (string.IsNullOrWhiteSpace(_texte)
+            || c.Identifiant.Contains(_texte, StringComparison.OrdinalIgnoreCase)
+            || c.NomComplet.Contains(_texte, StringComparison.OrdinalIgnoreCase)
+            || c.Roles.Any(r => r.Contains(_texte, StringComparison.OrdinalIgnoreCase))));
+
+    private static string Initiales(CompteResume c)
+    {
+        var mots = (string.IsNullOrWhiteSpace(c.NomComplet) ? c.Identifiant : c.NomComplet).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(mots.Take(2).Select(m => char.ToUpperInvariant(m[0])));
+    }
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 
     private async Task ChargerAsync()
     {
+        _chargement = true;
         var comptes = await Api.ListerComptesAsync();
         var roles = await Api.ListerRolesAsync();
-        _comptes = comptes.Valeur ?? [];
+        _comptes = [.. (comptes.Valeur ?? []).OrderBy(c => c.NomComplet)];
         _roles = roles.Valeur ?? [];
-        if (comptes.Erreur is not null) Afficher(comptes.Erreur, succes: false);
+        _erreur = comptes.Erreur;
+        _choisi = _choisi is null ? null : _comptes.FirstOrDefault(c => c.Id == _choisi.Id);
+        _chargement = false;
     }
 
-    private void NouveauCompte() => _saisie = new SaisieCompte();
-
-    private void Modifier(CompteResume c)
+    private void Nouveau() => Dialogue.Show<CompteFormulaire>("Nouveau compte", new Dictionary<string, object>
     {
-        _saisie = new SaisieCompte { Id = c.Id, Identifiant = c.Identifiant, NomComplet = c.NomComplet, EstActif = c.EstActif, Roles = c.Roles.ToHashSet() };
-        _nouveauMotDePasse = null;
-    }
+        [nameof(CompteFormulaire.Roles)] = _roles,
+        [nameof(CompteFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 
-    private async Task EnregistrerAsync()
+    private void Modifier(CompteResume c) => Dialogue.Show<CompteFormulaire>($"Modifier « {c.Identifiant} »", new Dictionary<string, object>
     {
-        // On vérifie d'abord avec la même règle que le serveur : message immédiat, pas d'aller-retour
-        var refus = ReglesAdministration.RaisonRefusCompte(_saisie!.Identifiant, _saisie.NomComplet);
-        if (refus is not null) { Afficher(refus, false); return; }
+        [nameof(CompteFormulaire.Compte)] = c,
+        [nameof(CompteFormulaire.Roles)] = _roles,
+        [nameof(CompteFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 
-        _enCours = true;
-        var resultat = _saisie.Id is { } id
-            ? await Api.ModifierCompteAsync(id, new DemandeModificationCompte(_saisie.NomComplet, _saisie.EstActif, _saisie.Roles.ToList()))
-            : await Api.CreerCompteAsync(new DemandeCreationCompte(_saisie.Identifiant, _saisie.NomComplet, _saisie.MotDePasse, _saisie.Roles.ToList()));
-        _enCours = false;
-
-        if (!resultat.EstReussi) { Afficher(resultat.Erreur!, false); return; }
-        Afficher("Compte enregistré.", true);
-        _saisie = null;
-        await ChargerAsync();
-    }
-
-    private async Task ChangerMotDePasseAsync(Guid id)
+    private void ChangerMotDePasse(CompteResume c) => Dialogue.Show<CompteMotDePasse>($"Nouveau mot de passe de « {c.Identifiant} »", new Dictionary<string, object>
     {
-        _enCours = true;
-        var resultat = await Api.ChangerMotDePasseAsync(id, _nouveauMotDePasse ?? "");
-        _enCours = false;
-        Afficher(resultat.Erreur ?? "Mot de passe changé. L'utilisateur devra se reconnecter en ligne sur ses postes.", resultat.EstReussi);
-        _nouveauMotDePasse = null;
-    }
-
-    private static void Cocher(HashSet<string> liste, string valeur, bool coche)
-    {
-        if (coche) liste.Add(valeur); else liste.Remove(valeur);
-    }
-
-    private void Afficher(string message, bool succes) => (_message, _succes) = (message, succes);
-
-    /// <summary>Les champs du formulaire (une classe modifiable, contrairement aux records de l'API).</summary>
-    private sealed class SaisieCompte
-    {
-        public Guid? Id { get; set; }
-        public string Identifiant { get; set; } = "";
-        public string NomComplet { get; set; } = "";
-        public string MotDePasse { get; set; } = "";
-        public bool EstActif { get; set; } = true;
-        public HashSet<string> Roles { get; set; } = [];
-    }
+        [nameof(CompteMotDePasse.Compte)] = c,
+        [nameof(CompteMotDePasse.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 }

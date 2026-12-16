@@ -1,0 +1,10 @@
+@* État d'un compte en pastilles (comme la Suite) : actif ou désactivé, et bloqué après trop d'essais. *@
+<span class="badge @(Compte.EstActif ? "badge-success" : "badge-secondary")">@(Compte.EstActif ? "actif" : "désactivé")</span>
+@if (Compte.EstBloque)
+{
+    <span class="badge badge-danger ml-xs">bloqué</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public CompteResume Compte { get; set; } = default!;
+}
