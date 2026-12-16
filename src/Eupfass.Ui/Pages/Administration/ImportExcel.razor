@@ -3,77 +3,106 @@
 @inject ServiceSoclePoste Socle
 @inject ServiceParametragePoste Parametrage
 @inject SessionPoste Session
+@inject ToastService Toasts
 
 @*
-    Import Excel du socle, en deux temps : 1) lire et montrer ce qui sera fait ; 2) confirmer.
+    Import Excel des données de départ, au style des écrans d'import de la Suite : 1) choisir le type et prendre le
+    modèle vide ; 2) choisir le fichier : le poste montre les lignes prêtes et les lignes refusées ; 3) confirmer.
     Ordre conseillé : bailleurs, projets, zones de santé, succursales, fonctions, puis structures et agents
-    (qui font référence aux premiers par leur nom). On ne voit que les types que l'on a le droit de gérer :
-    ACHAT.Referentiel.Gerer (bailleurs, projets, structures, contrats...) et PRES.Referentiel.Gerer (agents...).
+    (qui font référence aux premiers par leur nom). On ne voit que les types que l'on a le droit de gérer.
 *@
 
-<h1>Import Excel</h1>
+<FassEnTetePage Titre="Import Excel" Icone="@Icons.Material.Filled.UploadFile" RetourHref="administration" RetourTexte="Administration"
+                SousTitre="Les données de départ (bailleurs, projets, structures, agents…) depuis un fichier Excel." />
 
-<div class="formulaire">
-    <label>Que contient le fichier ?
-        <select @bind="_type">
-            @foreach (var type in _types)
-            {
-                <option value="@type">@type</option>
-            }
-        </select>
-    </label>
-    <p>
-        Première feuille, titres en ligne 1 : <strong>@string.Join(", ", ImportSocle.Colonnes[_type])</strong>.
-        Une ligne dont le nom existe déjà modifie la ligne existante (pas de doublon).
-    </p>
-    <div class="actions">
-        <button class="secondaire" @onclick="ModeleAsync">Enregistrer le modèle Excel vide</button>
+@if (_types.Count == 0)
+{
+    <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez la permission de gérer aucun référentiel.</p></div>
+    return;
+}
+
+<div class="glass-panel mb-md">
+    <h4 class="mb-sm">1. Le type de données et son modèle</h4>
+    <div class="grid grid-2 gap-md">
+        <FassInputSelect TValue="string" Label="Que contient le fichier ?" HelpText="Ordre conseillé : bailleurs, projets, zones, succursales, fonctions, puis structures et agents."
+                         Items="_types" ItemText="@(t => t)" Value="_type" ValueChanged="@((string t) => ChoisirType(t))" ValueExpression="@(() => _type)" />
+        <div>
+            <p class="text-muted mb-sm">Première feuille, titres en ligne 1 : <strong>@string.Join(", ", ImportSocle.Colonnes[_type])</strong>.
+                Une ligne dont le nom existe déjà modifie la ligne existante (pas de doublon).</p>
+            <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Download" IconSize="16" OnClick="ModeleAsync">Enregistrer le modèle Excel vide</FassButton>
+        </div>
     </div>
-    @* InputFile : le sélecteur de fichier de Blazor. On lit le fichier dans OnChange. *@
-    <InputFile OnChange="LireAsync" accept=".xlsx" />
 </div>
 
-@if (_message is not null)
-{
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
-}
+<div class="glass-panel mb-md">
+    <h4 class="mb-sm">2. Le fichier rempli</h4>
+    <div class="d-flex flex-wrap align-center gap-sm">
+        @* InputFile est caché dans un bouton : le clic sur l'étiquette ouvre la fenêtre « Ouvrir » *@
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+            Choisir le fichier Excel...
+            <InputFile OnChange="LireAsync" accept=".xlsx" style="display:none" />
+        </label>
+        @if (_nomFichier is not null) { <span class="text-muted">@_nomFichier</span> }
+    </div>
+</div>
 
 @if (_resultat is not null)
 {
-    @if (_resultat.Erreurs.Count > 0)
-    {
-        <h2>Lignes refusées (@_resultat.Erreurs.Count)</h2>
-        <ul>
-            @foreach (var erreur in _resultat.Erreurs) { <li>@erreur</li> }
-        </ul>
-    }
+    <div class="glass-panel mb-md">
+        <h4 class="mb-sm">3. Vérifier et enregistrer</h4>
+        <div class="cartes-chiffres">
+            <FassCarteChiffre Valeur="@_resultat.Lignes.Count.ToString()" Libelle="ligne(s) prête(s)" Icone="@Icons.Material.Filled.CheckCircle" Ton="TonCarte.Succes" />
+            <FassCarteChiffre Valeur="@_resultat.Erreurs.Count.ToString()" Libelle="ligne(s) refusée(s)" Icone="@Icons.Material.Filled.Block"
+                              Ton="@(_resultat.Erreurs.Count > 0 ? TonCarte.Danger : TonCarte.Info)" />
+        </div>
 
-    <h2>Lignes prêtes (@_resultat.Lignes.Count)</h2>
-    <ul>
-        @foreach (var ligne in _resultat.Lignes.Take(50)) { <li>@ServiceSoclePoste.NomAffiche(ligne)</li> }
-    </ul>
-    @if (_resultat.Lignes.Count > 50) { <p>... et @(_resultat.Lignes.Count - 50) autres.</p> }
+        @if (_resultat.Erreurs.Count > 0)
+        {
+            <div class="alert alert-warning mb-sm"><Icon IconName="@Icons.Material.Filled.Info" /><p>Les lignes refusées ne seront pas enregistrées. Corrigez-les dans le fichier et importez-le à nouveau.</p></div>
+            <FassListePaginee Items="_resultat.Erreurs" Context="page">
+                <div class="glass-table-container mb-md">
+                    <table class="glass-table">
+                        <thead><tr><th>Ligne refusée</th></tr></thead>
+                        <tbody>@foreach (var e in page) { <tr><td>@e</td></tr> }</tbody>
+                    </table>
+                </div>
+            </FassListePaginee>
+        }
 
-    <button @onclick="ConfirmerAsync" disabled="@(_resultat.Lignes.Count == 0)">Enregistrer ces @_resultat.Lignes.Count lignes</button>
+        @if (_resultat.Lignes.Count > 0)
+        {
+            <FassListePaginee Items="_resultat.Lignes" Context="page">
+                <div class="glass-table-container mb-md">
+                    <table class="glass-table">
+                        <thead><tr><th>Ligne prête (@_type)</th></tr></thead>
+                        <tbody>@foreach (var l in page) { <tr><td>@ServiceSoclePoste.NomAffiche(l)</td></tr> }</tbody>
+                    </table>
+                </div>
+            </FassListePaginee>
+            <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="ConfirmerAsync">Enregistrer ces @_resultat.Lignes.Count lignes</FassButton>
+        }
+    </div>
 }
 
 @code {
     // Les types que ce compte peut gérer (chaque type appartient au référentiel d'un module)
     private List<string> _types = [];
     private string _type = ImportSocle.Colonnes.Keys.First();
+    private ResultatImport? _resultat;
+    private string? _nomFichier;
+    private bool _occupe;
 
     protected override void OnInitialized()
     {
         _types = ImportSocle.Colonnes.Keys.Where(t => Session.APermission(ReglesSocle.PermissionPour(t))).ToList();
         if (_types.Count > 0) _type = _types[0];
     }
-    private ResultatImport? _resultat;
-    private string? _message;
-    private bool _succes;
+
+    private void ChoisirType(string type) => (_type, _resultat, _nomFichier) = (type, null, null);
 
     private async Task LireAsync(InputFileChangeEventArgs e)
     {
-        _message = null;
+        _nomFichier = e.File.Name;
         // ClosedXML a besoin d'un flux « rembobinable » : on copie le fichier en mémoire (10 Mo maximum)
         using var memoire = new MemoryStream();
         await e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024).CopyToAsync(memoire);
@@ -85,21 +114,23 @@
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _resultat = null;
-            (_message, _succes) = ("Fichier illisible : est-ce bien un fichier Excel (.xlsx) ?", false);
+            Toasts.ShowWarning("Fichier illisible : est-ce bien un fichier Excel (.xlsx) ?", "Import");
         }
     }
 
-    /// <summary>Lot 7 : un fichier avec les bons titres (et une aide en commentaire), à remplir puis importer.</summary>
+    /// <summary>Un fichier avec les bons titres (et une aide en commentaire), à remplir puis importer.</summary>
     private async Task ModeleAsync()
     {
         var chemin = await Parametrage.EnregistrerModeleAsync(_type);
-        (_message, _succes) = ($"Modèle enregistré : {chemin}", true);
+        Toasts.ShowSuccess($"Modèle enregistré : {chemin}", "Import");
     }
 
     private async Task ConfirmerAsync()
     {
+        _occupe = true;
         var nombre = await Socle.ImporterAsync(_resultat!.Lignes);
-        (_message, _succes) = ($"{nombre} ligne(s) enregistrée(s) sur ce poste. Envoi au serveur à la prochaine synchronisation.", true);
-        _resultat = null;
+        _occupe = false;
+        Toasts.ShowSuccess($"{nombre} ligne(s) enregistrée(s) sur ce poste. Envoi au serveur à la prochaine synchronisation.", "Import");
+        (_resultat, _nomFichier) = (null, null);
     }
 }
