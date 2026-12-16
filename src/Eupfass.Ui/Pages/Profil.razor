@@ -1,0 +1,298 @@
+@page "/profil"
+@implements IDisposable
+@using Eupfass.Domaine.Connexion
+@using Eupfass.Poste.Modules.Administration
+@inject ClientAdministration Client
+@inject ServiceMotDePasse MotsDePasse
+@inject SessionPoste Session
+@inject EtatApplication Etat
+@inject NavigationManager Navigation
+@inject ToastService Toasts
+
+@*
+    « Mon profil », port de ProfilPage de la Suite : ce que chaque utilisateur règle lui-même, pour SON compte.
+    - Coordonnées, mot de passe, Mes appareils : en ligne seulement (le serveur fait foi).
+    - Différences avec la Suite : pas de photo ni de fiche du personnel, car dans Lite un compte n'est lié à aucun agent.
+      Le nom complet est donné par l'administrateur (Administration › Comptes).
+*@
+
+<FassEnTetePage Titre="Mon profil" RetourHref="" RetourTexte="Accueil" />
+
+@if (!Etat.EnLigne)
+{
+    <div class="alert alert-warning mb-md">
+        <Icon IconName="@Icons.Material.Filled.CloudOff" />
+        <p>Hors ligne : votre profil demande une connexion au serveur. Vos préférences restent modifiables dans Paramètres.</p>
+    </div>
+}
+
+@* ---------------------------------------------------------------- identité *@
+<div class="glass-panel mb-md">
+    <div class="d-flex align-center gap-md">
+        <div class="profil-photo">@Initiale</div>
+        <div>
+            <h3 class="mb-0">@(_profil?.NomComplet ?? Session.Utilisateur?.NomComplet)</h3>
+            @if (_profil != null)
+            {
+                <p class="text-muted mb-0">Identifiant : @_profil.Identifiant</p>
+                <p class="text-muted mb-0">@(_profil.Roles.Count > 0 ? $"Rôles : {string.Join(", ", _profil.Roles)}" : "Aucun rôle pour le moment.")</p>
+            }
+        </div>
+    </div>
+    <p class="text-muted mt-sm mb-0">Votre nom complet et vos rôles sont donnés par l'administrateur : pour les corriger, adressez-vous à lui.</p>
+</div>
+
+@* ---------------------------------------------------------------- coordonnées *@
+<div class="glass-panel mb-md">
+    <h4>Coordonnées</h4>
+    <div class="grid grid-2 gap-md">
+        <FassInputText Label="E-mail" Type="email" @bind-Value="_email" Disabled="@(!Etat.EnLigne)"
+                       HelpText="Pour que l'administrateur puisse vous écrire." />
+        <FassInputText HelpText="Numéro où l'on peut vous joindre, avec l'indicatif (ex. +243…)." Label="Téléphone" @bind-Value="_telephone" Disabled="@(!Etat.EnLigne)" />
+    </div>
+    @if (ReglesProfil.Probleme(new CoordonneesProfil(_email, _telephone)) is { } problemeCoordonnees)
+    {
+        <p class="text-warning mt-sm mb-0">@problemeCoordonnees</p>
+    }
+    <FassButton Class="mt-md" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Save" IconSize="16"
+                Disabled="@(!Etat.EnLigne || _profil == null)" Loading="_occupe" OnClick="EnregistrerCoordonneesAsync">Enregistrer</FassButton>
+</div>
+
+@* ---------------------------------------------------------------- préférences : dans Paramètres *@
+<div class="glass-panel mb-md d-flex align-center justify-space-between gap-md flex-wrap">
+    <p class="mb-0">Notifications, connexion automatique et synchronisation : vos préférences sont dans <strong>Paramètres</strong>.</p>
+    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Settings" IconSize="16"
+                OnClick="@(() => Navigation.NavigateTo("parametres"))">Ouvrir Paramètres</FassButton>
+</div>
+
+@* ---------------------------------------------------------------- mot de passe *@
+<div class="glass-panel mb-md">
+    <h4>Mot de passe</h4>
+    <p class="text-muted">Au moins 8 caractères, avec un chiffre, une minuscule et une majuscule.</p>
+    <div class="grid grid-3 gap-md">
+        <FassInputText HelpText="Le mot de passe que vous utilisez aujourd'hui, pour confirmer que c'est bien vous." Label="Mot de passe actuel" Type="password" autocomplete="current-password" @bind-Value="_actuel" Disabled="@(!Etat.EnLigne)" />
+        <FassInputText HelpText="Une phrase courte est facile à retenir." Label="Nouveau mot de passe" Type="password" Immediate autocomplete="new-password" @bind-Value="_nouveau" Disabled="@(!Etat.EnLigne)" />
+        <FassInputText HelpText="Retapez exactement le même mot de passe, pour éviter une faute de frappe." Label="Confirmation" Type="password" Immediate autocomplete="new-password" @bind-Value="_confirmation" Disabled="@(!Etat.EnLigne)" />
+    </div>
+    @if (ProblemeMotDePasse is { } probleme)
+    {
+        <p class="text-warning mt-sm mb-0">@probleme</p>
+    }
+    <FassCheckbox HelpText="Conseillé si vous pensez que quelqu'un connaît votre ancien mot de passe." Id="deconnecter-autres" ContainerClass="mt-md"
+                  Label="Déconnecter mes autres postes (ils devront se reconnecter avec le nouveau mot de passe)" @bind-Value="_deconnecterAutres" />
+    <FassButton Class="mt-md" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Lock" IconSize="16"
+                Disabled="@(!Etat.EnLigne)" Loading="_occupe" OnClick="ChangerMotDePasseAsync">Changer le mot de passe</FassButton>
+</div>
+
+@* ---------------------------------------------------------------- appareils *@
+<div class="glass-panel mb-md">
+    <div class="d-flex align-center justify-space-between">
+        <h4 class="mb-0">Mes appareils</h4>
+        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Refresh" IconSize="16"
+                    Disabled="@(!Etat.EnLigne)" OnClick="ChargerPostesAsync">Actualiser</FassButton>
+    </div>
+    <p class="text-muted">
+        Les postes où votre compte a été utilisé. Un poste perdu, volé ou rendu ? Retirez-le : il devra redemander
+        votre mot de passe pour se reconnecter. Pensez aussi à changer votre mot de passe.
+    </p>
+    @if (_postes == null)
+    {
+        <p class="text-muted mb-0">@(Etat.EnLigne ? "Chargement…" : "Liste disponible seulement en ligne.")</p>
+    }
+    else if (_postes.Count == 0)
+    {
+        <p class="text-muted mb-0">Aucun poste enregistré pour le moment.</p>
+    }
+    else
+    {
+        <FassListePaginee Items="_postes" Context="postesPage">
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead><tr><th>Poste</th><th>Première connexion</th><th>Dernière utilisation</th><th>État</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in postesPage)
+                        {
+                            <tr>
+                                <td data-label="Poste"><strong>@p.NomPoste</strong></td>
+                                <td data-label="Première connexion">@p.PremiereConnexion.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td data-label="Dernière utilisation">@p.DerniereUtilisation.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td data-label="État">
+                                    @if (p.EstCePoste)
+                                    {
+                                        <span class="badge badge-success">Ce poste</span>
+                                    }
+                                    else if (p.EstActif)
+                                    {
+                                        <span class="badge badge-secondary">Actif</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-warning">Déconnecté</span>
+                                    }
+                                </td>
+                                <td data-label="">
+                                    @if (!p.EstCePoste && p.EstActif)
+                                    {
+                                        @if (_aRetirer == p.IdPoste)
+                                        {
+                                            <div class="d-flex gap-sm">
+                                                <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Loading="_occupe" OnClick="() => RetirerPosteAsync(p)">Confirmer le retrait</FassButton>
+                                                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="() => _aRetirer = null">Annuler</FassButton>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small"
+                                                        Disabled="@(!Etat.EnLigne)" OnClick="() => _aRetirer = p.IdPoste">Retirer</FassButton>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+    }
+</div>
+
+@code {
+    private ProfilUtilisateur? _profil;
+    private List<MonPoste>? _postes;
+    private string? _email, _telephone;
+    private bool _occupe;
+    private Guid? _aRetirer;
+
+    private string? _actuel, _nouveau, _confirmation;
+    private bool _deconnecterAutres = true;
+
+    private string Initiale
+    {
+        get
+        {
+            var nom = _profil?.NomComplet ?? Session.Utilisateur?.NomComplet;
+            return string.IsNullOrWhiteSpace(nom) ? "?" : nom.Trim()[..1].ToUpperInvariant();
+        }
+    }
+
+    /// <summary>Aide pendant la frappe, comme l'écran Mot de passe (le serveur refait le contrôle).</summary>
+    private string? ProblemeMotDePasse =>
+        string.IsNullOrEmpty(_nouveau) ? null
+        : _nouveau.Length < 8 ? "8 caractères au moins."
+        : !_nouveau.Any(char.IsDigit) || !_nouveau.Any(char.IsLower) || !_nouveau.Any(char.IsUpper) ? "Mettez au moins un chiffre, une minuscule et une majuscule."
+        : !string.IsNullOrEmpty(_confirmation) && _confirmation != _nouveau ? "Les deux mots de passe ne sont pas identiques."
+        : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Etat.Changement += SurChangementEtat;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        if (!Etat.EnLigne)
+            return;
+        var profil = await Client.ProfilAsync();
+        if (profil.EstReussi && profil.Valeur != null)
+        {
+            _profil = profil.Valeur;
+            _email = _profil.Email;
+            _telephone = _profil.Telephone;
+        }
+        else
+        {
+            Toasts.ShowWarning(profil.Erreur ?? "Profil introuvable.", "Mon profil");
+        }
+        await ChargerPostesAsync();
+    }
+
+    private async Task ChargerPostesAsync()
+    {
+        var postes = await Client.MesPostesAsync();
+        _postes = postes.EstReussi ? postes.Valeur : null;
+    }
+
+    private async Task EnregistrerCoordonneesAsync()
+    {
+        if (ReglesProfil.Probleme(new CoordonneesProfil(_email, _telephone)) is { } probleme)
+        {
+            Toasts.ShowWarning(probleme, "Coordonnées");
+            return;
+        }
+        _occupe = true;
+        try
+        {
+            var resultat = await Client.ModifierCoordonneesAsync(new CoordonneesProfil(_email, _telephone));
+            if (resultat.EstReussi)
+            {
+                Toasts.ShowSuccess("Coordonnées enregistrées.", "Coordonnées");
+                await ChargerAsync();
+            }
+            else
+            {
+                Toasts.ShowWarning(resultat.Erreur!, "Coordonnées");
+            }
+        }
+        finally
+        {
+            _occupe = false;
+        }
+    }
+
+    private async Task ChangerMotDePasseAsync()
+    {
+        _occupe = true;
+        try
+        {
+            var erreur = await MotsDePasse.ChangerAsync(_actuel ?? "", _nouveau ?? "", _confirmation ?? "", _deconnecterAutres);
+            if (erreur is not null)
+            {
+                Toasts.ShowWarning(erreur, "Mot de passe");
+                return;
+            }
+            Toasts.ShowSuccess(_deconnecterAutres
+                ? "Mot de passe changé. Vos autres postes devront se reconnecter."
+                : "Mot de passe changé.", "Mot de passe");
+            _actuel = _nouveau = _confirmation = null;
+            await ChargerPostesAsync();
+        }
+        finally
+        {
+            _occupe = false;
+        }
+    }
+
+    private async Task RetirerPosteAsync(MonPoste poste)
+    {
+        _occupe = true;
+        try
+        {
+            var resultat = await Client.RetirerMonPosteAsync(poste.IdPoste);
+            if (resultat.EstReussi)
+            {
+                Toasts.ShowSuccess($"« {poste.NomPoste} » est retiré : il devra redemander votre mot de passe.", "Mes appareils");
+                await ChargerPostesAsync();
+            }
+            else
+            {
+                Toasts.ShowWarning(resultat.Erreur!, "Mes appareils");
+            }
+        }
+        finally
+        {
+            _occupe = false;
+            _aRetirer = null;
+        }
+    }
+
+    // Retour de la connexion : on charge ce qui demande le serveur
+    private void SurChangementEtat() => InvokeAsync(async () =>
+    {
+        if (Etat.EnLigne && _profil == null)
+            await ChargerAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Etat.Changement -= SurChangementEtat;
+}

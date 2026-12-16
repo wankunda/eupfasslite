@@ -17,7 +17,9 @@ public sealed class ServiceMotDePasse(
     TimeProvider horloge)
 {
     /// <returns>null si c'est fait, sinon le message à afficher.</returns>
-    public async Task<string?> ChangerAsync(string ancien, string nouveau, string confirmation, CancellationToken ct = default)
+    /// <param name="deconnecterAutres">« Déconnecter mes autres postes » de l'écran Mon profil (toujours vrai ailleurs).</param>
+    public async Task<string?> ChangerAsync(string ancien, string nouveau, string confirmation, bool deconnecterAutres = true,
+        CancellationToken ct = default)
     {
         if (nouveau != confirmation) return "La confirmation ne correspond pas au nouveau mot de passe.";
         if (session.Utilisateur is not { } utilisateur) return "Vous n'êtes pas connecté.";
@@ -27,7 +29,7 @@ public sealed class ServiceMotDePasse(
         catch (SessionExpireeException e) { return e.Message; }
         if (jeton is null) return "Le changement de mot de passe demande une connexion au serveur.";
 
-        var reponse = await client.ChangerMotDePasseAsync(new DemandeChangementMotDePasse(ancien, nouveau), jeton, ct);
+        var reponse = await client.ChangerMotDePasseAsync(new DemandeChangementMotDePasse(ancien, nouveau, deconnecterAutres), jeton, ct);
         if (reponse.HorsLigne) return "Le changement de mot de passe demande une connexion au serveur.";
         if (reponse.Reponse is not { } ok) return reponse.Refus;
 

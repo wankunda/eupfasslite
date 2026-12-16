@@ -64,6 +64,7 @@
                     @if (_menuUtilisateur)
                     {
                         <div class="drawer-user-menu" @onclick:stopPropagation="true">
+                            <a href="profil" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.AccountCircle" Width="18" Height="18" /> Mon profil</a>
                             <a href="parametres" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Settings" Width="18" Height="18" /> Paramètres</a>
                             <a href="mot-de-passe" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Lock" Width="18" Height="18" /> Changer mon mot de passe</a>
                             <a href="synchronisation" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Sync" Width="18" Height="18" /> Synchronisation</a>

@@ -116,7 +116,9 @@ public sealed class ServiceConnexion(
         await comptes.UpdateAsync(utilisateur);
 
         var maintenant = horloge.GetUtcNow().UtcDateTime;
-        await db.JetonsRenouvellement.Where(j => j.IdUtilisateur == idUtilisateur && j.UtiliseLe == null)
+        // Les jetons de CE poste sont toujours remplacés ; ceux des autres postes seulement si l'utilisateur le demande
+        await db.JetonsRenouvellement
+            .Where(j => j.IdUtilisateur == idUtilisateur && j.UtiliseLe == null && (demande.DeconnecterAutresPostes || j.IdPoste == idPoste))
             .ForEachAsync(j => j.UtiliseLe = maintenant, ct);
         return ResultatConnexionServeur.Reussie(await DonnerJetonsAsync(utilisateur, idPoste, ct));
     }
