@@ -43,7 +43,9 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
     public DbSet<PalierPerformance> PaliersPerformance => Set<PalierPerformance>();
     public DbSet<ValeurIndicateur> ValeursIndicateurs => Set<ValeurIndicateur>();
     public DbSet<EvaluationPerformance> EvaluationsPerformance => Set<EvaluationPerformance>();
-    public DbSet<Enquete> Enquetes => Set<Enquete>();
+    public DbSet<Questionnaire> Questionnaires => Set<Questionnaire>();
+    public DbSet<Echantillon> Echantillons => Set<Echantillon>();
+    public DbSet<FicheEnquete> FichesEnquete => Set<FicheEnquete>();
     public DbSet<Plainte> Plaintes => Set<Plainte>();
 
     // Historique des chiffres du site public (serveur seulement : ces tables ne descendent pas sur les postes)
@@ -85,6 +87,10 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
         modelBuilder.Entity<Plainte>().HasIndex(p => p.Numero).IsUnique();
         modelBuilder.Entity<Plainte>().Property(p => p.Numero).HasMaxLength(20);
         modelBuilder.Entity<Plainte>().Property(p => p.CodeSuiviEmpreinte).HasMaxLength(64);
+
+        // Enquête : une facture n'a qu'un échantillon actif (vérifié par la règle), une fiche par rang
+        modelBuilder.Entity<FicheEnquete>().HasIndex(f => new { f.IdEchantillon, f.Rang }).IsUnique();
+        modelBuilder.Entity<Echantillon>().HasIndex(e => e.IdFacture);
 
         // Historique du site : longueurs reprises de la Suite (les mêmes que ReglesHistorique contrôle)
         modelBuilder.Entity<StatProjet>(e =>

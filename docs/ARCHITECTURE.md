@@ -433,6 +433,32 @@ Protections du formulaire public : jeton antiforgery, champ piège invisible pou
 
 ---
 
+## 5 octies. L'enquête communautaire (lot 5)
+
+But : vérifier auprès des patients eux-mêmes qu'ils ont bien reçu les soins déclarés sur une facture.
+
+1. **Le questionnaire** (`Questionnaire`) : un intitulé et une liste de questions gardée en JSON
+   (`QuestionsJson`). Brouillon, puis Publié (alors **figé** : on ne le modifie plus, on le duplique), puis Archivé.
+2. **Le tirage** (`Echantillon`) : sur une facture Vérifiée, Validée ou Payée, on tire au hasard
+   30 dossiers (au plus 500) parmi les dossiers **validés**. Le tirage utilise une **graine**
+   (un nombre) : avec la même graine et la même facture, on retrouve exactement les mêmes dossiers.
+   Le serveur **refait** le tirage et refuse un échantillon « fabriqué » à la main.
+   Une seule enquête active par facture.
+3. **Les fiches** (`FicheEnquete`) : une par dossier tiré, numéro `EC-{facture}-{rang}`.
+   On imprime les fiches en PDF, l'enquêteur va sur le terrain, puis on saisit l'identité et les réponses
+   (droit `ACHAT.Enquetes.SaisirFiches`). Une fiche est « Répondue » quand toutes les questions obligatoires le sont.
+4. **Clôture et résultats** : on clôture l'échantillon (ou on l'annule avec un motif).
+   Les résultats agrègent les fiches répondues des échantillons clôturés, par sexe et par tranche d'âge.
+5. **Page publique** `/resultats-enquete` : seulement si le questionnaire est publié côté résultats
+   et a **au moins 10 fiches** ; les réponses en texte libre ne sortent jamais sur le site.
+6. **Vie privée** : les identités des patients sont copiées sur chaque poste (base chiffrée SQLCipher).
+   12 mois après la clôture, l'action « Anonymiser » efface nom, date de naissance, adresse et téléphone ;
+   on garde seulement le sexe et la tranche d'âge pour les statistiques.
+
+Fichiers : règles dans `Domaine/Prestations/Enquetes/Enquete.cs`, 7 opérations dans
+`Serveur/Modules/Prestations/GestionnairesEnquetes.cs`, service poste `ServiceEnquetesPoste`, écrans
+`Ui/Pages/Prestations/Enquetes/`.
+
 ## 6. L'injection de dépendances : un branchement par projet
 
 Chaque projet expose **une** méthode d'extension qui enregistre tous ses services :

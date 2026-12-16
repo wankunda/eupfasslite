@@ -1,0 +1,276 @@
+@page "/prestations/enquetes/echantillons/{Id:guid}"
+@inject ServiceEnquetesPoste Enquetes
+@inject DossierFichiers Fichiers
+
+@*
+    Un échantillon : ses fiches (une par dossier tiré), l'identité de chaque patient, l'impression des fiches,
+    la saisie des réponses, puis la clôture. Les identités sont confidentielles : elles sont effacées
+    (anonymisation) 12 mois après la clôture ; les réponses, le sexe et la tranche d'âge restent pour les résultats.
+*@
+
+<p><a href="prestations/enquetes">← Retour aux enquêtes</a></p>
+
+@if (_d is null)
+{
+    <p>Échantillon introuvable.</p>
+    return;
+}
+
+<h1>Échantillon · @_d.Structure · @_d.Echantillon.Periode</h1>
+<p>
+    Facture @_d.Echantillon.NumFacture · questionnaire « @_d.Questionnaire.Intitule » ·
+    @_d.Echantillon.NbTires dossiers tirés sur @_d.Echantillon.NbEligibles validés ·
+    <strong>@ReglesEnquete.Libelle(_d.Echantillon.Statut)</strong>@(_d.Echantillon.EstAnonymise ? " (anonymisé)" : "")
+    @if (_d.Echantillon.Motif is not null) { <span> · motif : @_d.Echantillon.Motif</span> }
+</p>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+@if (Enquetes.PeutGerer && !_d.Echantillon.EstAnonymise)
+{
+    <div class="formulaire">
+        @if (_d.Echantillon.Statut == StatutEchantillon.EnCours)
+        {
+            <label>Enquêteur
+                <select @bind="_idEnqueteur">
+                    <option value="@Guid.Empty">Personne</option>
+                    @foreach (var a in _agents) { <option value="@a.Id">@a.NomComplet</option> }
+                </select>
+            </label>
+            <button class="secondaire" @onclick="AffecterAsync">Confier à cet enquêteur</button>
+        }
+        <label>Motif (pour annuler ou rouvrir) <input @bind="_motif" maxlength="250" /></label>
+        <div class="actions">
+            @if (_d.Echantillon.Statut == StatutEchantillon.EnCours)
+            {
+                <button @onclick="() => ChangerAsync(ActionEchantillon.Cloturer)">Clôturer l'échantillon</button>
+                <button class="secondaire" @onclick="() => ChangerAsync(ActionEchantillon.Annuler)">Annuler l'échantillon</button>
+            }
+            @if (_d.Echantillon.Statut == StatutEchantillon.Cloture)
+            {
+                <button class="secondaire" @onclick="() => ChangerAsync(ActionEchantillon.Rouvrir)">Rouvrir</button>
+                <button class="secondaire" @onclick="() => ChangerAsync(ActionEchantillon.Anonymiser)">Effacer les identités (anonymiser)</button>
+            }
+        </div>
+    </div>
+}
+
+<div class="actions">
+    <button class="secondaire" @onclick="ImprimerAsync" disabled="@(!_d.Fiches.Any(f => f.Statut != StatutFiche.AComplete))">Imprimer les fiches prêtes (PDF)</button>
+</div>
+
+<table>
+    <thead><tr><th>Fiche</th><th>Dossier</th><th>Patient</th><th>Sexe</th><th>Tranche d'âge</th><th>État</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var f in _d.Fiches)
+        {
+            <tr>
+                <td>@f.Numero</td>
+                <td>@f.NumDossier</td>
+                <td>@(f.NomPatient ?? "—")</td>
+                <td>@(f.Sexe ?? "—")</td>
+                <td>@(f.TrancheAge ?? "—")</td>
+                <td>@ReglesEnquete.Libelle(f.Statut)</td>
+                <td>
+                    @if (Enquetes.PeutSaisir && _d.Echantillon.Statut == StatutEchantillon.EnCours && !_d.Echantillon.EstAnonymise)
+                    {
+                        <button class="secondaire" @onclick="() => OuvrirIdentite(f)">Identité</button>
+                        @if (f.Statut != StatutFiche.AComplete)
+                        {
+                            <button class="secondaire" @onclick="() => OuvrirReponses(f)">Réponses</button>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (_identite is not null)
+{
+    <div class="formulaire">
+        <h2>Identité du patient · fiche @_identite.Numero</h2>
+        <label>Nom complet <input @bind="_identite.Nom" maxlength="100" /></label>
+        <label>Sexe
+            <select @bind="_identite.Sexe">
+                <option value="">Choisir...</option>
+                <option value="M">Homme</option>
+                <option value="F">Femme</option>
+            </select>
+        </label>
+        <label>Date de naissance <input type="date" @bind="_identite.DateNaissance" /></label>
+        <label>ou âge estimé (ans) <input type="number" min="0" max="120" @bind="_identite.Age" /></label>
+        <label>Adresse <input @bind="_identite.Adresse" maxlength="250" /></label>
+        <label>Point de repère <input @bind="_identite.Repere" maxlength="150" /></label>
+        <label>Téléphone <input @bind="_identite.Telephone" maxlength="25" /></label>
+        <div class="actions">
+            <button @onclick="EnregistrerIdentiteAsync">Enregistrer</button>
+            <button class="secondaire" @onclick="() => _identite = null">Fermer</button>
+        </div>
+    </div>
+}
+
+@if (_reponses is not null)
+{
+    <div class="formulaire">
+        <h2>Réponses · fiche @_reponses.Fiche.Numero</h2>
+        <label>Date de l'entretien <input type="date" @bind="_reponses.DateReponse" /></label>
+        @foreach (var q in _d.Questions)
+        {
+            var r = _reponses.Lignes[q.Id];
+            <fieldset>
+                <legend>@q.Libelle@(q.Obligatoire ? " *" : "")</legend>
+                @switch (q.Type)
+                {
+                    case TypeQuestion.OuiNon:
+                        <select @bind="r.Texte"><option value="">—</option><option>Oui</option><option>Non</option></select>
+                        break;
+                    case TypeQuestion.ChoixUnique:
+                    case TypeQuestion.ChoixMultiple:
+                        @for (var i = 0; i < q.LesOptions.Count; i++)
+                        {
+                            var index = i;
+                            <label><input type="checkbox" checked="@r.Choix.Contains(index)" @onchange="e => Cocher(r, q, index, (bool)e.Value!)" /> @q.LesOptions[index]</label>
+                        }
+                        break;
+                    case TypeQuestion.Echelle:
+                        <label>@q.LibelleMin <input type="number" min="@q.EchelleMin" max="@q.EchelleMax" @bind="r.Texte" /> @q.LibelleMax</label>
+                        break;
+                    case TypeQuestion.Nombre:
+                        <input @bind="r.Texte" inputmode="decimal" />
+                        break;
+                    case TypeQuestion.Date:
+                        <input type="date" value="@r.Texte" @onchange="e => r.Texte = e.Value?.ToString()" />
+                        break;
+                    default:
+                        <textarea rows="3" @bind="r.Texte" maxlength="2000"></textarea>
+                        break;
+                }
+                @if (q.Aide is not null) { <small>@q.Aide</small> }
+            </fieldset>
+        }
+        <div class="actions">
+            <button @onclick="EnregistrerReponsesAsync">Enregistrer les réponses</button>
+            <button class="secondaire" @onclick="() => _reponses = null">Fermer</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private sealed class Identite
+    {
+        public Guid IdFiche { get; init; }
+        public string Numero { get; init; } = "";
+        public string? Nom { get; set; }
+        public string? Sexe { get; set; }
+        public DateOnly? DateNaissance { get; set; }
+        public int? Age { get; set; }
+        public string? Adresse { get; set; }
+        public string? Repere { get; set; }
+        public string? Telephone { get; set; }
+    }
+
+    /// <summary>La réponse à une question pendant la saisie : un texte, ou les positions des options cochées.</summary>
+    private sealed class LigneReponse
+    {
+        public string? Texte { get; set; }
+        public List<int> Choix { get; set; } = [];
+    }
+
+    private sealed class SaisieEnCours
+    {
+        public required FicheEnquete Fiche { get; init; }
+        public DateOnly? DateReponse { get; set; }
+        public Dictionary<Guid, LigneReponse> Lignes { get; init; } = [];
+    }
+
+    private DetailEchantillon? _d;
+    private List<Agent> _agents = [];
+    private Guid _idEnqueteur;
+    private string? _motif;
+    private Identite? _identite;
+    private SaisieEnCours? _reponses;
+    private string? _message;
+    private bool _succes;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _agents = await Enquetes.EnqueteursAsync();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _d = await Enquetes.DetailAsync(Id);
+        _idEnqueteur = _d?.Echantillon.IdEnqueteur ?? Guid.Empty;
+    }
+
+    private Task AffecterAsync() => FaireAsync(Enquetes.ChangerEchantillonAsync(new ChangementEchantillon(Id, ActionEchantillon.Affecter,
+        _idEnqueteur == Guid.Empty ? null : _idEnqueteur)), "Enquêteur enregistré.");
+
+    private Task ChangerAsync(ActionEchantillon action) =>
+        FaireAsync(Enquetes.ChangerEchantillonAsync(new ChangementEchantillon(Id, action, Motif: _motif)), "C'est fait.");
+
+    private void OuvrirIdentite(FicheEnquete f)
+    {
+        _reponses = null;
+        _identite = new Identite
+        {
+            IdFiche = f.Id, Numero = f.Numero, Nom = f.NomPatient, Sexe = f.Sexe, DateNaissance = f.DateNaissance, Age = f.AgeEstime,
+            Adresse = f.Adresse, Repere = f.Repere, Telephone = f.Telephone,
+        };
+    }
+
+    private async Task EnregistrerIdentiteAsync()
+    {
+        var i = _identite!;
+        var s = new SaisieIdentite(i.IdFiche, i.Nom, string.IsNullOrEmpty(i.Sexe) ? null : i.Sexe, i.DateNaissance, i.Age, i.Adresse, i.Repere, i.Telephone);
+        if (await FaireAsync(Enquetes.SaisirIdentiteAsync(s), "Identité enregistrée.")) _identite = null;
+    }
+
+    private void OuvrirReponses(FicheEnquete f)
+    {
+        _identite = null;
+        var existantes = ReglesEnquete.Reponses(f);
+        _reponses = new SaisieEnCours
+        {
+            Fiche = f, DateReponse = f.DateReponse,
+            Lignes = _d!.Questions.ToDictionary(q => q.Id, q => existantes.TryGetValue(q.Id, out var r)
+                ? new LigneReponse { Texte = r.Texte, Choix = r.Choix ?? [] } : new LigneReponse()),
+        };
+    }
+
+    /// <summary>Choix unique : cocher une option décoche les autres.</summary>
+    private static void Cocher(LigneReponse r, QuestionEnquete q, int index, bool coche)
+    {
+        if (coche && q.Type == TypeQuestion.ChoixUnique) r.Choix.Clear();
+        if (coche) r.Choix.Add(index); else r.Choix.Remove(index);
+    }
+
+    private async Task EnregistrerReponsesAsync()
+    {
+        var s = new SaisieReponses(_reponses!.Fiche.Id,
+            _reponses.Lignes.ToDictionary(x => x.Key, x => new ReponseFiche(x.Value.Texte, [.. x.Value.Choix])), _reponses.DateReponse);
+        if (await FaireAsync(Enquetes.SaisirReponsesAsync(s), "Réponses enregistrées.")) _reponses = null;
+    }
+
+    private async Task ImprimerAsync()
+    {
+        var pdf = PdfFichesEnquete.Generer(_d!, _d!.Fiches.Where(f => f.Statut != StatutFiche.AComplete));
+        var chemin = await Fichiers.EnregistrerAsync($"Fiches enquete {_d.Echantillon.NumFacture}.pdf", pdf);
+        (_message, _succes) = ($"Fiches enregistrées : {chemin}", true);
+    }
+
+    private async Task<bool> FaireAsync(Task<string?> action, string reussite)
+    {
+        var refus = await action;
+        (_message, _succes) = (refus ?? reussite, refus is null);
+        await ChargerAsync();
+        return refus is null;
+    }
+}

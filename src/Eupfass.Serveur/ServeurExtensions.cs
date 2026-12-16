@@ -66,6 +66,13 @@ public static class ServeurExtensions
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutMission>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerPlainte>();
         services.AddScoped<IGestionnaireOperation, GestionnaireChangerStatutPlainte>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerQuestionnaire>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerQuestionnaire>();
+        services.AddScoped<IGestionnaireOperation, GestionnairePublierResultats>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireTirerEchantillon>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireChangerEchantillon>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSaisirIdentite>();
+        services.AddScoped<IGestionnaireOperation, GestionnaireSaisirReponses>();
         services.AddScoped<IGestionnaireOperation, GestionnaireEnregistrerSocle>();
 
         // Site public : plaintes déposées sans compte
@@ -76,6 +83,7 @@ public static class ServeurExtensions
         services.AddMemoryCache();
         services.AddScoped<ServiceVitrine>();
         services.AddScoped<ServiceHistorique>();
+        services.AddScoped<ServiceResultatsEnquete>();
 
         // Tables envoyées aux postes (une ligne par table)
         services.AddScoped<ISourceSynchro, SourceSynchro<Projet>>();
@@ -96,7 +104,9 @@ public static class ServeurExtensions
         services.AddScoped<ISourceSynchro, SourceSynchro<PalierPerformance>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<ValeurIndicateur>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<EvaluationPerformance>>();
-        services.AddScoped<ISourceSynchro, SourceSynchro<Enquete>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Questionnaire>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<Echantillon>>();
+        services.AddScoped<ISourceSynchro, SourceSynchro<FicheEnquete>>();
         services.AddScoped<ISourceSynchro, SourceSynchro<Plainte>>();
 
         return services;

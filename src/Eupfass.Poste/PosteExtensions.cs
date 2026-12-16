@@ -67,6 +67,7 @@ public static class PosteExtensions
         services.AddScoped<ServiceMissionsPoste>();
         services.AddScoped<ServicePerformancePoste>();
         services.AddScoped<ServicePlaintesPoste>();
+        services.AddScoped<ServiceEnquetesPoste>();
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();
@@ -91,7 +92,9 @@ public static class PosteExtensions
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<PalierPerformance>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ValeurIndicateur>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<EvaluationPerformance>>();
-        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Enquete>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Questionnaire>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Echantillon>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<FicheEnquete>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Plainte>>();
         return services;
     }

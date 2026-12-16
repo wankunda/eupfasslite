@@ -37,7 +37,9 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
     public DbSet<PalierPerformance> PaliersPerformance => Set<PalierPerformance>();
     public DbSet<ValeurIndicateur> ValeursIndicateurs => Set<ValeurIndicateur>();
     public DbSet<EvaluationPerformance> EvaluationsPerformance => Set<EvaluationPerformance>();
-    public DbSet<Enquete> Enquetes => Set<Enquete>();
+    public DbSet<Questionnaire> Questionnaires => Set<Questionnaire>();
+    public DbSet<Echantillon> Echantillons => Set<Echantillon>();
+    public DbSet<FicheEnquete> FichesEnquete => Set<FicheEnquete>();
     public DbSet<Plainte> Plaintes => Set<Plainte>();
 
     public DbSet<OperationEnAttente> OperationsEnAttente => Set<OperationEnAttente>();

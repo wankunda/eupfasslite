@@ -402,31 +402,142 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("Tarifs");
                 });
 
-            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Enquete", b =>
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Echantillon", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool>("EstPubliee")
+                    b.Property<string>("Algorithme")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("DateCloture")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("DateTirage")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("EstAnonymise")
                         .HasColumnType("bit");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
 
+                    b.Property<long>("Graine")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("IdEnqueteur")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdFacture")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdQuestionnaire")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("IdStructure")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdTireur")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Motif")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("NbEligibles")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NbTires")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NumFacture")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Periode")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<decimal>("Score")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdFacture");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Echantillons");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.FicheEnquete", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Adresse")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("AgeEstime")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("DateNaissance")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DateReponse")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdDossier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdEchantillon")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NomPatient")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NumDossier")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Rang")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Repere")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReponsesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Sexe")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Telephone")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TrancheAge")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<long>("Version")
                         .HasColumnType("bigint");
@@ -435,7 +546,52 @@ namespace Eupfass.Serveur.Donnees.Migrations
 
                     b.HasIndex("Version");
 
-                    b.ToTable("Enquetes");
+                    b.HasIndex("IdEchantillon", "Rang")
+                        .IsUnique();
+
+                    b.ToTable("FichesEnquete");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Prestations.Enquetes.Questionnaire", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DatePublicationResultats")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Intitule")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("QuestionsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("ResultatsPublics")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("Questionnaires");
                 });
 
             modelBuilder.Entity("Eupfass.Domaine.Prestations.Factures.Dossier", b =>
