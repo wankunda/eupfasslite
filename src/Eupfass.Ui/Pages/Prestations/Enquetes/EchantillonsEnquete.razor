@@ -1,0 +1,115 @@
+@page "/prestations/enquetes"
+@inject ServiceEnquetesPoste Enquetes
+@inject NavigationManager Navigation
+@inject DialogService Dialogue
+
+@*
+    Enquête communautaire : port de EchantillonsEnquetePage de la Suite (en-tête, filtre de période, tableau paginé ;
+    un clic ouvre l'échantillon). Lite : on tire l'échantillon ici (fenêtre « Tirer un échantillon »), sur une facture
+    vérifiée ; les questionnaires et les résultats ont leurs écrans (boutons de l'en-tête). Tout fonctionne hors ligne.
+*@
+
+<FassEnTetePage Titre="Échantillons d'enquête" Icone="@Icons.Material.Filled.Casino" SousTitre="Enquête communautaire : échantillons, fiches à imprimer, réponses"
+                RetourHref="prestations" RetourTexte="Tableau de bord">
+    <Actions>
+        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Quiz" IconSize="16"
+                    Href="prestations/enquetes/questionnaires">Questionnaires</FassButton>
+        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.BarChart" IconSize="16"
+                    Href="prestations/enquetes/resultats">Résultats</FassButton>
+        @if (Enquetes.PeutGerer)
+        {
+            <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Casino" IconSize="16" OnClick="Tirer">Tirer un échantillon</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
+
+@if (_echantillons is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else
+{
+    <div class="cartes-chiffres">
+        <FassCarteChiffre Valeur="@Nombre(StatutEchantillon.EnCours).ToString()" Libelle="En cours" Icone="@Icons.Material.Filled.Casino" Ton="TonCarte.Alerte"
+                          Actif="@(_statut == StatutEchantillon.EnCours)" OnClick="() => Basculer(StatutEchantillon.EnCours)" />
+        <FassCarteChiffre Valeur="@Nombre(StatutEchantillon.Cloture).ToString()" Libelle="Clôturés" Icone="@Icons.Material.Filled.CheckCircle" Ton="TonCarte.Succes"
+                          Actif="@(_statut == StatutEchantillon.Cloture)" OnClick="() => Basculer(StatutEchantillon.Cloture)" />
+        <FassCarteChiffre Valeur="@_echantillons.Sum(e => e.NbRepondues).ToString()" Libelle="Fiches répondues" Icone="@Icons.Material.Filled.Assignment" Ton="TonCarte.Info" />
+    </div>
+
+    <div class="d-flex gap-sm flex-wrap align-end mb-md">
+        <FassInputSelect TValue="string" Label="Période" @bind-Value="_periode">
+            <FassSelectOption Value="@("")">Toutes les périodes</FassSelectOption>
+            @foreach (var p in _echantillons.Select(e => e.Echantillon.Periode).Distinct().OrderByDescending(p => p))
+            {
+                <FassSelectOption Value="@p">@p</FassSelectOption>
+            }
+        </FassInputSelect>
+    </div>
+
+    @if (Filtres.Count == 0)
+    {
+        <div class="empty-state-card">
+            <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Casino" Width="48" Height="48" /></div>
+            <div class="empty-state-title">Aucun échantillon</div>
+            <div class="empty-state-description">Tirez un échantillon sur une facture vérifiée, avec un questionnaire publié.</div>
+        </div>
+    }
+    else
+    {
+        <FassListePaginee Items="Filtres" Context="page">
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead><tr><th>Facture</th><th>Structure</th><th>Période</th><th>Questionnaire</th><th>Tirés</th><th>Fiches prêtes</th><th>Répondues</th><th>Enquêteur</th><th>Statut</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in page)
+                        {
+                            <tr style="cursor:pointer" @onclick="@(() => Navigation.NavigateTo($"prestations/enquetes/echantillons/{e.Echantillon.Id}"))">
+                                <td data-label="Facture"><strong>@e.Echantillon.NumFacture</strong></td>
+                                <td data-label="Structure">@e.Structure</td>
+                                <td data-label="Période">@e.Echantillon.Periode</td>
+                                <td data-label="Questionnaire">@e.Questionnaire</td>
+                                <td data-label="Tirés">@e.Echantillon.NbTires / @e.Echantillon.NbEligibles</td>
+                                <td data-label="Fiches prêtes">@e.NbCompletes / @e.NbFiches</td>
+                                <td data-label="Répondues">@e.NbRepondues / @e.NbFiches</td>
+                                <td data-label="Enquêteur">@(e.Enqueteur ?? "—")</td>
+                                <td data-label="Statut">
+                                    <span class="badge @Badge(e.Echantillon.Statut)">@ReglesEnquete.Libelle(e.Echantillon.Statut)</span>
+                                    @if (e.Echantillon.EstAnonymise) { <span class="badge badge-secondary">anonymisé</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+    }
+}
+
+@code {
+    private List<EchantillonResume>? _echantillons;
+    private string _periode = string.Empty;
+    private StatutEchantillon? _statut;
+
+    private List<EchantillonResume> Filtres => _echantillons?
+        .Where(e => string.IsNullOrEmpty(_periode) || e.Echantillon.Periode == _periode)
+        .Where(e => _statut is null || e.Echantillon.Statut == _statut)
+        .ToList() ?? [];
+
+    private int Nombre(StatutEchantillon s) => _echantillons?.Count(e => e.Echantillon.Statut == s) ?? 0;
+
+    private void Basculer(StatutEchantillon s) => _statut = _statut == s ? null : s;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync() => _echantillons = await Enquetes.ListerEchantillonsAsync();
+
+    private void Tirer() => Dialogue.Show<TirageFormulaire>("Tirer un échantillon");
+
+    public static string Badge(StatutEchantillon s) => s switch
+    {
+        StatutEchantillon.EnCours => "badge-warning",
+        StatutEchantillon.Cloture => "badge-success",
+        _ => "badge-danger",
+    };
+}
