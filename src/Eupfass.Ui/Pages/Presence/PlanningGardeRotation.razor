@@ -1,0 +1,188 @@
+@attribute [ModalTaille(ModalSize.Large)]
+@using static Eupfass.Domaine.Presence.ReglesRotationGarde
+@inject ServiceGardePoste Gardes
+@inject ServicePresencePoste Presence
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Fenêtre « Rotation automatique » (port de PlanningGardeRotation de la Suite), ouverte depuis le planning.
+    1) La RH choisit la succursale, la période, le nombre de gardiens par jour et les gardiens du cycle :
+       soit elle poursuit le cycle du mois précédent, soit elle donne le premier jour de chaque gardien.
+    2) « Calculer » montre le planning proposé SANS l'enregistrer : un gardien absent ou en mission est remplacé
+       par le suivant du cycle (badge orange), une place que personne ne peut tenir reste vide (badge rouge).
+    3) « Enregistrer » crée les gardes. Un jour qui a déjà un gardien n'est jamais modifié.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputSelect Label="Succursale" Placeholder="Toutes les succursales" HelpText="Les gardiens proposés sont ceux de cette succursale."
+                     @bind-Value="_succursale" @bind-Value:after="ChargerGardiensAsync">
+        @foreach (var s in _succursales)
+        {
+            <FassSelectOption Value="@((Guid?)s.Id)">@s.Nom</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputSelect Label="Gardiens par jour" HelpText="Avec deux gardiens par jour, le cycle avance de deux à chaque jour." @bind-Value="_parJour" @bind-Value:after="Reinitialiser">
+        <FassSelectOption Value="@(1)">1 gardien par jour</FassSelectOption>
+        <FassSelectOption Value="@(2)">2 gardiens par jour (binôme)</FassSelectOption>
+    </FassInputSelect>
+    <FassInputDate Label="Du" @bind-Value="_debut" @bind-Value:after="Reinitialiser" Clearable="false" />
+    <FassInputDate Label="Au" @bind-Value="_fin" @bind-Value:after="Reinitialiser" Clearable="false" />
+</div>
+
+@if (_lignes.Count < 2)
+{
+    <div class="alert alert-warning mt-md"><Icon IconName="@Icons.Material.Filled.Info" /><p>Il faut au moins deux gardiens actifs (fonction « gardien » ou « sentinelle ») pour une rotation.</p></div>
+}
+else
+{
+    <h4 class="mt-md">Gardiens du cycle</h4>
+    <FassCheckbox Label="Poursuivre le cycle du mois précédent (le gardien qui a gardé le plus tôt repasse en premier)" @bind-Value="_poursuivre" @bind-Value:after="Reinitialiser" />
+    <div class="mt-sm">
+        @foreach (var ligne in _lignes)
+        {
+            <div class="d-flex gap-md align-center flex-wrap mb-sm">
+                <div style="min-width:16rem"><FassCheckbox Label="@ligne.Agent.NomComplet" @bind-Value="ligne.Choisi" @bind-Value:after="Reinitialiser" /></div>
+                @if (!_poursuivre && ligne.Choisi)
+                {
+                    <FassInputDate Label="Premier jour" @bind-Value="ligne.PremierJour" @bind-Value:after="Reinitialiser" Clearable="false" />
+                }
+            </div>
+        }
+    </div>
+    <div class="d-flex gap-sm mt-md">
+        <FassButton Icon="@Icons.Material.Filled.Autorenew" Loading="_occupe" OnClick="CalculerAsync">Calculer le planning</FassButton>
+        <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+    </div>
+}
+
+@if (_plan is { } plan)
+{
+    <h4 class="mt-lg">Planning proposé</h4>
+    <p class="text-muted">Les jours qui ont déjà un gardien au planning ne seront pas modifiés.</p>
+    @if (plan.Trous.Count > 0)
+    {
+        <div class="alert alert-danger"><Icon IconName="@Icons.Material.Filled.Warning" />
+            <p>@plan.Trous.Count place(s) sans gardien disponible (absence ou mission) : à combler à la main dans le planning.</p></div>
+    }
+    @if (plan.Gardes.Any(g => g.Nature == NatureAffectation.Remplacant))
+    {
+        <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.SwapHoriz" />
+            <p>Les badges orange sont des remplacements : le gardien du cycle n'est pas disponible. Enregistrer les confirme.</p></div>
+    }
+    <FassListePaginee Items="_jours" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Jour</th><th>Gardien(s)</th></tr></thead>
+                <tbody>
+                    @foreach (var jour in page)
+                    {
+                        <tr>
+                            <td data-label="Jour">@jour.ToString("ddd dd/MM/yyyy")</td>
+                            <td data-label="Gardien(s)">
+                                @foreach (var garde in plan.Gardes.Where(g => g.Jour == jour))
+                                {
+                                    <span class="badge @(garde.Nature == NatureAffectation.Remplacant ? "badge-warning" : "badge-secondary") me-sm">
+                                        @Nom(garde.IdAgent)
+                                        @if (garde.IdTitulaireRemplace is Guid titulaire) { <text> (remplace @Nom(titulaire))</text> }
+                                    </span>
+                                }
+                                @foreach (var trou in plan.Trous.Where(t => t.Jour == jour))
+                                {
+                                    <span class="badge badge-danger me-sm">Personne de disponible (cycle : @Nom(trou.IdTitulaireIndisponible))</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+    <div class="d-flex gap-sm mt-md">
+        <FassButton Icon="@Icons.Material.Filled.EventAvailable" Loading="_occupe" Disabled="@(plan.Gardes.Count == 0)" OnClick="EnregistrerAsync">Enregistrer ce planning</FassButton>
+    </div>
+}
+
+@code {
+    /// <summary>Appelé après l'enregistrement, avec le premier jour planifié (la page affiche ce mois-là).</summary>
+    [Parameter] public EventCallback<DateTime> SurEnregistrement { get; set; }
+
+    /// <summary>Une ligne par gardien : coché = dans le cycle ; premier jour (sans « poursuivre »).</summary>
+    private sealed class LigneGardien
+    {
+        public required Agent Agent { get; init; }
+        public bool Choisi { get; set; } = true;
+        public DateTime PremierJour { get; set; }
+    }
+
+    private List<Succursale> _succursales = [];
+    private List<LigneGardien> _lignes = [];
+    private PlanRotation? _plan;
+    private List<DateOnly> _jours = [];
+    private Guid? _succursale;
+    private int _parJour = 1;
+    private bool _poursuivre = true;
+    private bool _occupe;
+    private DateTime _debut, _fin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Par défaut : le mois suivant, comme dans la Suite
+        var mois = new DateTime(Gardes.Aujourdhui.Year, Gardes.Aujourdhui.Month, 1).AddMonths(1);
+        _debut = mois;
+        _fin = mois.AddMonths(1).AddDays(-1);
+        _succursales = await Presence.SuccursalesAsync();
+        await ChargerGardiensAsync();
+    }
+
+    private async Task ChargerGardiensAsync()
+    {
+        _plan = null;
+        var gardiens = await Gardes.GardiensAsync(_succursale);
+        _lignes = gardiens.Select((a, i) => new LigneGardien { Agent = a, PremierJour = _debut.AddDays(i) }).ToList();
+    }
+
+    private void Reinitialiser() => _plan = null;
+
+    private string Nom(Guid id) => _lignes.FirstOrDefault(l => l.Agent.Id == id)?.Agent.NomComplet ?? "?";
+
+    private async Task CalculerAsync()
+    {
+        var choisis = _lignes.Where(l => l.Choisi).ToList();
+        if (choisis.Count < 2)
+        {
+            Toasts.ShowWarning("Une rotation demande au moins deux gardiens.", "Planning de garde");
+            return;
+        }
+        var debut = DateOnly.FromDateTime(_debut);
+        _occupe = true;
+        var debuts = _poursuivre
+            ? await Gardes.ProposerPremiersJoursAsync(choisis.Select(l => l.Agent).ToList(), _parJour, debut)
+            : choisis.Select(l => new DebutGardien(l.Agent.Id, l.Agent.NomComplet, DateOnly.FromDateTime(l.PremierJour))).ToList();
+        var (erreur, plan) = await Gardes.CalculerRotationAsync(debuts, _parJour, debut, DateOnly.FromDateTime(_fin));
+        _occupe = false;
+        if (plan is null)
+        {
+            Toasts.ShowWarning(erreur ?? "Planning impossible.", "Planning de garde");
+            return;
+        }
+        _plan = plan;
+        _jours = plan.Gardes.Select(g => g.Jour).Concat(plan.Trous.Select(t => t.Jour)).Distinct().Order().ToList();
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (_plan is null) return;
+        _occupe = true;
+        var refus = await Gardes.PlanifierAsync(_plan.Gardes.Select(g => new GardeAPlanifier(g.IdAgent, g.Jour)).ToList(), parRotation: true);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Planning de garde");
+            return;
+        }
+        Toasts.ShowSuccess("Rotation enregistrée : elle partira au serveur à la synchronisation.", "Planning de garde");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync(_debut);
+    }
+}
