@@ -46,6 +46,7 @@ public static class CatalogueDroits
         public const string SaisirIndicateurs = "ACHAT.Performance.Saisir";
         public const string ConfirmerPerformance = "ACHAT.Performance.Confirmer";
         public const string TraiterPlainte = "ACHAT.Plaintes.Traiter";
+        public const string ConsulterPlaintesSensibles = "ACHAT.Plaintes.ConsulterSensibles";
     }
 
     public static class Presence
@@ -88,7 +89,8 @@ public static class CatalogueDroits
         new(Achat.PayerMensualite, "Saisir le paiement d'une mensualité (contrats au forfait et de performance)"),
         new(Achat.SaisirIndicateurs, "Saisir les valeurs des indicateurs (déclaré et constaté)"),
         new(Achat.ConfirmerPerformance, "Confirmer la performance d'une période (chef de cellule)"),
-        new(Achat.TraiterPlainte, "Traiter les plaintes reçues par le site"),
+        new(Achat.TraiterPlainte, "Saisir et traiter les plaintes (site, téléphone, courrier...)"),
+        new(Achat.ConsulterPlaintesSensibles, "Voir et traiter les plaintes sensibles (EAS/HS)"),
         new(Presence.Acceder, "Ouvrir le module Présence"),
         new(Presence.Pointer, "Pointer les arrivées et départs"),
         new(Presence.ApprouverAbsence, "Approuver une absence"),

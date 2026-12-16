@@ -1,3 +1,72 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-@Body
+@*
+    Mise en page du site public (reprise de la Suite) : en-tête marine avec le menu, contenu, pied de page.
+    Le site est en rendu statique : le menu « hamburger » est piloté par site.js, pas par Blazor.
+    Pas d'Offres ni de Transparence dans Lite (décision du 15/12/2026).
+*@
+
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
+<header class="site-header">
+    <div class="site-container site-header-inner">
+        <a class="site-brand" href="">
+            <img src="images/logo-site.png" alt="Logo EUP KORLS" />
+            <span>FASS KORLS<small>Fonds d'Achat des Services de Santé</small></span>
+        </a>
+        <button type="button" class="site-menu-toggle" data-menu-toggle aria-label="Menu">☰</button>
+        <nav class="site-nav" aria-label="Navigation principale">
+            <NavLink href="" Match="NavLinkMatch.All">Accueil</NavLink>
+            @foreach (var (adresse, libelle) in Menu)
+            {
+                <NavLink href="@adresse">@libelle</NavLink>
+            }
+        </nav>
+    </div>
+</header>
+
+<main id="contenu" tabindex="-1">
+    @Body
+</main>
+
+<footer class="site-footer">
+    <div class="site-container">
+        <div class="site-footer-grid">
+            <div>
+                <h4>FASS KORLS</h4>
+                <p class="site-footer-muted">Établissement d'Utilité Publique - Fonds d'Achat des Services de Santé du Kasaï Oriental.</p>
+            </div>
+            <div>
+                <h4>Contact</h4>
+                <p>+243 812 718 688<br />+243 816 664 169</p>
+                <p><a href="mailto:eupfass.korls@gmail.com">eupfass.korls@gmail.com</a><br /><a href="mailto:eupfasskor.raf@gmail.com">eupfasskor.raf@gmail.com</a></p>
+            </div>
+            <div>
+                <h4>Nos bureaux</h4>
+                <p>Mbujimayi <span class="site-footer-muted">(Kasaï-Oriental)</span><br />Kabinda <span class="site-footer-muted">(Lomami)</span><br />Lusambo <span class="site-footer-muted">(Sankuru)</span></p>
+            </div>
+            <div>
+                <h4>Liens rapides</h4>
+                <ul class="site-footer-links">
+                    @foreach (var (adresse, libelle) in Menu)
+                    {
+                        <li><a href="@adresse">@libelle</a></li>
+                    }
+                    <li><a href="plaintes/suivi">Suivre ma plainte</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer-bottom">
+            <span>&copy; @DateTime.Now.Year FASS KORLS. Tous droits réservés. · <a href="mentions-legales">Mentions légales et confidentialité</a></span>
+            <span>Réalisé par <strong>WaEses</strong></span>
+        </div>
+    </div>
+</footer>
+
+@code {
+    /// <summary>Les pages du menu (et des liens rapides). Une ligne à ajouter pour chaque nouvelle page reprise.</summary>
+    private static readonly (string Adresse, string Libelle)[] Menu =
+    [
+        ("plaintes", "Déposer une plainte"),
+        ("contact", "Contact"),
+    ];
+}

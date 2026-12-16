@@ -881,11 +881,49 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime>("DeposeeLe")
-                        .HasColumnType("datetime2");
+                    b.Property<bool>("Anonyme")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Canal")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Categorie")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CodeSuiviEmpreinte")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ContactPlaignant")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("DateLimiteReponse")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DateReception")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DateReponse")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Decision")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EntiteLibre")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Gravite")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("IdCreePar")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("IdStructure")
                         .HasColumnType("uniqueidentifier");
@@ -893,28 +931,42 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("NumeroSuivi")
-                        .IsRequired()
+                    b.Property<string>("MotifStatut")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Objet")
-                        .IsRequired()
+                    b.Property<string>("NomPlaignant")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("ReponsePublique")
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool?>("PlaignantSatisfait")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Province")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReponseAuPlaignant")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Statut")
                         .HasColumnType("int");
 
-                    b.Property<string>("Texte")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("TypePlaignant")
+                        .HasColumnType("int");
 
                     b.Property<long>("Version")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
 
                     b.HasIndex("Version");
 
