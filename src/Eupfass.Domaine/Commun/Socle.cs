@@ -41,10 +41,31 @@ public class Structure : Entite
     public Guid? IdZoneSante { get; set; }
 }
 
-/// <summary>Bureau ou antenne. Dans la Suite, cette table vivait dans le module Parc.</summary>
+/// <summary>
+/// Succursale de l'EUPFASS : le siège (direction) ou une antenne. Les agents y sont affectés.
+/// Champs repris de la Suite (Administration › Succursales) ; Nom = « Désignation » de la Suite.
+/// À ne pas confondre avec les structures de santé, qui sont des partenaires.
+/// </summary>
 public class Succursale : Entite
 {
+    /// <summary>Désignation, ex. « Antenne de Kabinda ».</summary>
     public string Nom { get; set; } = string.Empty;
+    /// <summary>Code court et unique, en majuscules (ex. DIR, KAB).</summary>
+    public string? Code { get; set; }
+    public TypeSuccursale Type { get; set; } = TypeSuccursale.Antenne;
+    public string? Ville { get; set; }
+    public string? Adresse { get; set; }
+    public string? Telephone { get; set; }
+    /// <summary>L'agent qui dirige la succursale (un agent actif).</summary>
+    public Guid? IdAgentResponsable { get; set; }
+    public bool EstActive { get; set; } = true;
+}
+
+/// <summary>Siège (direction) ou antenne (bureau local), comme dans la Suite.</summary>
+public enum TypeSuccursale
+{
+    [System.ComponentModel.Description("Siège (direction)")] Siege = 1,
+    [System.ComponentModel.Description("Antenne")] Antenne = 2,
 }
 
 /// <summary>

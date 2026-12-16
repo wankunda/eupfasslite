@@ -1,80 +1,122 @@
 @page "/presence/referentiel/fonctions"
 @inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+@inject ToastService Toasts
+@inject DialogService Dialogue
 
 @*
-    Fonctions des agents (données du socle). La liste sert à choisir la fonction d'un agent ;
-    « gardien » ou « sentinelle » fait de l'agent un gardien pour la Présence. Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
-    puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
+    Référentiel des fonctions, repris de la Suite (Personnel › Fonctions, FonctionsPage.razor) : cartes de chiffres,
+    liste paginée, fenêtre modale pour saisir (FonctionFormulaire) et pour confirmer une suppression
+    (FonctionSuppression). Différence : la Lite enregistre hors ligne, et le congé annuel (module Personnel) viendra
+    avec ce module. « Gardien » ou « Sentinelle » fait de l'agent un gardien pour la Présence.
 *@
 
-<h1>Fonctions</h1>
-
-@if (_message is not null)
-{
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
-}
-
-<button @onclick="() => _saisie = new Fonction()">Nouvelle fonction</button>
-
-@if (_saisie is not null)
-{
-    <div class="formulaire">
-        <label>Nom <input @bind="_saisie.Nom" /></label>
-        <div class="actions">
-            <button @onclick="EnregistrerAsync">Enregistrer</button>
-            <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
-        </div>
-    </div>
-}
-
-<table>
-    <thead><tr><th>Nom</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var e in _lignes)
+<FassEnTetePage Titre="Fonctions" Icone="@Icons.Material.Filled.Badge" RetourHref="presence" RetourTexte="Présence">
+    <Actions>
+        @if (PeutModifier)
         {
-            <tr>
-                <td>@e.Nom</td>
-                <td class="actions">
-                    <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
-                    <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
-                </td>
-            </tr>
+            <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16" OnClick="Nouvelle">Nouvelle fonction</FassButton>
         }
-    </tbody>
-</table>
+    </Actions>
+</FassEnTetePage>
+
+@if (!PeutModifier)
+{
+    <div class="alert alert-warning mb-md"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Consultation seulement : il faut la permission @CatalogueDroits.Presence.GererReferentiel pour modifier les fonctions.</p></div>
+}
+
+<div class="cartes-chiffres">
+    <FassCarteChiffre Valeur="@_fonctions.Count.ToString()" Libelle="Fonctions" Icone="@Icons.Material.Filled.Badge" Ton="TonCarte.Info" />
+    <FassCarteChiffre Valeur="@(_agentsParFonction.Values.Sum().ToString())" Libelle="Agents affectés" Icone="@Icons.Material.Filled.Groups" Ton="TonCarte.Succes" />
+    <FassCarteChiffre Valeur="@NombreSansAgent.ToString()" Libelle="Fonctions sans agent" Icone="@Icons.Material.Filled.PersonOff" Ton="TonCarte.Alerte" />
+</div>
+
+<FassListePaginee Items="_fonctions" Context="fonctionsPage">
+    <div class="glass-table-container">
+        <table class="glass-table">
+            <thead><tr><th>Désignation</th><th>Agents</th><th></th><th style="width:110px"></th></tr></thead>
+            <tbody>
+                @foreach (var f in fonctionsPage)
+                {
+                    <tr>
+                        <td>@f.Nom</td>
+                        <td>@NombreAgents(f.Nom)</td>
+                        <td>
+                            @if (_enAttente.Contains(f.Id))
+                            {
+                                <span class="badge badge-warning" title="Pas encore envoyée au serveur">En attente</span>
+                            }
+                        </td>
+                        <td class="action-buttons">
+                            @if (PeutModifier)
+                            {
+                                <FassButton Variant="ButtonVariant.Success" Size="ButtonSize.Small" Tooltip="Modifier" Icon="@Icons.Material.Filled.Edit"
+                                            OnClick="() => Modifier(f)" />
+                                <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Tooltip="Supprimer" Icon="@Icons.Material.Filled.Delete"
+                                            OnClick="() => DemanderSuppression(f)" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</FassListePaginee>
 
 @code {
-    private List<Fonction> _lignes = [];
-    private Fonction? _saisie;
-    private string? _message;
-    private bool _succes;
+    private List<Fonction> _fonctions = [];
+    private Dictionary<string, int> _agentsParFonction = [];
+    private HashSet<Guid> _enAttente = [];
 
-    protected override Task OnInitializedAsync() => ChargerAsync();
+    private bool PeutModifier => Session.APermission(CatalogueDroits.Presence.GererReferentiel);
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
 
     private async Task ChargerAsync()
     {
-        // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
-        // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
-        _lignes = await Socle.ListerAsync<Fonction>();
+        _fonctions = await Socle.ListerAsync<Fonction>();
+        // L'agent garde le NOM de sa fonction : on compte par nom (sans tenir compte des majuscules)
+        _agentsParFonction = (await Socle.ListerAsync<Agent>())
+            .Where(a => !string.IsNullOrWhiteSpace(a.Fonction))
+            .GroupBy(a => a.Fonction!, StringComparer.CurrentCultureIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.CurrentCultureIgnoreCase);
+        _enAttente = await Socle.IdsEnAttenteAsync();
     }
 
-    private async Task EnregistrerAsync()
-    {
-        var refus = await Socle.EnregistrerAsync(_saisie!);
-        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
-        if (refus is null) { _saisie = null; await ChargerAsync(); }
-    }
+    private int NombreSansAgent => _fonctions.Count(f => NombreAgents(f.Nom) == 0);
 
-    private async Task AnnulerAsync()
-    {
-        _saisie = null;
-        await ChargerAsync(); // oublie les changements faits dans le formulaire
-    }
+    private int NombreAgents(string nom) => _agentsParFonction.GetValueOrDefault(nom);
 
-    private async Task SupprimerAsync(Fonction e)
+    /// <summary>Ouvre la fenêtre de confirmation (elle explique le refus si la fonction est utilisée).</summary>
+    private void DemanderSuppression(Fonction f)
+        => Dialogue.Show<FonctionSuppression>("Supprimer la fonction", new Dictionary<string, object>
+        {
+            [nameof(FonctionSuppression.Designation)] = f.Nom,
+            [nameof(FonctionSuppression.NombreAgents)] = NombreAgents(f.Nom),
+            [nameof(FonctionSuppression.SurConfirmation)] = EventCallback.Factory.Create(this, () => SupprimerAsync(f))
+        });
+
+    private async Task SupprimerAsync(Fonction f)
     {
-        var refus = await Socle.SupprimerAsync<Fonction>(e.Id);
-        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
+        var refus = await Socle.SupprimerAsync<Fonction>(f.Id);
+        if (refus is null) Toasts.ShowSuccess($"Fonction « {f.Nom} » supprimée.", "Fonctions");
+        else Toasts.ShowWarning(refus, "Fonctions");
         await ChargerAsync();
+    }
+
+    private void Nouvelle() => Ouvrir("Nouvelle fonction", null);
+
+    private void Modifier(Fonction f) => Ouvrir("Modifier la fonction", f);
+
+    // Le formulaire vit dans FonctionFormulaire, affiché par la fenêtre modale ; la liste se recharge après l'enregistrement
+    private void Ouvrir(string titre, Fonction? existant)
+    {
+        var parametres = new Dictionary<string, object>
+        {
+            [nameof(FonctionFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+        };
+        if (existant != null)
+            parametres[nameof(FonctionFormulaire.Existant)] = existant;
+        Dialogue.Show<FonctionFormulaire>(titre, parametres);
     }
 }

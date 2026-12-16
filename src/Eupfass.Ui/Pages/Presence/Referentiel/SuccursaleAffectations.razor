@@ -1,0 +1,51 @@
+@attribute [ModalTaille(ModalSize.ExtraLarge)]
+@inject ServiceSoclePoste Socle
+
+@* Agents affectés à une succursale, affichés dans la fenêtre modale depuis Succursales (repris de la Suite).
+   Les actifs viennent en premier. Les engins (module Parc) viendront avec ce module. *@
+
+@if (_agents == null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else
+{
+    <h4 class="mb-sm">Agents <span class="badge badge-primary">@_agents.Count(a => a.EstActif) actif(s)</span></h4>
+    @if (_agents.Count == 0)
+    {
+        <p class="text-muted">Aucun agent n'est affecté à cette succursale.</p>
+    }
+    else
+    {
+        <FassListePaginee Items="_agents" Context="agentsPage">
+            <div class="glass-table-container mb-md">
+                <table class="glass-table">
+                    <thead><tr><th>Matricule</th><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>État</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in agentsPage)
+                        {
+                            <tr>
+                                <td data-label="Matricule">@(a.Matricule ?? "—")</td>
+                                <td data-label="Nom"><strong>@a.NomComplet</strong></td>
+                                <td data-label="Fonction">@(a.Fonction ?? "—")</td>
+                                <td data-label="Téléphone">@(string.IsNullOrWhiteSpace(a.Telephone) ? "—" : a.Telephone)</td>
+                                <td data-label="État"><span class="badge @(a.EstActif ? "badge-success" : "badge-secondary")">@(a.EstActif ? "actif" : "inactif")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid IdSuccursale { get; set; }
+
+    private List<Agent>? _agents;
+
+    protected override async Task OnInitializedAsync() =>
+        _agents = (await Socle.ListerAsync<Agent>())
+            .Where(a => a.IdSuccursale == IdSuccursale)
+            .OrderByDescending(a => a.EstActif).ThenBy(a => a.NomComplet).ToList();
+}

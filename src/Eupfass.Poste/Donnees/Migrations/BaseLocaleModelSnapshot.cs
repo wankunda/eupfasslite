@@ -233,8 +233,20 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Adresse")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstActive")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("IdAgentResponsable")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("TEXT");
@@ -243,8 +255,17 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Telephone")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("Version")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Ville")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

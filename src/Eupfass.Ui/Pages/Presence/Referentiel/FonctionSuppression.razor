@@ -1,0 +1,43 @@
+@attribute [ModalTaille(ModalSize.Small)]
+@inject DialogService Dialogue
+
+@* Confirmation de suppression d'une fonction (ouverte par Fonctions), reprise de la Suite.
+   Si des agents portent la fonction, on l'explique et le bouton de suppression n'est pas proposé. *@
+
+@if (NombreAgents > 0)
+{
+    <div class="alert alert-warning mb-sm">
+        <Icon IconName="@Icons.Material.Filled.Lock" />
+        <p>La fonction « @Designation » est portée par @NombreAgents agent(s) : changez d'abord leur fonction (Agents), puis supprimez-la.</p>
+    </div>
+    <div class="d-flex gap-sm mt-sm">
+        <FassButton Appearance="ButtonAppearance.Text" OnClick="Dialogue.Close">Fermer</FassButton>
+    </div>
+}
+else
+{
+    <p>Supprimer la fonction « @Designation » ? Aucune fiche d'agent ne l'utilise.</p>
+    <div class="d-flex gap-sm mt-sm">
+        <FassButton Variant="ButtonVariant.Danger" Icon="@Icons.Material.Filled.Delete" Loading="_occupe" OnClick="ConfirmerAsync">Oui, supprimer</FassButton>
+        <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Designation { get; set; }
+
+    /// <summary>Nombre de fiches d'agents qui portent la fonction (0 = suppression possible).</summary>
+    [Parameter] public int NombreAgents { get; set; }
+
+    /// <summary>Appelé quand l'utilisateur confirme ; la page fait la suppression.</summary>
+    [Parameter] public EventCallback SurConfirmation { get; set; }
+
+    private bool _occupe;
+
+    private async Task ConfirmerAsync()
+    {
+        _occupe = true;
+        Dialogue.Close();
+        await SurConfirmation.InvokeAsync();
+    }
+}

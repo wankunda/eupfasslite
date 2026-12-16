@@ -163,6 +163,22 @@ public class SocleTests
         return poste;
     }
 
+    [Fact]
+    public void Une_succursale_a_besoin_d_une_designation_et_d_un_code_court_mis_en_majuscules()
+    {
+        var sansNom = new Succursale { Code = "kin" };
+        Assert.NotNull(ReglesSocle.RaisonRefus(sansNom));
+
+        var codeLong = new Succursale { Nom = "Kinshasa", Code = new string('K', 21) };
+        Assert.NotNull(ReglesSocle.RaisonRefus(codeLong));
+
+        var ok = new Succursale { Nom = "Kinshasa", Code = "  kin " };
+        ReglesSocle.Preparer(ok);
+        Assert.Equal("KIN", ok.Code);
+        Assert.Null(ReglesSocle.RaisonRefus(ok));
+        Assert.Equal("Kinshasa (KIN)", ReglesSocle.Affichage(ok));
+    }
+
     /// <summary>Fabrique un petit fichier Excel en mémoire : une ligne de titres puis les lignes.</summary>
     private static MemoryStream Classeur(string[] titres, params string[][] lignes)
     {
