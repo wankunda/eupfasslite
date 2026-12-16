@@ -1,5 +1,6 @@
 @page "/administration/roles"
 @inject ClientAdministration Api
+@inject ServiceParametragePoste Parametrage
 
 @*
     Rôles et permissions. Un rôle = un nom + des cases cochées, groupées par module.
@@ -15,6 +16,11 @@
 
 <div class="actions">
     <button @onclick="() => _saisie = new SaisieRole()">Nouveau rôle</button>
+    @if (_roles is not null && RolesTypes.Manquants(_roles.Select(r => r.Nom)).Count > 0)
+    {
+        <button class="secondaire" @onclick="CreerRolesTypesAsync"
+                title="@string.Join(", ", RolesTypes.Manquants(_roles.Select(r => r.Nom)).Select(r => r.Nom))">Créer les rôles types</button>
+    }
 </div>
 
 @if (_saisie is not null)
@@ -108,6 +114,13 @@ else
         var resultat = _saisie.Id is { } id ? await Api.ModifierRoleAsync(id, demande) : await Api.CreerRoleAsync(demande);
         (_message, _succes) = (resultat.Erreur ?? "Rôle enregistré.", resultat.EstReussi);
         if (resultat.EstReussi) { _saisie = null; await ChargerAsync(); }
+    }
+
+    /// <summary>Lot 7 : les rôles types (Vérificateur, Comptable, Accueil…) créés en un clic, puis modifiables.</summary>
+    private async Task CreerRolesTypesAsync()
+    {
+        (_succes, _message) = await Parametrage.CreerRolesTypesAsync();
+        await ChargerAsync();
     }
 
     private async Task SupprimerAsync(RoleResume role)

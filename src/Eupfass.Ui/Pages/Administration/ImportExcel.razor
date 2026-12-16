@@ -1,6 +1,7 @@
 @page "/administration/import"
 @inject ImportSocle Import
 @inject ServiceSoclePoste Socle
+@inject ServiceParametragePoste Parametrage
 
 @*
     Import Excel du socle, en deux temps : 1) lire et montrer ce qui sera fait ; 2) confirmer.
@@ -23,6 +24,9 @@
         Première feuille, titres en ligne 1 : <strong>@string.Join(", ", ImportSocle.Colonnes[_type])</strong>.
         Une ligne dont le nom existe déjà modifie la ligne existante (pas de doublon).
     </p>
+    <div class="actions">
+        <button class="secondaire" @onclick="ModeleAsync">Enregistrer le modèle Excel vide</button>
+    </div>
     @* InputFile : le sélecteur de fichier de Blazor. On lit le fichier dans OnChange. *@
     <InputFile OnChange="LireAsync" accept=".xlsx" />
 </div>
@@ -73,6 +77,13 @@
             _resultat = null;
             (_message, _succes) = ("Fichier illisible : est-ce bien un fichier Excel (.xlsx) ?", false);
         }
+    }
+
+    /// <summary>Lot 7 : un fichier avec les bons titres (et une aide en commentaire), à remplir puis importer.</summary>
+    private async Task ModeleAsync()
+    {
+        var chemin = await Parametrage.EnregistrerModeleAsync(_type);
+        (_message, _succes) = ($"Modèle enregistré : {chemin}", true);
     }
 
     private async Task ConfirmerAsync()
