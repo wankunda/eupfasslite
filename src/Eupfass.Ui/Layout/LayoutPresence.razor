@@ -1,9 +1,12 @@
 @inherits LayoutComponentBase
 
-@* Layout du module Présence (nouveau style ; mêmes règles que la Suite). *@
-<CadreModule Titre="Présence" ClasseModule="module-presence" Permission="@CatalogueDroits.Presence.Acceder">
+@* Layout du module Présence : thème « Clinique » de la Suite (vert d'eau, menu vert foncé). Règles de la Suite. *@
+<CadreModule Titre="Présence" Theme="clinique" Permission="@CatalogueDroits.Presence.Acceder">
     <Menu>
-        <NavLink href="presence" Match="NavLinkMatch.All">Présences du jour</NavLink>
+        <NavLink href="presence" Match="NavLinkMatch.All">Tableau de bord</NavLink>
+        <div class="section">Registre de l'accueil</div>
+        <NavLink href="presence/jour">Présences du jour</NavLink>
+        <NavLink href="presence/pointages">Journal des pointages</NavLink>
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>

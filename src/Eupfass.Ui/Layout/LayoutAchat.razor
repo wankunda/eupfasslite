@@ -1,7 +1,7 @@
 @inherits LayoutComponentBase
 
 @* Layout du module Achat de prestations : un lien par rubrique dans le menu de gauche. *@
-<CadreModule Titre="Achat de prestations" ClasseModule="module-achat" Permission="@CatalogueDroits.Achat.Acceder">
+<CadreModule Titre="Achat de prestations" Theme="ardoise" Permission="@CatalogueDroits.Achat.Acceder">
     <Menu>
         <NavLink href="prestations" Match="NavLinkMatch.All">Vue d'ensemble</NavLink>
         <NavLink href="prestations/verification" Match="NavLinkMatch.All">Mes factures à vérifier</NavLink>

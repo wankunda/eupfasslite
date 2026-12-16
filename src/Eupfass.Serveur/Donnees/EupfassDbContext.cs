@@ -84,6 +84,10 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
         modelBuilder.Entity<Mission>().HasMany(m => m.Participants).WithOne().HasForeignKey(p => p.IdMission);
         modelBuilder.Entity<OperationTraitee>().HasKey(o => o.OperationId);
         // Le numéro d'une plainte est unique : deux dépôts simultanés ne peuvent pas prendre le même
+        // Présence : on cherche les pointages d'un agent pour un jour
+        modelBuilder.Entity<Pointage>().HasIndex(p => new { p.IdAgent, p.Jour });
+        modelBuilder.Entity<Pointage>().Property(p => p.Observation).HasMaxLength(250);
+        modelBuilder.Entity<Pointage>().Property(p => p.NomSaisiPar).HasMaxLength(200);
         modelBuilder.Entity<Plainte>().HasIndex(p => p.Numero).IsUnique();
         modelBuilder.Entity<Plainte>().Property(p => p.Numero).HasMaxLength(20);
         modelBuilder.Entity<Plainte>().Property(p => p.CodeSuiviEmpreinte).HasMaxLength(64);

@@ -180,16 +180,16 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<TimeOnly?>("Arrivee")
-                        .HasColumnType("time");
-
-                    b.Property<TimeOnly?>("Depart")
-                        .HasColumnType("time");
-
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime>("HeurePoste")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("IdAgent")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdSaisiPar")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateOnly>("Jour")
@@ -198,12 +198,28 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("NomSaisiPar")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Observation")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime?>("RecuLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
                     b.Property<long>("Version")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Version");
+
+                    b.HasIndex("IdAgent", "Jour");
 
                     b.ToTable("Pointages");
                 });
