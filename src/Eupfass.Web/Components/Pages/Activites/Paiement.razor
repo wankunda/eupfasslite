@@ -9,7 +9,7 @@
 
 <section class="site-page-head">
     <div class="site-container">
-        <a class="site-back" href="activites">← Retour aux activités</a>
+        <a class="site-back" href="activites"><Icon IconName="@Icons.Material.Filled.ArrowBack" Size="Icon.IconSize.ExtraSmall" /> Retour aux activités</a>
         <p class="site-eyebrow">Paiement</p>
         <h1>Paiements</h1>
         <p>Montants déclarés par les structures de soins et montants validés, par projet et par structure.</p>
@@ -21,26 +21,41 @@
         <LienLexique />
         @if (_donnees is null || _donnees.Paiements.Count == 0)
         {
-            <div class="site-vide"><strong>Aucun paiement</strong>Les paiements effectués seront bientôt publiés.</div>
+            <div class="empty-state-card">
+                <div class="empty-state-icon">
+                    <Icon IconName="@Icons.Material.Filled.Receipt" />
+                </div>
+                <div class="empty-state-title">Aucun paiement</div>
+                <div class="empty-state-description">
+                    Les paiements effectués seront bientôt publiés.
+                </div>
+            </div>
         }
         else
         {
-            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" />
+            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" Garder="GarderFiltre" />
 
             @* Un total par projet ET par monnaie : on n'additionne jamais des francs et des dollars *@
-            <h2>Par projet</h2>
-            <div class="site-table-zone">
-                <table class="site-table">
-                    <caption class="sr-only">Montants déclarés, validés et écart, par projet</caption>
-                    <thead><tr><th scope="col">Projet</th><th scope="col" class="num">Montant déclaré</th><th scope="col" class="num">Montant validé</th><th scope="col" class="num">Écart</th></tr></thead>
+            <h2 class="h6 mb-md">Par projet</h2>
+            <div class="glass-table-container mb-lg">
+                <table class="glass-table">
+<caption class="sr-only">Montants déclarés, validés et écart, par projet</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Projet</th>
+                            <th scope="col" class="num">Montant déclaré</th>
+                            <th scope="col" class="num">Montant validé</th>
+                            <th scope="col" class="num">Écart</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         @foreach (var p in _parProjet)
                         {
                             <tr>
-                                <td><strong>@p.Projet</strong></td>
-                                <td class="num">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
-                                <td class="num">@R.Formater(p.MontantValide, p.Monnaie)</td>
-                                <td class="num">@R.Formater(p.Ecart, p.Monnaie)</td>
+                                <td data-label="Projet"><strong>@p.Projet</strong></td>
+                                <td class="num" data-label="Montant déclaré">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
+                                <td class="num" data-label="Montant validé">@R.Formater(p.MontantValide, p.Monnaie)</td>
+                                <td class="num" data-label="Écart">@R.Formater(p.Ecart, p.Monnaie)</td>
                             </tr>
                         }
                     </tbody>
@@ -48,31 +63,50 @@
             </div>
             @if (_parProjet.Count == 0)
             {
-                <p>Aucun paiement pour ce choix.</p>
+                <p class="text-center">Aucun paiement pour ce choix.</p>
             }
 
             @if (_parStructure.Count > 0)
             {
-                <h2 class="mt-lg">Par structure</h2>
-                <div class="site-table-zone">
-                    <table class="site-table">
-                        <caption class="sr-only">Montants déclarés, validés et écart, par structure</caption>
-                        <thead><tr><th scope="col">Projet</th><th scope="col">Structure</th><th scope="col" class="num">Montant déclaré</th><th scope="col" class="num">Montant validé</th><th scope="col" class="num">Écart</th></tr></thead>
+                <h2 class="h6 mb-md">Par structure</h2>
+                <div class="site-toolbar" id="par-structure">
+                    <ChampRecherche Valeur="@QQ" Placeholder="Rechercher une structure..." Ancre="par-structure"
+                                    Garder="GarderRecherche" />
+                </div>
+                <div class="glass-table-container">
+                    <table class="glass-table">
+<caption class="sr-only">Montants déclarés, validés et écart, par structure</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Structure</th>
+                                <th scope="col">Projet</th>
+                                <th scope="col" class="num">Montant déclaré</th>
+                                <th scope="col" class="num">Montant validé</th>
+                                <th scope="col" class="num">Écart</th>
+                            </tr>
+                        </thead>
                         <tbody>
-                            @foreach (var p in _parStructure.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                            @foreach (var p in Filtrees.Skip((_page - 1) * _taille).Take(_taille))
                             {
                                 <tr>
-                                    <td>@p.Projet</td>
-                                    <td><strong>@p.Structure</strong></td>
-                                    <td class="num">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
-                                    <td class="num">@R.Formater(p.MontantValide, p.Monnaie)</td>
-                                    <td class="num">@R.Formater(p.Ecart, p.Monnaie)</td>
+                                    <td data-label="Structure">@p.Structure</td>
+                                    <td data-label="Projet">@p.Projet</td>
+                                    <td class="num" data-label="Montant déclaré">@R.Formater(p.MontantDeclare, p.Monnaie)</td>
+                                    <td class="num" data-label="Montant validé">@R.Formater(p.MontantValide, p.Monnaie)</td>
+                                    <td class="num" data-label="Écart">@R.Formater(p.Ecart, p.Monnaie)</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                <PaginationLiens Page="_page" TotalLignes="_parStructure.Count" />
+                @if (!Filtrees.Any())
+                {
+                    <p class="text-center mt-md">Aucune structure ne correspond à « <strong>@QQ</strong> ».</p>
+                }
+                @if (Filtrees.Count() > 0)
+                {
+                    <PaginationLiens Page="_page" TotalLignes="Filtrees.Count()" Taille="_taille" />
+                }
             }
             <MiseAJourStatistiques Donnees="_donnees" />
         }
@@ -83,6 +117,12 @@
     [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
     [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+    [SupplyParameterFromQuery(Name = "taille")] public string? TailleQ { get; set; }
+    private IReadOnlyDictionary<string, string?> GarderFiltre => Garder.Valeurs(("q", QQ), ("taille", TailleQ));
+    [SupplyParameterFromQuery(Name = "q")] public string? QQ { get; set; }
+
+    // Valeurs de l'adresse gardées par chaque formulaire (le filtre garde la recherche, et inversement)
+    private IReadOnlyDictionary<string, string?> GarderRecherche => Garder.Valeurs(("projet", ProjetQ), ("annee", AnneeQ), ("taille", TailleQ));
 
     private DonneesVitrine? _donnees;
     private FiltreVitrine _filtre = new();
@@ -90,6 +130,12 @@
     private List<MontantsParLigne> _parProjet = [];
     private List<MontantsParLigne> _parStructure = [];
     private int _page = 1;
+    private int _taille = PaginationLiens.TailleParDefaut;
+
+    // Recherche d'une structure (?q=...), comme dans la Suite
+    private IEnumerable<MontantsParLigne> Filtrees => string.IsNullOrWhiteSpace(QQ)
+        ? _parStructure
+        : _parStructure.Where(p => p.Structure != null && p.Structure.Contains(QQ.Trim(), StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnParametersSetAsync()
     {
@@ -100,7 +146,8 @@
             _annees = R.Annees(_donnees);
             _parProjet = R.PaiementsParProjet(_donnees, _filtre);
             _parStructure = R.PaiementsParStructure(_donnees, _filtre);
-            _page = PaginationLiens.Lire(PageQ, _parStructure.Count);
+            _taille = PaginationLiens.LireTaille(TailleQ);
+            _page = PaginationLiens.Lire(PageQ, Filtrees.Count(), _taille);
         }
         catch (Exception ex)
         {

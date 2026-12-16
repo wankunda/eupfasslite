@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr-FR">
 
 <head>
@@ -6,18 +6,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <ResourcePreloader />
-    <link rel="stylesheet" href="@Assets["app.css"]" />
+    @* Comme le site de la Suite : thème clair / sombre chargé avant le style (pas de « flash » blanc),
+       puis la feuille de style de la Suite (Fass.Components), qui fournit aussi la police IBM Plex Sans. *@
+    <script src="@Assets["_content/Fass.Components/Theme.js"]"></script>
+    <link rel="stylesheet" href="@Assets["_content/Fass.Components/Style.css"]" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+    <link rel="apple-touch-icon" href="favicon-192.png" />
+    <meta property="og:site_name" content="FASS KORLS" />
+    <meta property="og:locale" content="fr_FR" />
     <title>FASS KORLS</title>
     <ImportMap />
     <HeadOutlet />
 </head>
 
 <body>
+    @* Rendu statique : chaque page est du HTML simple, sans connexion permanente avec le serveur *@
     <Routes />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["site.js"]"></script>
+    @* Menu « hamburger » et bouton de thème du site (data-menu-toggle, data-theme-toggle) *@
+    <script src="@Assets["_content/Fass.Components/Script.js"]"></script>
 </body>
 
 </html>

@@ -1,6 +1,7 @@
 @page "/activites/structures"
 @inject ServiceVitrine Vitrine
 @inject ILogger<Structures> Logger
+@inject NavigationManager Navigation
 
 <PageTitle>Structures partenaires - FASS KORLS</PageTitle>
 <HeadContent>
@@ -9,7 +10,7 @@
 
 <section class="site-page-head">
     <div class="site-container">
-        <a class="site-back" href="activites">← Retour aux activités</a>
+        <a class="site-back" href="activites"><Icon IconName="@Icons.Material.Filled.ArrowBack" Size="Icon.IconSize.ExtraSmall" /> Retour aux activités</a>
         <p class="site-eyebrow">Structures partenaires</p>
         <h1>Les structures de soins partenaires</h1>
         <p>Les structures de soins qui apparaissent dans nos missions de vérification, nos contrats et nos paiements.</p>
@@ -19,35 +20,64 @@
 <section class="site-section">
     <div class="site-container">
         <LienLexique />
+
         @if (_donnees is null || R.Chiffres(_donnees).Structures == 0)
         {
-            <div class="site-vide"><strong>Aucune structure publiée</strong>La liste des structures partenaires sera bientôt disponible.</div>
+            <div class="empty-state-card">
+                <div class="empty-state-icon"><Icon IconName="@Icons.Material.Outlined.LocalHospital" /></div>
+                <div class="empty-state-title">Aucune structure publiée</div>
+                <div class="empty-state-description">La liste des structures partenaires sera bientôt disponible.</div>
+            </div>
         }
         else
         {
-            @* Un seul formulaire GET : projet, année et recherche partent ensemble dans l'adresse *@
-            <form method="get" class="site-filtre">
-                <select name="projet" aria-label="Projet" onchange="this.form.requestSubmit()">
-                    <option value="">Tous les projets</option>
-                    @foreach (var p in _donnees.Projets)
-                    {
-                        <option value="@p.Code" selected="@(p.Code == _filtre.Projet)">@p.Designation</option>
-                    }
-                </select>
-                <select name="annee" aria-label="Année" onchange="this.form.requestSubmit()">
-                    <option value="">Toutes les années</option>
-                    @foreach (var a in R.Annees(_donnees))
-                    {
-                        <option value="@a" selected="@(a == _filtre.Annee)">@a</option>
-                    }
-                </select>
-                <input type="search" name="recherche" value="@RechercheQ" placeholder="Rechercher une structure" aria-label="Rechercher une structure" />
-                <button type="submit" class="btn btn-primary">Rechercher</button>
-            </form>
+            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" Garder="GarderFiltre" />
 
-            <div class="site-table-zone">
-                <table class="site-table">
-                    <caption class="sr-only">Structures partenaires : projets, missions, contrats et montants validés</caption>
+            @* Recherche, zone de santé et type : un seul formulaire GET (?q=…&zone=…&type=…) *@
+            <FormulaireFiltres Class="site-toolbar" Garder="GarderRecherche">
+                <div class="search-container" role="search">
+                    <div class="search-icon"><Icon IconName="@Icons.Material.Filled.Search" /></div>
+                    <input type="search" name="q" class="search-input" value="@QQ" placeholder="Rechercher une structure..." aria-label="Rechercher une structure" maxlength="100" />
+                    @if (!string.IsNullOrWhiteSpace(QQ))
+                    {
+                        <div class="search-clear">
+                            <FassTooltip Texte="Effacer la recherche">
+                                <a class="btn-search" aria-label="Effacer la recherche" href="@AdresseSansRecherche"><Icon IconName="@Icons.Material.Filled.Close" /></a>
+                            </FassTooltip>
+                        </div>
+                    }
+                </div>
+                @if (_zones.Count > 1)
+                {
+                    <div style="max-width:16rem">
+                        <select name="zone" aria-label="Zone de santé" onchange="this.form.requestSubmit()">
+                            <option value="">Toutes les zones de santé</option>
+                            @foreach (var z in _zones)
+                            {
+                                <option value="@z" selected="@(z == _zone)">@z</option>
+                            }
+                        </select>
+                    </div>
+                }
+                @if (_types.Count > 1)
+                {
+                    <div style="max-width:16rem">
+                        <select name="type" aria-label="Type de structure" onchange="this.form.requestSubmit()">
+                            <option value="">Tous les types</option>
+                            @foreach (var t in _types)
+                            {
+                                <option value="@t" selected="@(t == _type)">@t</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </FormulaireFiltres>
+
+            <p aria-live="polite">@Filtrees.Count() structure(s)</p>
+
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <caption class="sr-only">Structures de soins partenaires, avec leurs projets, missions, contrats et montants validés</caption>
                     <thead>
                         <tr>
                             <th scope="col">Structure</th>
@@ -61,42 +91,63 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var s in _structures.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                        @foreach (var s in Filtrees.Skip((_page - 1) * _taille).Take(_taille))
                         {
                             <tr>
-                                <td><strong>@s.Designation</strong></td>
-                                <td>@(s.TypeStructure ?? "—")</td>
-                                <td>@(s.ZoneSante ?? "—")</td>
-                                <td>@string.Join(", ", s.Projets)</td>
-                                <td class="num">@R.Nombre(s.Missions)</td>
-                                <td class="num">@R.Nombre(s.DossiersValides)</td>
-                                <td class="num">@R.Nombre(s.Contrats)</td>
-                                <td class="num">@(s.MontantsValides.Count == 0 ? "—" : string.Join(" + ", s.MontantsValides.Select(m => R.Formater(m.Valeur, m.Monnaie))))</td>
+                                <td data-label="Structure"><strong>@s.Designation</strong></td>
+                                <td data-label="Type">@(s.TypeStructure ?? "—")</td>
+                                <td data-label="Zone de santé">@(s.ZoneSante ?? "—")</td>
+                                <td data-label="Projets">@(s.Projets.Count == 0 ? "—" : string.Join(" ; ", s.Projets))</td>
+                                <td class="num" data-label="Missions">@R.Nombre(s.Missions)</td>
+                                <td class="num" data-label="Dossiers validés">@R.Nombre(s.DossiersValides)</td>
+                                <td class="num" data-label="Contrats">@R.Nombre(s.Contrats)</td>
+                                <td class="num" data-label="Montants validés">@(s.MontantsValides.Count == 0 ? "—" : string.Join(" + ", s.MontantsValides.Select(m => R.Formater(m.Valeur, m.Monnaie))))</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-            @if (_structures.Count == 0)
+            @if (!Filtrees.Any())
             {
-                <p>Aucune structure pour ce choix.</p>
+                <p class="text-center mt-md">Aucune structure ne correspond à ce choix.</p>
             }
-            <PaginationLiens Page="_page" TotalLignes="_structures.Count" />
+            else
+            {
+                <PaginationLiens Page="_page" TotalLignes="Filtrees.Count()" Taille="_taille" />
+            }
             <MiseAJourStatistiques Donnees="_donnees" />
         }
     </div>
 </section>
 
 @code {
+    private string AdresseSansRecherche => Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["q"] = null, ["page"] = null });
+    private IReadOnlyDictionary<string, string?> GarderFiltre => Garder.Valeurs(("q", QQ), ("zone", ZoneQ), ("type", TypeQ), ("taille", TailleQ));
+    private IReadOnlyDictionary<string, string?> GarderRecherche => Garder.Valeurs(("projet", ProjetQ), ("annee", AnneeQ), ("taille", TailleQ));
+
     [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
     [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
-    [SupplyParameterFromQuery(Name = "recherche")] public string? RechercheQ { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+    [SupplyParameterFromQuery(Name = "taille")] public string? TailleQ { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? QQ { get; set; }
+    [SupplyParameterFromQuery(Name = "zone")] public string? ZoneQ { get; set; }
+    [SupplyParameterFromQuery(Name = "type")] public string? TypeQ { get; set; }
 
     private DonneesVitrine? _donnees;
     private FiltreVitrine _filtre = new();
+    private List<int> _annees = [];
     private List<StructureVitrine> _structures = [];
+    private List<string> _types = [];
+    private List<string> _zones = [];
     private int _page = 1;
+    private int _taille = PaginationLiens.TailleParDefaut;
+    // Type et zone réellement appliqués : un choix qui n'existe pas (adresse inventée ou filtre changé) est ignoré
+    private string _type = "";
+    private string _zone = "";
+
+    // Les listes sont calculées une fois par chargement de page
+    private List<StructureVitrine> _filtrees = [];
+    private IEnumerable<StructureVitrine> Filtrees => _filtrees;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -104,8 +155,19 @@
         {
             _donnees = await Vitrine.DonneesAsync();
             _filtre = new FiltreVitrine(string.IsNullOrEmpty(ProjetQ) ? null : ProjetQ, int.TryParse(AnneeQ, out var a) ? a : null);
-            _structures = R.Structures(_donnees, _filtre, RechercheQ);
-            _page = PaginationLiens.Lire(PageQ, _structures.Count);
+            _annees = R.Annees(_donnees);
+            _structures = R.Structures(_donnees, _filtre);
+            _types = _structures.Select(s => s.TypeStructure).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!).Distinct().Order().ToList();
+            _zones = _structures.Select(s => s.ZoneSante).Where(z => !string.IsNullOrWhiteSpace(z)).Select(z => z!).Distinct().Order().ToList();
+            _type = TypeQ != null && _types.Contains(TypeQ) ? TypeQ : "";
+            _zone = ZoneQ != null && _zones.Contains(ZoneQ) ? ZoneQ : "";
+            _filtrees = _structures
+                .Where(s => _type == "" || s.TypeStructure == _type)
+                .Where(s => _zone == "" || s.ZoneSante == _zone)
+                .Where(s => string.IsNullOrWhiteSpace(QQ) || s.Designation.Contains(QQ.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            _taille = PaginationLiens.LireTaille(TailleQ);
+            _page = PaginationLiens.Lire(PageQ, _filtrees.Count, _taille);
         }
         catch (Exception ex)
         {
