@@ -7,6 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Eupfass.Poste.Modules.Administration;
 
 /// <summary>
+/// Le tableau de bord d'Administration (repris de l'accueil Administration de la Suite). Les nombres null sont
+/// inconnus : ils viennent du serveur, qui ne répond pas hors ligne (ou le compte n'a pas la permission).
+/// </summary>
+public sealed record TableauDeBordAdministration(EtatParametrage Parametrage, int? ComptesActifs, int? ComptesBloques,
+    int? PostesEnAttente, int OperationsAEnvoyer, int AgentsActifs);
+
+/// <summary>
 /// Lot 7 : aider l'administrateur à remplir une base vide. La mise en route (ce qui est déjà saisi), la création
 /// des rôles types et les modèles Excel vides du socle.
 /// </summary>
@@ -16,11 +23,25 @@ public sealed class ServiceParametragePoste(BaseLocale db, ClientAdministration 
     /// Compte ce que contient la base. Le socle est compté sur le poste (il est synchronisé) ; les rôles, comptes
     /// et postes sont demandés au serveur : hors ligne (ou sans la permission) ils restent inconnus (null).
     /// </summary>
-    public async Task<EtatParametrage> EtatAsync(CancellationToken ct = default)
+    public async Task<EtatParametrage> EtatAsync(CancellationToken ct = default) => (await TableauDeBordAsync(ct)).Parametrage;
+
+    /// <summary>Les chiffres de l'accueil Administration et l'état de la mise en route, en un seul passage au serveur.</summary>
+    public async Task<TableauDeBordAdministration> TableauDeBordAsync(CancellationToken ct = default)
     {
         var roles = await api.ListerRolesAsync();
         var comptes = await api.ListerComptesAsync();
         var postes = await api.ListerPostesAsync();
+        var etat = await EtatAsync(roles, comptes, postes, ct);
+        return new TableauDeBordAdministration(etat,
+            comptes.Valeur?.Count(c => c.EstActif), comptes.Valeur?.Count(c => c.EstBloque),
+            postes.Valeur?.Count(p => !p.EstAutorise),
+            await db.OperationsEnAttente.CountAsync(ct),
+            await db.Agents.CountAsync(a => !a.EstSupprime && a.EstActif, ct));
+    }
+
+    private async Task<EtatParametrage> EtatAsync(ResultatApi<List<RoleResume>> roles, ResultatApi<List<CompteResume>> comptes,
+        ResultatApi<List<PosteResume>> postes, CancellationToken ct)
+    {
         var gardiens = (await db.Agents.AsNoTracking().Where(a => !a.EstSupprime && a.EstActif).ToListAsync(ct)).Count(ReglesRegistre.EstGardien);
         return new EtatParametrage(
             roles.Valeur?.Count, comptes.Valeur?.Count, postes.Valeur?.Count(p => p.EstAutorise),

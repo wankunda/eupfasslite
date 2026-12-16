@@ -1,0 +1,24 @@
+@*
+    Une carte chiffrée de tableau de bord (comme FassCarteChiffre dans la Suite) : un nombre, ce qu'il compte et,
+    si Lien est donné, la carte est cliquable et ouvre l'écran où l'on traite ces éléments.
+    Ton : "" (normal), "attention" (orange, à faire) ou "alerte" (rouge, en retard ou dépassé). Un zéro reste neutre.
+*@
+@if (Lien is null)
+{
+    <div class="carte-chiffre @Classe"><strong>@(Valeur?.ToString() ?? "?")</strong><span>@Libelle</span></div>
+}
+else
+{
+    <a class="carte-chiffre cliquable @Classe" href="@Lien"><strong>@(Valeur?.ToString() ?? "?")</strong><span>@Libelle</span></a>
+}
+
+@code {
+    /// <summary>null : inconnu (affiché « ? »), par exemple un chiffre du serveur hors ligne.</summary>
+    [Parameter, EditorRequired] public int? Valeur { get; set; }
+    [Parameter, EditorRequired] public string Libelle { get; set; } = "";
+    [Parameter] public string? Lien { get; set; }
+    [Parameter] public string Ton { get; set; } = "";
+
+    // Un compteur à zéro n'attire pas l'œil, même s'il est « en alerte »
+    private string Classe => Valeur is null or 0 || Ton == "" ? "" : Ton;
+}
