@@ -14,6 +14,11 @@ public static class MauiProgram
 
     public static MauiApp CreateMauiApp()
     {
+        // Dates et nombres en français partout (« mercredi 16 décembre 2026 »), quelle que soit la langue de Windows
+        var francais = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = francais;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = francais;
+
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
         builder.Services.AddMauiBlazorWebView();

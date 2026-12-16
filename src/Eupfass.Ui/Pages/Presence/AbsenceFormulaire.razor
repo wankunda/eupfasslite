@@ -1,0 +1,85 @@
+@inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Formulaire « Enregistrer une absence » (ou « Modifier l'absence ») : port d'AbsenceFormulaire de la Suite,
+    affiché dans la fenêtre modale. La RH saisit ; l'absence est approuvée d'office (hors ligne permis).
+    Une « absence non justifiée » (notée à la clôture) se requalifie ici quand le justificatif arrive.
+    La fenêtre se ferme après l'enregistrement ; en cas de refus elle reste ouverte pour corriger.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputSelect HelpText="Agent absent." Label="Agent" Required Placeholder="-- Sélectionner un agent --"
+                     Disabled="@(Absence is not null)" @bind-Value="_idAgent">
+        @foreach (var a in _agents)
+        {
+            <FassSelectOption Value="@((Guid?)a.Id)">@(string.IsNullOrEmpty(a.Fonction) ? a.NomComplet : $"{a.NomComplet} ({a.Fonction})")</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputSelect HelpText="Congé, maladie, maternité, formation, raison familiale… L'absence non justifiée n'est notée que par la clôture de la journée."
+                     Label="Nature" @bind-Value="_type">
+        @foreach (var t in Enum.GetValues<TypeAbsence>().Where(t => t != TypeAbsence.NonJustifiee || Absence?.Type == t))
+        {
+            <FassSelectOption Value="@t">@ReglesRegistre.Libelle(t)</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputText HelpText="Précision sur l'absence." Label="Motif" @bind-Value="_motif" />
+    <FassInputDate Label="Du" @bind-Value="_debut" Clearable="false" />
+    <FassInputDate HelpText="Dernier jour d'absence (inclus)." Label="Au (inclus)" @bind-Value="_fin" Clearable="false" />
+</div>
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">
+        @(Absence is null ? "Enregistrer l'absence (approuvée)" : "Enregistrer")
+    </FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Absence modifiée ; null pour en saisir une nouvelle.</summary>
+    [Parameter] public Absence? Absence { get; set; }
+
+    /// <summary>Appelé après un enregistrement réussi, pour que la page recharge sa liste.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private List<Agent> _agents = [];
+    private Guid? _idAgent;
+    private TypeAbsence _type = TypeAbsence.Conge;
+    private DateTime _debut, _fin;
+    private string? _motif;
+    private bool _occupe;
+
+    // Valeurs de départ lues une seule fois à l'ouverture
+    protected override async Task OnInitializedAsync()
+    {
+        _agents = await Registre.AgentsActifsAsync();
+        if (Absence is not null)
+        {
+            _idAgent = Absence.IdAgent;
+            // Requalifier : on propose « Maladie » au lieu de « non justifiée »
+            _type = Absence.Type == TypeAbsence.NonJustifiee ? TypeAbsence.Maladie : Absence.Type;
+            _debut = Absence.DateDebut.ToDateTime(TimeOnly.MinValue);
+            _fin = Absence.DateFin.ToDateTime(TimeOnly.MinValue);
+            _motif = Absence.Motif;
+        }
+        else
+            _debut = _fin = Registre.Aujourdhui.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var s = new SaisieAbsence(Absence?.Id ?? Guid.CreateVersion7(), _idAgent ?? Guid.Empty, _type,
+            DateOnly.FromDateTime(_debut), DateOnly.FromDateTime(_fin), _motif);
+        _occupe = true;
+        var refus = Absence is null ? await Registre.EnregistrerAbsenceAsync(s) : await Registre.ModifierAbsenceAsync(s);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Absences"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess("Absence enregistrée : elle partira au serveur à la synchronisation.", "Absences");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}
