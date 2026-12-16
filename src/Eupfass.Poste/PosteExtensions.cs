@@ -67,6 +67,7 @@ public static class PosteExtensions
         services.AddScoped<ServiceMissionsPoste>();
         services.AddScoped<ServicePerformancePoste>();
         services.AddScoped<ServicePlaintesPoste>();
+        services.AddScoped<TableauDeBordAchatPoste>();
         services.AddScoped<ServiceEnquetesPoste>();
         services.AddScoped<Eupfass.Poste.Modules.Presence.ServicePresencePoste>();
         services.AddScoped<Eupfass.Poste.Modules.Presence.ServiceRegistrePoste>();

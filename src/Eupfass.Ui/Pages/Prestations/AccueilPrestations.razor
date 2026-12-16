@@ -1,8 +1,97 @@
 @page "/prestations"
+@inject TableauDeBordAchatPoste Tableau
+@inject SessionPoste Session
+
+@*
+    Tableau de bord du module Achat de prestations : les chiffres des accueils de la Suite (Vérification,
+    Validation, Missions, Suivi de contrats, Registres) réunis sur une page. Chaque groupe n'apparaît qu'avec
+    la permission correspondante ; chaque carte ouvre l'écran où l'on traite ces éléments. Calculé sur le
+    poste : hors ligne, les chiffres sont ceux de la dernière synchronisation.
+*@
 
 <h1>Achat de prestations</h1>
-<p>
-    Un seul module pour tout le cycle avec les structures sanitaires : le contrat, les factures (vérification,
-    validation, paiement), les missions de vérification sur le terrain, les enquêtes auprès des patients et
-    les plaintes reçues par le site.
-</p>
+<p class="discret">@Tableau.Aujourdhui.ToString("dddd d MMMM yyyy") · contrats, factures, missions, enquêtes et plaintes</p>
+
+@if (_t is null)
+{
+    <p class="discret">Calcul en cours…</p>
+}
+else
+{
+    @if (A(CatalogueDroits.Achat.DeciderDossier) || A(CatalogueDroits.Achat.AffecterFacture))
+    {
+        <h2 class="groupe-chiffres">Vérification</h2>
+        <div class="cartes">
+            @if (A(CatalogueDroits.Achat.DeciderDossier))
+            {
+                <CarteChiffre Valeur="_t.MesFactures" Libelle="facture(s) à vérifier (les miennes)" Lien="prestations/verification" Ton="attention" />
+                <CarteChiffre Valeur="_t.MesDossiersAVerifier" Libelle="dossier(s) encore à décider" Lien="prestations/verification" />
+            }
+            @if (A(CatalogueDroits.Achat.AffecterFacture))
+            {
+                <CarteChiffre Valeur="_t.FacturesAAffecter" Libelle="facture(s) à affecter" Lien="prestations/verification/affectation" Ton="attention" />
+                <CarteChiffre Valeur="_t.FacturesEnVerification" Libelle="facture(s) en vérification" Lien="prestations/verification/affectation" />
+            }
+            <CarteChiffre Valeur="_t.DossiersAjournes" Libelle="dossier(s) ajourné(s)" />
+        </div>
+    }
+
+    @if (A(CatalogueDroits.Achat.ConsulterFactures) || A(CatalogueDroits.Achat.ValiderFacture) || A(CatalogueDroits.Achat.PayerFacture))
+    {
+        <h2 class="groupe-chiffres">Validation et paiement</h2>
+        <div class="cartes">
+            <CarteChiffre Valeur="_t.FacturesAValider" Libelle="facture(s) vérifiée(s), à valider" Lien="prestations/validation" Ton="@(A(CatalogueDroits.Achat.ValiderFacture) ? "attention" : "")" />
+            <CarteChiffre Valeur="_t.FacturesAPayer" Libelle="facture(s) validée(s), à payer" Lien="prestations/validation" Ton="@(A(CatalogueDroits.Achat.PayerFacture) ? "attention" : "")" />
+            <CarteChiffre Valeur="_t.FacturesPayeesCeMois" Libelle="facture(s) payée(s) ce mois" Lien="prestations/validation" />
+        </div>
+    }
+
+    @if (A(CatalogueDroits.Achat.GererMissions) || A(CatalogueDroits.Achat.ApprouverMission))
+    {
+        <h2 class="groupe-chiffres">Missions de vérification</h2>
+        <div class="cartes">
+            <CarteChiffre Valeur="_t.MissionsAApprouver" Libelle="mission(s) à approuver" Lien="prestations/missions" Ton="@(A(CatalogueDroits.Achat.ApprouverMission) ? "attention" : "")" />
+            <CarteChiffre Valeur="_t.MissionsEnCours" Libelle="mission(s) en cours" Lien="prestations/missions" />
+            <CarteChiffre Valeur="_t.MissionsAVenir" Libelle="approuvée(s) à venir" Lien="prestations/missions" />
+            <CarteChiffre Valeur="_t.ComptesRendusEnRetard" Libelle="compte(s) rendu(s) en retard" Lien="prestations/missions" Ton="alerte" />
+        </div>
+    }
+
+    @if (A(CatalogueDroits.Achat.ConsulterContrats))
+    {
+        <h2 class="groupe-chiffres">Suivi de contrats</h2>
+        <div class="cartes">
+            <CarteChiffre Valeur="_t.ContratsEnCours" Libelle="contrat(s) en cours" Lien="prestations/contrats" />
+            <CarteChiffre Valeur="_t.ContratsFinProche" Libelle="fin(s) proche(s)" Lien="prestations/contrats" Ton="attention" />
+            <CarteChiffre Valeur="_t.ContratsAuSeuil" Libelle="contrat(s) payé(s) à 80 % ou plus" Lien="prestations/contrats" Ton="attention" />
+            <CarteChiffre Valeur="_t.ContratsDepasses" Libelle="contrat(s) dépassé(s)" Lien="prestations/contrats" Ton="alerte" />
+            <CarteChiffre Valeur="_t.MensualitesImpayees" Libelle="mensualité(s) échue(s) non payée(s)" Lien="prestations/contrats" Ton="attention" />
+            <CarteChiffre Valeur="_t.MensualitesAEvaluer" Libelle="période(s) de performance à confirmer" Lien="prestations/indicateurs" Ton="attention" />
+        </div>
+    }
+
+    @if (A(CatalogueDroits.Achat.GererEnquetes) || A(CatalogueDroits.Achat.SaisirFichesEnquete) || A(CatalogueDroits.Achat.TraiterPlainte))
+    {
+        <h2 class="groupe-chiffres">Enquêtes et plaintes</h2>
+        <div class="cartes">
+            @if (A(CatalogueDroits.Achat.GererEnquetes) || A(CatalogueDroits.Achat.SaisirFichesEnquete))
+            {
+                <CarteChiffre Valeur="_t.EchantillonsEnCours" Libelle="échantillon(s) d'enquête en cours" Lien="prestations/enquetes" />
+                <CarteChiffre Valeur="_t.FichesASaisir" Libelle="fiche(s) d'enquête à saisir" Lien="prestations/enquetes" Ton="attention" />
+            }
+            @if (A(CatalogueDroits.Achat.TraiterPlainte))
+            {
+                <CarteChiffre Valeur="_t.PlaintesOuvertes" Libelle="plainte(s) en cours" Lien="prestations/plaintes" />
+                <CarteChiffre Valeur="_t.PlaintesHorsDelai" Libelle="plainte(s) hors délai (15 jours)" Lien="prestations/plaintes" Ton="alerte" />
+            }
+        </div>
+    }
+}
+
+@code {
+    private TableauDeBordAchat? _t;
+
+    protected override async Task OnInitializedAsync() => _t = await Tableau.CalculerAsync();
+
+    private bool A(string permission) => Session.APermission(permission);
+}

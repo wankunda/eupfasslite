@@ -52,5 +52,12 @@
 .contenu ::deep .carte-chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
 .contenu ::deep .carte-chiffre strong { display: block; font-size: 1.8em; color: var(--accent-color); }
 .contenu ::deep .carte-chiffre span { color: var(--text-muted); font-size: 0.9em; }
+.contenu ::deep a.carte-chiffre { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.contenu ::deep a.carte-chiffre:hover { border-color: var(--accent-color); transform: translateY(-1px); }
+.contenu ::deep .carte-chiffre.attention { border-left: 4px solid var(--warning-color); }
+.contenu ::deep .carte-chiffre.attention strong { color: var(--warning-color); }
+.contenu ::deep .carte-chiffre.alerte { border-left: 4px solid var(--danger-color); }
+.contenu ::deep .carte-chiffre.alerte strong { color: var(--danger-color); }
+.contenu ::deep h2.groupe-chiffres { font-size: 1em; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin: 20px 0 0; }
 .contenu ::deep td button { padding: 4px 10px; font-size: 0.88em; }
 .contenu ::deep td .actions { gap: 6px; }

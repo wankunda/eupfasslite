@@ -13,16 +13,24 @@
 
 @if (_lignes is not null)
 {
+    @* Les chiffres de l'accueil Présence de la Suite ; chaque carte ouvre l'écran où l'on agit *@
+    <h2 class="groupe-chiffres">Aujourd'hui</h2>
     <div class="cartes">
-        <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.Present)</strong><span>présents</span></div>
-        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos)</strong><span>pas encore arrivés</span></div>
-        <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.EnSortie)</strong><span>en sortie</span></div>
-        <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.Parti)</strong><span>partis</span></div>
-        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.DansAbsentsDuJour)</strong><span>absents ou en mission</span></div>
-        <div class="carte-chiffre"><strong>@_aDecider</strong><span>absences à décider</span></div>
-        <div class="carte-chiffre"><strong>@_incompletes</strong><span>journées passées sans départ</span></div>
-        <div class="carte-chiffre"><strong>@_aArbitrer</strong><span>journées à arbitrer</span></div>
-        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.DeGarde == true)</strong><span>gardiens de garde</span></div>
+        <CarteChiffre Valeur="@(Compter(EtatJourAgent.Present) + Compter(EtatJourAgent.EnSortie))" Libelle="au bureau ou en sortie" Lien="presence/jour" />
+        <CarteChiffre Valeur="@Compter(EtatJourAgent.Present)" Libelle="physiquement au bureau" Lien="presence/jour" />
+        <CarteChiffre Valeur="@Compter(EtatJourAgent.EnSortie)" Libelle="en sortie" Lien="presence/sorties" />
+        <CarteChiffre Valeur="@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos)" Libelle="pas encore arrivés" Lien="presence/jour" Ton="attention" />
+        <CarteChiffre Valeur="@Compter(EtatJourAgent.Parti)" Libelle="partis pour la journée" Lien="presence/jour" />
+        <CarteChiffre Valeur="@_lignes.Count(l => l.DansAbsentsDuJour)" Libelle="absents ou en mission" Lien="presence/absences" />
+        <CarteChiffre Valeur="@_lignes.Count(l => l.DeGarde == true)" Libelle="gardien(s) de garde" Lien="presence/planning" />
+        <CarteChiffre Valeur="@_visiteurs" Libelle="visiteur(s) encore présent(s)" Lien="presence/visites" />
+    </div>
+
+    <h2 class="groupe-chiffres">À traiter</h2>
+    <div class="cartes">
+        <CarteChiffre Valeur="@_aDecider" Libelle="absence(s) à décider" Lien="presence/absences" Ton="attention" />
+        <CarteChiffre Valeur="@_aArbitrer" Libelle="journée(s) de moins de 8 h à arbitrer" Lien="presence/arbitrage" Ton="attention" />
+        <CarteChiffre Valeur="@_incompletes" Libelle="journée(s) passée(s) sans départ" Lien="presence/pointages" Ton="alerte" />
     </div>
 
     <div class="actions">
@@ -38,6 +46,7 @@
     private int _incompletes;
     private int _aDecider;
     private int _aArbitrer;
+    private int _visiteurs;
 
     protected override async Task OnInitializedAsync()
     {
@@ -45,6 +54,7 @@
         _incompletes = (await Presence.JourneesIncompletesAsync()).Count;
         _aDecider = await Registre.AbsencesADeciderAsync();
         _aArbitrer = (await Gardes.JourneesAArbitrerAsync()).Count;
+        _visiteurs = (await Registre.VisitesAsync(Presence.Aujourdhui, Presence.Aujourdhui)).Count(v => v.Visite.Depart is null);
     }
 
     private int Compter(EtatJourAgent etat) => _lignes!.Count(l => l.Etat == etat);

@@ -8,6 +8,21 @@
     hors ligne : elles partent au serveur à la prochaine synchronisation.
 </p>
 
+@if (_tableau is not null)
+{
+    @* Les chiffres de l'accueil Administration ; « ? » = le serveur n'a pas répondu (hors ligne ou sans droit) *@
+    <div class="cartes">
+        <CarteChiffre Valeur="_tableau.ComptesActifs" Libelle="compte(s) actif(s)" Lien="administration/comptes" />
+        <CarteChiffre Valeur="_tableau.ComptesBloques" Libelle="compte(s) bloqué(s) (mots de passe erronés)" Lien="administration/comptes" Ton="alerte" />
+        <CarteChiffre Valeur="_tableau.PostesEnAttente" Libelle="poste(s) à autoriser" Lien="administration/postes" Ton="attention" />
+        <CarteChiffre Valeur="_tableau.Parametrage.Roles" Libelle="rôle(s)" Lien="administration/roles" />
+        <CarteChiffre Valeur="_tableau.AgentsActifs" Libelle="agent(s) actif(s)" Lien="administration/agents" />
+        <CarteChiffre Valeur="_tableau.Parametrage.Structures" Libelle="structure(s)" Lien="administration/structures" />
+        <CarteChiffre Valeur="_tableau.Parametrage.Contrats" Libelle="contrat(s)" Lien="administration/contrats" />
+        <CarteChiffre Valeur="_tableau.OperationsAEnvoyer" Libelle="saisie(s) de ce poste pas encore envoyée(s)" Lien="synchronisation" Ton="attention" />
+    </div>
+}
+
 @*
     Mise en route (lot 7) : la Lite démarre vide. Cette liste dit ce qui est déjà saisi, dans l'ordre où il faut
     le faire (les structures citent les projets et zones, les agents les succursales, les tarifs les contrats).
@@ -48,8 +63,12 @@
 }
 
 @code {
+    private TableauDeBordAdministration? _tableau;
     private List<EtapeMiseEnRoute>? _etapes;
 
     protected override async Task OnInitializedAsync()
-        => _etapes = ReglesMiseEnRoute.Etapes(await Parametrage.EtatAsync());
+    {
+        _tableau = await Parametrage.TableauDeBordAsync();
+        _etapes = ReglesMiseEnRoute.Etapes(_tableau.Parametrage);
+    }
 }
