@@ -1,51 +1,63 @@
 @page "/"
 @inject ServiceVitrine Vitrine
 @inject ILogger<Home> Logger
+@inject IWebHostEnvironment Env
 
 @*
-    Page d'accueil (reprise de la Suite), sans le bloc des offres (elles disparaissent de Lite).
-    Le bandeau « Notre impact » lit les chiffres publiés (historique + calcul Lite) ; il est caché tant qu'il n'y a rien.
+    Page d'accueil, reprise telle quelle du site de la Suite. Différences Lite : pas de bloc des offres d'emploi
+    (elles disparaissent de Lite) ; le 2e bouton du bas mène aux plaintes.
+    Les chiffres viennent de ServiceVitrine (historique importé + calcul Lite).
 *@
 
 <PageTitle>Accueil - FASS KORLS</PageTitle>
 <HeadContent>
-    <meta name="description" content="FASS KORLS : chaque dollar confié arrive jusqu'au patient. Vérification, contractualisation et paiement des services de santé au Kasaï Oriental, Lomami et Sankuru." />
+    <meta name="description" content="FASS KORLS : chaque dollar confié arrive jusqu'au patient. Vérification, contractualisation et paiement des services de santé au Kasaï Oriental, Lomami et Sankuru, pour l'Union européenne, la Banque mondiale et l'UNICEF." />
 </HeadContent>
 
+@* 1. Accroche : la promesse, deux boutons et, si le fichier existe, la photo principale *@
 <section class="site-hero">
     <div class="site-container">
-        <div class="site-hero-split">
+        <div class="site-hero-body site-hero-split fade-in">
             <div>
                 <p class="site-eyebrow">Fonds d'Achat des Services de Santé · RDC</p>
                 <h1 class="site-hero-title">Chaque dollar confié arrive <em>jusqu'au patient</em>.</h1>
                 <p class="site-hero-lead">
                     Nous vérifions, contractualisons et payons les services de santé au Kasaï Oriental,
-                    au Lomami et au Sankuru, pour le compte du Ministère de la Santé et du Ministère des Finances à travers ses partenaires
-                    (l'Union européenne, la Banque mondiale, l'UNICEF et les autres).
+                    au Lomami et au Sankuru, pour le compte du Ministère de la Santé et du Ministère des Finances à travers ses partenaires (l'Union européenne, la Banque mondiale, l'UNICEF et les autres).
                 </p>
                 <div class="site-hero-actions">
-                    <a class="btn btn-or" href="contact">Devenir partenaire →</a>
-                    <a class="btn btn-contour" href="plaintes">Déposer une plainte</a>
+                    <FassButton Variant="ButtonVariant.Warning" Size="ButtonSize.Medium" Href="contact">
+                        Devenir partenaire
+                        <Icon IconName="@Icons.Material.Filled.ArrowForward" Size="Icon.IconSize.Small" />
+                    </FassButton>
+                    <FassButton Variant="ButtonVariant.White" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Medium" Href="experiences">
+                        Voir nos résultats
+                    </FassButton>
                 </div>
             </div>
-            <img class="site-hero-photo" src="images/accueil/principale.jpg" alt="L'équipe du FASS KORLS" width="1400" height="1118" />
+            @if (_photoPrincipale)
+            {
+                <img class="site-hero-photo" src="images/accueil/principale.jpg" alt="L'équipe du FASS KORLS" width="1400" height="1118" />
+            }
         </div>
     </div>
 </section>
 
+@* 2. Bailleurs : la preuve de confiance, dès le haut de la page *@
 <section class="site-trust" aria-label="Bailleurs et partenaires">
     <div class="site-container site-trust-inner">
         <p class="site-trust-label">Ils nous confient leurs fonds</p>
         <div class="site-trust-logos">
-            <img src="images/UE.jpg" alt="Union Européenne" />
-            <img src="images/bm.jpg" alt="Banque mondiale" />
-            <img src="images/unicef.png" alt="UNICEF" />
-            <img src="images/malteser.png" alt="Malteser International" />
-            <img src="images/save.png" alt="Save the Children" />
+            <div class="site-logo"><img src="images/UE.jpg" alt="Union Européenne" /></div>
+            <div class="site-logo"><img src="images/bm.jpg" alt="Banque mondiale" /></div>
+            <div class="site-logo"><img src="images/unicef.png" alt="UNICEF" /></div>
+            <div class="site-logo"><img src="images/malteser.png" alt="Malteser International" /></div>
+            <div class="site-logo"><img src="images/save.png" alt="Save the Children" /></div>
         </div>
     </div>
 </section>
 
+@* 3. La promesse, en grand *@
 <section class="site-promise">
     <div class="site-container">
         <p class="site-promise-number">100 %</p>
@@ -54,9 +66,10 @@
     </div>
 </section>
 
+@* 4. Chiffres d'impact (statistiques publiques). Masqué tant que rien n'est publié. *@
 @if (_chiffres is { Missions: > 0 } or { Contrats: > 0 } or { Projets: > 0 })
 {
-    <section class="site-section">
+    <section class="site-section site-section-alt">
         <div class="site-container">
             <header class="site-section-head">
                 <p class="site-eyebrow">Notre impact</p>
@@ -64,12 +77,12 @@
             </header>
             <div class="site-grid site-grid-4">
                 <a class="site-card" href="activites/verification">
-                    <span class="site-chiffre">@R.Nombre(_chiffres.DossiersVerifies)</span>
+                    <span class="site-number site-number-xl">@R.Nombre(_chiffres.DossiersVerifies)</span>
                     <h3>Dossiers vérifiés</h3>
                     <p>Dont @R.Nombre(_chiffres.DossiersValides) validés, en @R.Nombre(_chiffres.Missions) missions de vérification.</p>
                 </a>
                 <a class="site-card" href="activites/contractualisation">
-                    <span class="site-chiffre">@R.Nombre(_chiffres.Contrats)</span>
+                    <span class="site-number site-number-xl">@R.Nombre(_chiffres.Contrats)</span>
                     <h3>Contrats signés</h3>
                     <p>Avec @R.Nombre(_chiffres.Structures) structures de santé.</p>
                 </a>
@@ -77,13 +90,13 @@
                 {
                     <a class="site-card" href="activites/paiement">
                         @* Une somme par monnaie : on n'additionne jamais des francs et des dollars *@
-                        <span class="site-chiffre">@string.Join(" + ", _montants.Select(m => R.Formater(m.Valeur, m.Monnaie)))</span>
+                        <span class="site-number site-number-xl">@string.Join(" + ", _montants.Select(m => R.Formater(m.Valeur, m.Monnaie)))</span>
                         <h3>Payés aux structures</h3>
                         <p>Montants validés après vérification.</p>
                     </a>
                 }
                 <a class="site-card" href="experiences">
-                    <span class="site-chiffre">@R.Nombre(_chiffres.Projets)</span>
+                    <span class="site-number site-number-xl">@R.Nombre(_chiffres.Projets)</span>
                     <h3>Projets gérés</h3>
                     <p>Programmes financés par nos partenaires.</p>
                 </a>
@@ -93,12 +106,16 @@
     </section>
 }
 
-<section class="site-section site-section-alt">
+@* 5. Mission en trois gestes (les objectifs détaillés sont sur la page Vision) *@
+<section class="site-section">
     <div class="site-container">
         <header class="site-section-head">
             <p class="site-eyebrow">Qui sommes-nous</p>
             <h2>Une mission, trois gestes</h2>
-            <p>Le FASS KORLS gère les financements destinés à rendre les services sociaux accessibles aux populations vulnérables, selon les critères de l'État congolais et des bailleurs. <a href="vision">Lire notre vision complète →</a></p>
+            <p>
+                Le FASS KORLS gère les financements destinés à rendre les services sociaux accessibles aux populations vulnérables,
+                selon les critères de l'État congolais et des bailleurs. <a href="vision">Lire notre vision complète <Icon IconName="@Icons.Material.Filled.ArrowForward" Size="Icon.IconSize.ExtraSmall" /></a>
+            </p>
         </header>
         <div class="site-grid">
             <div class="site-card">
@@ -120,7 +137,37 @@
     </div>
 </section>
 
-<section class="site-section">
+@* Expériences : les trois derniers projets publiés (même source que la page Expériences). Masqué s'il n'y en a pas. *@
+@if (_derniersProjets.Count > 0)
+{
+    <section class="site-section site-section-alt">
+        <div class="site-container">
+            <header class="site-section-head">
+                <p class="site-eyebrow">Nos expériences</p>
+                <h2>Les projets que nous gérons</h2>
+                <p>Les trois derniers projets confiés au FASS KORLS par nos partenaires.</p>
+            </header>
+            <div class="site-grid">
+                @foreach (var projet in _derniersProjets)
+                {
+                    <a class="site-card site-projet" href="experiences/@projet.Code">
+                        <span class="site-step">@(projet.Bailleur ?? "Projet")</span>
+                        <h3>@projet.Designation</h3>
+                        <p class="site-projet-periode">@R.Periode(projet.DateDebut, projet.DateFin)</p>
+                        <dl class="site-projet-chiffres">
+                            <div><dt>Budget</dt><dd>@R.Formater(projet.Budget, projet.BudgetTexte, projet.Monnaie)</dd></div>
+                            <div><dt>Exécution</dt><dd>@R.Formater(projet.Execution, projet.ExecutionTexte, projet.Monnaie)</dd></div>
+                        </dl>
+                    </a>
+                }
+            </div>
+            <p class="mt-md"><a href="experiences">Voir tous nos projets <Icon IconName="@Icons.Material.Filled.ArrowForward" Size="Icon.IconSize.ExtraSmall" /></a></p>
+        </div>
+    </section>
+}
+
+@* 6. Présence : carte des provinces et liste des trois bureaux *@
+<section class="site-section site-section-alt">
     <div class="site-container">
         <div class="site-split">
             <div>
@@ -134,7 +181,7 @@
                     <li><strong>Lomami</strong><span>Bureau à Kabinda</span></li>
                     <li><strong>Sankuru</strong><span>Bureau à Lusambo</span></li>
                 </ul>
-                <p class="mt-md"><a href="contact">Voir les adresses et nous contacter →</a></p>
+                <p class="mt-md"><a href="contact">Voir les adresses et nous contacter <Icon IconName="@Icons.Material.Filled.ArrowForward" Size="Icon.IconSize.ExtraSmall" /></a></p>
             </div>
             <figure class="site-carte">
                 <img src="images/accueil/carte-provinces.jpg" alt="Carte de la RDC mettant en évidence le Sankuru, le Lomami et le Kasaï Oriental" width="641" height="536" loading="lazy" />
@@ -144,12 +191,19 @@
     </div>
 </section>
 
+@* 7. Appel final aux bailleurs et partenaires *@
 <section class="site-cta">
     <div class="site-container">
         <h2>Vous financez des services de santé en RDC ?</h2>
         <p>Bailleur, ONG ou institution : parlons de la façon dont le FASS KORLS peut gérer vos fonds, de la vérification jusqu'au paiement.</p>
         <div class="site-hero-actions">
-            <a class="btn btn-or" href="contact">Devenir partenaire →</a>
+            <FassButton Variant="ButtonVariant.Warning" Size="ButtonSize.Medium" Href="contact">
+                Devenir partenaire
+                <Icon IconName="@Icons.Material.Filled.ArrowForward" Size="Icon.IconSize.Small" />
+            </FassButton>
+            <FassButton Variant="ButtonVariant.White" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Medium" Href="plaintes">
+                Déposer une plainte
+            </FassButton>
         </div>
     </div>
 </section>
@@ -158,19 +212,28 @@
     private DonneesVitrine? _donnees;
     private ChiffresCles? _chiffres;
     private List<Montant> _montants = [];
+    private List<ProjetVitrine> _derniersProjets = [];
+    // La photo principale s'affiche seulement si le fichier wwwroot/images/accueil/principale.jpg existe
+    private bool _photoPrincipale;
 
     protected override async Task OnInitializedAsync()
     {
+        _photoPrincipale = File.Exists(Path.Combine(Env.WebRootPath ?? string.Empty, "images", "accueil", "principale.jpg"));
         try
         {
             _donnees = await Vitrine.DonneesAsync();
             _chiffres = R.Chiffres(_donnees);
             _montants = _donnees.Paiements.GroupBy(p => p.Monnaie)
                 .Select(g => new Montant(g.Key, g.Sum(p => p.MontantValide))).OrderBy(m => m.Monnaie).ToList();
+            // Les trois projets les plus récents (date de début, sinon date de fin), comme dans la Suite
+            _derniersProjets = _donnees.Projets
+                .OrderByDescending(p => p.DateDebut ?? p.DateFin ?? DateOnly.MinValue)
+                .Take(3)
+                .ToList();
         }
         catch (Exception ex)
         {
-            // L'accueil s'affiche quand même, sans le bandeau des chiffres
+            // L'accueil s'affiche quand même, sans les chiffres ni les projets
             Logger.LogError(ex, "Lecture des chiffres de l'accueil impossible");
         }
     }

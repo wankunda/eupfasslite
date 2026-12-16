@@ -13,6 +13,7 @@ using Eupfass.Poste.Session;
 using Eupfass.Poste.Synchro;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Eupfass.Poste;
 
@@ -21,17 +22,27 @@ public static class PosteExtensions
 {
     /// <param name="cleBase">La clé qui chiffre la base locale (SQLCipher). Tirée au hasard une seule fois
     /// et rangée dans le coffre de Windows par l'application (voir MauiProgram.cs), jamais dans le code.</param>
-    public static IServiceCollection AddEupfassPoste(this IServiceCollection services, string cheminBase, string cleBase, Uri adresseServeur)
+    /// <param name="cheminParametres">Le fichier parametres.json du poste (adresse du serveur, « Se souvenir de moi »).</param>
+    /// <param name="adresseParDefaut">L'adresse du serveur tant que personne n'en a saisi une autre sur l'écran de connexion.</param>
+    public static IServiceCollection AddEupfassPoste(this IServiceCollection services, string cheminBase, string cleBase,
+        string cheminParametres, string adresseParDefaut)
     {
         var chaine = ChaineConnexionChiffree(cheminBase, cleBase);
         services.AddDbContext<BaseLocale>(options => options.UseSqlite(chaine));
-        services.AddHttpClient<ClientSynchro>(http => http.BaseAddress = adresseServeur);
-        services.AddHttpClient<ClientAdministration>(http => http.BaseAddress = adresseServeur);
-        services.AddHttpClient<ClientConnexion>(http =>
+        services.AddSingleton(new StockageParametresLocaux(cheminParametres, adresseParDefaut));
+
+        // L'adresse est relue à chaque création d'un client : une adresse enregistrée sur l'écran de connexion
+        // sert tout de suite, sans redémarrer. ConnexionChiffreeHandler refuse un « http:// » qui n'est pas local.
+        services.AddTransient<ConnexionChiffreeHandler>();
+        services.AddHttpClient<ClientSynchro>((sp, http) => http.BaseAddress = sp.GetRequiredService<StockageParametresLocaux>().Adresse())
+            .AddHttpMessageHandler<ConnexionChiffreeHandler>();
+        services.AddHttpClient<ClientAdministration>((sp, http) => http.BaseAddress = sp.GetRequiredService<StockageParametresLocaux>().Adresse())
+            .AddHttpMessageHandler<ConnexionChiffreeHandler>();
+        services.AddHttpClient<ClientConnexion>((sp, http) =>
         {
-            http.BaseAddress = adresseServeur;
+            http.BaseAddress = sp.GetRequiredService<StockageParametresLocaux>().Adresse();
             http.Timeout = TimeSpan.FromSeconds(15); // ne pas faire attendre l'écran de connexion trop longtemps
-        });
+        }).AddHttpMessageHandler<ConnexionChiffreeHandler>();
         return services.AddEupfassPosteSansBase();
     }
 
@@ -50,6 +61,8 @@ public static class PosteExtensions
     public static IServiceCollection AddEupfassPosteSansBase(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        // Réglages du poste : en mémoire seulement si AddEupfassPoste ne les a pas déjà branchés sur un fichier (tests)
+        services.TryAddSingleton(new StockageParametresLocaux(null, "https://localhost:7093/"));
 
         // Connexion : une seule session et un seul badge pour toute l'application
         services.AddSingleton<SessionPoste>();

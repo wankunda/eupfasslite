@@ -9,7 +9,7 @@
 
 <section class="site-page-head">
     <div class="site-container site-narrow">
-        <a class="site-back" href="activites">← Retour aux activités</a>
+        <a class="site-back" href="activites"><Icon IconName="@Icons.Material.Filled.ArrowBack" Size="Icon.IconSize.ExtraSmall" /> Retour aux activités</a>
         <p class="site-eyebrow">Contractualisation</p>
         <h1>Le système de contrat</h1>
         <p>La logique d'exécution de la subvention UE.</p>
@@ -33,7 +33,7 @@
             <h2>Types de contrats</h2>
         </div>
 
-        <div class="site-grid site-grid-2">
+        <div class="site-grid site-grid-2 mb-lg">
             <div class="site-card">
                 <span class="site-number">01</span>
                 <h3>Contrat des CS &amp; CSMU (PMA)</h3>
@@ -63,7 +63,7 @@
         <div class="site-grid site-grid-2">
             <div class="site-card">
                 <h3>Zones de santé (Lomami)</h3>
-                <ul class="site-checklist">
+                <ul class="site-checklist mt-md">
                     <li>Kabinda</li>
                     <li>Makota</li>
                     <li>Ngandajika</li>
@@ -72,7 +72,7 @@
             </div>
             <div class="site-card">
                 <h3>Zones de santé (Kasaï Oriental)</h3>
-                <ul class="site-checklist">
+                <ul class="site-checklist mt-md">
                     <li>Kasansa</li>
                     <li>Miabi</li>
                     <li>Tshilenge</li>
@@ -83,7 +83,7 @@
     </div>
 </section>
 
-@* ------------------------------------------------------------------ chiffres (historique + calcul Lite) *@
+@* ------------------------------------------------------------------ chiffres (statistiques publiques) *@
 @if (_donnees is { Contrats.Count: > 0 })
 {
     <section class="site-section site-section-alt" id="chiffres">
@@ -93,19 +93,28 @@
                 <h2>Contrats signés avec les structures</h2>
                 <p>Nombre de contrats signés par projet et leur valeur totale.</p>
             </header>
+
             <FiltreStatistiques Projets="_donnees.Projets" Annees="R.Annees(_donnees)" Filtre="_filtre" Ancre="chiffres" />
-            <div class="site-table-zone">
-                <table class="site-table">
-                    <caption class="sr-only">Contrats signés et valeur totale, par projet</caption>
-                    <thead><tr><th scope="col">Projet</th><th scope="col" class="num">Contrats signés</th><th scope="col" class="num">Structures</th><th scope="col" class="num">Valeur totale</th></tr></thead>
+
+            <div class="glass-table-container">
+                <table class="glass-table">
+<caption class="sr-only">Contrats signés et valeur totale, par projet</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Projet</th>
+                            <th scope="col" class="num">Contrats signés</th>
+                            <th scope="col" class="num">Structures</th>
+                            <th scope="col" class="num">Valeur totale</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         @foreach (var c in _contrats)
                         {
                             <tr>
-                                <td><strong>@c.Projet</strong></td>
-                                <td class="num">@R.Nombre(c.Contrats)</td>
-                                <td class="num">@R.Nombre(c.Structures)</td>
-                                <td class="num">@R.Formater(c.Valeur, c.Monnaie)</td>
+                                <td data-label="Projet"><strong>@c.Projet</strong></td>
+                                <td class="num" data-label="Contrats signés">@R.Nombre(c.Contrats)</td>
+                                <td class="num" data-label="Structures">@R.Nombre(c.Structures)</td>
+                                <td class="num" data-label="Valeur totale">@R.Formater(c.Valeur, c.Monnaie)</td>
                             </tr>
                         }
                     </tbody>
@@ -113,7 +122,7 @@
             </div>
             @if (_contrats.Count == 0)
             {
-                <p>Aucun contrat pour ce choix.</p>
+                <p class="text-center mt-md">Aucun contrat pour ce choix.</p>
             }
             <MiseAJourStatistiques Donnees="_donnees" />
         </div>

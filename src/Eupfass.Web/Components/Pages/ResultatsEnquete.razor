@@ -8,7 +8,7 @@
     <meta name="description" content="Résultats de l'enquête communautaire du FASS KORLS : ce que disent les patients des services de santé, sans aucune donnée personnelle." />
 </HeadContent>
 
-@* Seulement des comptages d'échantillons clôturés, publiés depuis le poste (Enquêtes > Résultats).
+@* Mise en page reprise du site de la Suite. Seulement des comptages d'échantillons clôturés, publiés depuis le poste (Enquêtes > Résultats).
    Jamais de nom, d'adresse, de téléphone ni de texte libre. *@
 
 <section class="site-page-head">
@@ -20,48 +20,57 @@
 </section>
 
 <section class="site-section">
-    <div class="site-container site-narrow">
+    <div class="site-container">
         @if (_erreur)
         {
             <div class="alert alert-warning" role="alert">Les résultats ne sont pas disponibles pour le moment. Réessayez dans quelques minutes.</div>
         }
         else if (_enquetes.Count == 0)
         {
-            <div class="site-vide"><strong>Aucun résultat publié pour le moment</strong>Les résultats sont publiés une fois l'enquête clôturée et assez de réponses recueillies pour protéger l'anonymat des patients.</div>
+            <div class="site-card">
+                <h2 class="h5">Aucun résultat publié pour le moment</h2>
+                <p>Les résultats sont publiés une fois l'enquête clôturée et assez de réponses recueillies pour protéger l'anonymat des patients.</p>
+            </div>
         }
         else
         {
             @foreach (var e in _enquetes)
             {
-                <article class="site-enquete">
-                    <h2>@e.Questionnaire.Intitule</h2>
-                    <p class="site-maj">
-                        @e.NbFiches patients interrogés dans @e.NbEchantillons structure(s) ·
+                <article class="site-card mt-lg">
+                    <h2 class="h4">@e.Questionnaire.Intitule</h2>
+                    <p class="text-muted">
+                        @e.NbFiches patients ont répondu · @e.NbEchantillons échantillons clôturés ·
                         @e.ParSexe[0].Nombre hommes, @e.ParSexe[1].Nombre femmes
                         @if (e.Questionnaire.DatePublicationResultats is { } d) { <span> · publié le @d.ToLocalTime().ToString("dd/MM/yyyy")</span> }
                     </p>
+
                     @foreach (var q in e.Questions.Where(q => q.Question.Type != TypeQuestion.TexteLibre && q.Question.Type != TypeQuestion.Date))
                     {
-                        <h3>@q.Question.Libelle</h3>
-                        @if (q.Repartition.Count > 0)
-                        {
-                            <div class="site-weights">
+                        <div class="mt-md">
+                            <h3 class="h6">@q.Question.Libelle</h3>
+                            @if (q.Repartition.Count > 0)
+                            {
+                                var total = Math.Max(1, q.Repartition.Sum(c => c.Nombre));
                                 @foreach (var c in q.Repartition)
                                 {
-                                    var pourcent = q.NbReponses == 0 ? 0 : Math.Round(100m * c.Nombre / q.NbReponses);
-                                    <div class="site-weight">
-                                        <strong>@pourcent %</strong><span>@c.Libelle (@c.Nombre)</span>
-                                        <div class="site-weight-bar" style="--w: @(pourcent.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                                    var pct = Math.Round(100m * c.Nombre / total, 0);
+                                    <div class="site-enquete-ligne">
+                                        <span>@c.Libelle</span>
+                                        <div class="site-enquete-barre" role="img" aria-label="@c.Libelle : @pct %"><div style="width:@(((int)pct).ToString())%"></div></div>
+                                        <strong>@pct %</strong>
                                     </div>
                                 }
-                            </div>
-                        }
-                        <p class="site-maj">
-                            @q.NbReponses réponse(s)@(q.Moyenne is { } m ? $" · moyenne {m.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}" : "")
-                        </p>
+                            }
+                            else if (q.Moyenne is { } moyenne)
+                            {
+                                <p>Moyenne : <strong>@moyenne.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))</strong> (de @q.Minimum?.ToString("0.##") à @q.Maximum?.ToString("0.##"), sur @q.NbReponses réponses)</p>
+                            }
+                            <p class="text-muted"><small>@q.NbReponses réponses reçues</small></p>
+                        </div>
                     }
                 </article>
             }
+            <p class="site-maj">Seuls les échantillons clôturés comptent. Les noms, adresses, téléphones et textes libres des patients ne sont jamais publiés.</p>
         }
     </div>
 </section>

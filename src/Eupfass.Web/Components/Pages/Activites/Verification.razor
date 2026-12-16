@@ -9,7 +9,7 @@
 
 <section class="site-page-head">
     <div class="site-container site-narrow">
-        <a class="site-back" href="activites">← Retour aux activités</a>
+        <a class="site-back" href="activites"><Icon IconName="@Icons.Material.Filled.ArrowBack" Size="Icon.IconSize.ExtraSmall" /> Retour aux activités</a>
         <p class="site-eyebrow">Vérification</p>
         <h1>La vérification</h1>
         <p>Assurer la transparence et la qualité.</p>
@@ -26,9 +26,9 @@
             </p>
         </div>
 
-        <div class="site-pile">
+        <div class="d-flex flex-column gap-sm mt-md">
             <div class="site-card">
-                <span class="site-icon"><span aria-hidden="true">✅</span></span>
+                <span class="site-icon"><Icon IconName="@Icons.Material.Outlined.FactCheck" /></span>
                 <h3>1. Vérification administrative</h3>
                 <p>
                     <strong>HGR :</strong> mensuelle. <strong>CS :</strong> semestrielle.<br />
@@ -38,7 +38,7 @@
             </div>
 
             <div class="site-card">
-                <span class="site-icon"><span aria-hidden="true">🏥</span></span>
+                <span class="site-icon"><Icon IconName="@Icons.Material.Outlined.LocalHospital" /></span>
                 <h3>2. Vérification qualitative (Médecin Conseil)</h3>
                 <p>
                     Un Médecin Conseil indépendant vérifie trimestriellement un échantillon de dossiers dans les HGR.
@@ -47,9 +47,9 @@
             </div>
 
             <div class="site-card">
-                <span class="site-icon"><span aria-hidden="true">👥</span></span>
+                <span class="site-icon"><Icon IconName="@Icons.Material.Outlined.Groups" /></span>
                 <h3>3. Vérification communautaire</h3>
-                <p>Missions semestrielles basées sur un échantillon aléatoire de 30 cas par mois. <a href="resultats-enquete">Voir les résultats de l'enquête →</a></p>
+                <p>Missions semestrielles basées sur un échantillon aléatoire de 30 cas par mois. <a href="resultats-enquete">Voir les résultats de l'enquête <Icon IconName="@Icons.Material.Filled.ArrowForward" Size="Icon.IconSize.ExtraSmall" /></a></p>
 
                 <div class="site-note">
                     <h4>Objectifs</h4>
@@ -65,7 +65,7 @@
     </div>
 </section>
 
-@* ------------------------------------------------------------------ chiffres (historique + calcul Lite) *@
+@* ------------------------------------------------------------------ chiffres (statistiques publiques) *@
 <section class="site-section site-section-alt" id="chiffres">
     <div class="site-container">
         <header class="site-section-head">
@@ -76,16 +76,20 @@
 
         @if (_donnees is null || _donnees.Missions.Count == 0)
         {
-            <div class="site-vide"><strong>Aucune mission publiée</strong>Les chiffres des missions de vérification seront bientôt disponibles.</div>
+            <div class="empty-state-card">
+                <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.FactCheck" /></div>
+                <div class="empty-state-title">Aucune mission publiée</div>
+                <div class="empty-state-description">Les chiffres des missions de vérification seront bientôt disponibles.</div>
+            </div>
         }
         else
         {
-            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" Ancre="chiffres" />
+            <FiltreStatistiques Projets="_donnees.Projets" Annees="_annees" Filtre="_filtre" Ancre="chiffres" Garder="GarderFiltre" />
 
-            <h3>Dossiers par projet</h3>
-            <div class="site-table-zone">
-                <table class="site-table">
-                    <caption class="sr-only">Dossiers vérifiés et validés par projet</caption>
+            <h3 class="h6 mb-md">Dossiers par projet</h3>
+            <div class="glass-table-container mb-lg">
+                <table class="glass-table">
+<caption class="sr-only">Dossiers vérifiés et validés par projet</caption>
                     <thead>
                         <tr>
                             <th scope="col">Projet</th>
@@ -101,13 +105,13 @@
                         @foreach (var d in _dossiers)
                         {
                             <tr>
-                                <td><strong>@d.Projet</strong></td>
-                                <td class="num">@R.Nombre(d.Missions)</td>
-                                <td class="num">@R.Nombre(d.Structures)</td>
-                                <td class="num">@R.Nombre(d.DossiersVerifies)</td>
-                                <td class="num">@R.Nombre(d.DossiersValides)</td>
-                                <td class="num">@R.Nombre(d.Ecart)</td>
-                                <td class="num">@R.Pourcent(d.TauxValidation)</td>
+                                <td data-label="Projet"><strong>@d.Projet</strong></td>
+                                <td class="num" data-label="Missions">@R.Nombre(d.Missions)</td>
+                                <td class="num" data-label="Structures">@R.Nombre(d.Structures)</td>
+                                <td class="num" data-label="Dossiers vérifiés">@R.Nombre(d.DossiersVerifies)</td>
+                                <td class="num" data-label="Dossiers validés">@R.Nombre(d.DossiersValides)</td>
+                                <td class="num" data-label="Écart">@R.Nombre(d.Ecart)</td>
+                                <td class="num" data-label="Taux de validation">@R.Pourcent(d.TauxValidation)</td>
                             </tr>
                         }
                     </tbody>
@@ -115,15 +119,15 @@
             </div>
             @if (_dossiers.Count == 0)
             {
-                <p>Aucune mission pour ce choix.</p>
+                <p class="text-center">Aucune mission pour ce choix.</p>
             }
 
             @if (_missions.Count > 0)
             {
-                <h3 class="site-sous-titre">Structures vérifiées</h3>
-                <div class="site-table-zone">
-                    <table class="site-table">
-                        <caption class="sr-only">Structures vérifiées : période, projet, dossiers déclarés et validés</caption>
+                <h3 class="h6 mb-md">Structures vérifiées</h3>
+                <div class="glass-table-container">
+                    <table class="glass-table">
+<caption class="sr-only">Structures vérifiées : période, projet, dossiers déclarés et validés</caption>
                         <thead>
                             <tr>
                                 <th scope="col">Période</th>
@@ -135,21 +139,21 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var m in _missions.Skip((_page - 1) * PaginationLiens.TailleParDefaut).Take(PaginationLiens.TailleParDefaut))
+                            @foreach (var m in _missions.Skip((_page - 1) * _taille).Take(_taille))
                             {
                                 <tr>
-                                    <td>@m.DateDebut.ToString("dd/MM/yyyy") au @m.DateFin.ToString("dd/MM/yyyy")</td>
-                                    <td>@m.Projet</td>
-                                    <td>@m.Structure</td>
-                                    <td class="num">@R.Nombre(m.DossiersDeclares)</td>
-                                    <td class="num">@R.Nombre(m.DossiersValides)</td>
-                                    <td class="num">@R.Nombre(m.Ecart)</td>
+                                    <td data-label="Période">@m.DateDebut.ToString("dd/MM/yyyy") au @m.DateFin.ToString("dd/MM/yyyy")</td>
+                                    <td data-label="Projet">@m.Projet</td>
+                                    <td data-label="Structure">@m.Structure</td>
+                                    <td class="num" data-label="Déclarés">@R.Nombre(m.DossiersDeclares)</td>
+                                    <td class="num" data-label="Validés">@R.Nombre(m.DossiersValides)</td>
+                                    <td class="num" data-label="Écart">@R.Nombre(m.Ecart)</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                <PaginationLiens Page="_page" TotalLignes="_missions.Count" />
+                <PaginationLiens Page="_page" TotalLignes="_missions.Count" Taille="_taille" />
             }
             <MiseAJourStatistiques Donnees="_donnees" />
         }
@@ -160,6 +164,8 @@
     [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
     [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public string? PageQ { get; set; }
+    [SupplyParameterFromQuery(Name = "taille")] public string? TailleQ { get; set; }
+    private IReadOnlyDictionary<string, string?> GarderFiltre => Garder.Valeurs(("taille", TailleQ));
 
     private DonneesVitrine? _donnees;
     private FiltreVitrine _filtre = new();
@@ -167,6 +173,7 @@
     private List<DossiersParProjet> _dossiers = [];
     private List<MissionVitrine> _missions = [];
     private int _page = 1;
+    private int _taille = PaginationLiens.TailleParDefaut;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -177,7 +184,8 @@
             _annees = R.Annees(_donnees);
             _dossiers = R.DossiersParProjet(_donnees, _filtre);
             _missions = R.Missions(_donnees, _filtre);
-            _page = PaginationLiens.Lire(PageQ, _missions.Count);
+            _taille = PaginationLiens.LireTaille(TailleQ);
+            _page = PaginationLiens.Lire(PageQ, _missions.Count, _taille);
         }
         catch (Exception ex)
         {

@@ -12,7 +12,9 @@
     <div class="site-container">
         <p class="site-eyebrow">Expériences</p>
         <h1>Nos expériences</h1>
-        <p>Depuis sa création, le FASS KORLS a géré plusieurs projets pour divers partenaires dans les provinces du Kasaï Oriental, Lomami et Sankuru.</p>
+        <p>
+            Depuis sa création, le FASS KORLS a géré plusieurs projets pour divers partenaires dans les provinces du Kasaï Oriental, Lomami et Sankuru.
+        </p>
     </div>
 </section>
 
@@ -20,27 +22,36 @@
     <div class="site-container">
         @if (_donnees is null || _donnees.Projets.Count == 0)
         {
-            <div class="site-vide"><strong>Aucun projet</strong>Il n'y a aucun projet publié pour le moment.</div>
+            <div class="empty-state-card">
+                <div class="empty-state-icon">
+                    <Icon IconName="@Icons.Material.Filled.Assignment" />
+                </div>
+                <div class="empty-state-title">Aucun projet</div>
+                <div class="empty-state-description">
+                    Il n'y a aucun projet publié pour le moment.
+                </div>
+            </div>
         }
         else
         {
             <LienLexique />
-            @* Onglets : « Tous », puis un lien par bailleur de fonds (?bailleur=...) *@
+            @* Onglets : « Tous » puis un bouton par bailleur de fonds ; celui affiché a la classe « active » *@
             @if (_bailleurs.Count > 1)
             {
-                <nav class="site-onglets" aria-label="Bailleurs de fonds">
-                    <a href="@Lien(null)" class="@(_bailleur is null ? "active" : null)">Tous</a>
+                <FassOnglets>
+                    <FassOnglet Actif="@(_bailleur == null)" Href="@Lien(null)">Tous</FassOnglet>
                     @foreach (var b in _bailleurs)
                     {
-                        <a href="@Lien(b)" class="@(_bailleur == b ? "active" : null)">@b</a>
+                        <FassOnglet Actif="@(_bailleur == b)" Href="@Lien(b)">@b</FassOnglet>
                     }
-                </nav>
+                </FassOnglets>
             }
 
-            <h2>@(_bailleur is null ? "Projets gérés par l'EUP FASS" : $"Projets financés par {_bailleur}")</h2>
-            <div class="site-table-zone">
-                <table class="site-table">
-                    <caption class="sr-only">Projets : période, budget, exécution et dépenses inéligibles</caption>
+            <h2 class="h6 mb-md">@(_bailleur == null ? "Projets gérés par l'EUP FASS" : $"Projets financés par {_bailleur}")</h2>
+
+            <div class="glass-table-container">
+                <table class="glass-table">
+<caption class="sr-only">Projets gérés par l'EUP FASS : période, budget, exécution et dépenses inéligibles</caption>
                     <thead>
                         <tr>
                             <th scope="col">Période</th>
@@ -53,16 +64,16 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var p in Affiches)
+                        @foreach (var item in Affiches)
                         {
                             <tr>
-                                <td>@R.Periode(p.DateDebut, p.DateFin)</td>
-                                <td><a href="experiences/@p.Code"><strong>@p.Designation</strong></a></td>
-                                <td class="num">@R.Formater(p.Budget, p.BudgetTexte, p.Monnaie)</td>
-                                <td class="num">@R.Formater(p.Execution, p.ExecutionTexte, p.Monnaie)</td>
-                                <td class="num">@R.Pourcent(p.TauxExecution)</td>
-                                <td class="num">@R.Formater(p.Ineligibles, p.IneligiblesTexte, p.Monnaie)</td>
-                                <td class="num">@R.Pourcent(p.TauxIneligibilite)</td>
+                                <td data-label="Période">@R.Periode(item.DateDebut, item.DateFin)</td>
+                                <td data-label="Projet"><a href="experiences/@item.Code"><strong>@item.Designation</strong></a></td>
+                                <td class="num" data-label="Budget">@R.Formater(item.Budget, item.BudgetTexte, item.Monnaie)</td>
+                                <td class="num" data-label="Exécution">@R.Formater(item.Execution, item.ExecutionTexte, item.Monnaie)</td>
+                                <td class="num" data-label="Taux exécution">@R.Pourcent(item.TauxExecution)</td>
+                                <td class="num" data-label="Dépenses inéligibles">@R.Formater(item.Ineligibles, item.IneligiblesTexte, item.Monnaie)</td>
+                                <td class="num" data-label="Taux d'inéligibilité">@R.Pourcent(item.TauxIneligibilite)</td>
                             </tr>
                         }
                     </tbody>
@@ -84,7 +95,8 @@
     private string? _bailleur;
 
     private IEnumerable<ProjetVitrine> Affiches =>
-        _donnees!.Projets.Where(p => _bailleur is null || (p.Bailleur ?? SansBailleur) == _bailleur);
+        _donnees!.Projets.Where(p => _bailleur is null || (p.Bailleur ?? SansBailleur) == _bailleur)
+            .OrderBy(p => p.DateDebut ?? DateOnly.MaxValue);
 
     private string Lien(string? bailleur) => Navigation.GetUriWithQueryParameter("bailleur", bailleur);
 
