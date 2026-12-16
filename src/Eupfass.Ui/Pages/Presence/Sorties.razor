@@ -1,110 +1,212 @@
 @page "/presence/sorties"
 @inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
+@inject DialogService Dialogue
 
 @*
-    Sorties d'agents pendant le service (registre de l'accueil) : les sorties en cours d'abord.
-    Une nouvelle sortie se note depuis « Présences du jour » (l'agent doit être présent). Ici : le retour, et la
-    correction par la RH (PRES.CorrigerPointages) d'une sortie notée par erreur, avec un motif.
+    Sorties d'agents pendant le service : port de l'écran SortiesPage de la Suite (en-tête, cartes chiffrées,
+    tableau paginé, « Nouvelle sortie » dans la fenêtre modale, correction par la RH dans une fenêtre).
+    Lite : c'est l'accueil qui note (PRES.Pointer) ; la correction demande PRES.CorrigerPointages et un motif.
 *@
 
-<h1>Sorties</h1>
+<FassEnTetePage Titre="Sorties" Icone="@Icons.Material.Filled.DirectionsWalk" RetourHref="presence" RetourTexte="Tableau de bord">
+    <Actions>
+        <FassInputDate @bind-Value="_jour" @bind-Value:after="ChargerAsync" Clearable="false" />
+        @if (EstAujourdhui && Registre.TientLeRegistre)
+        {
+            <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.DirectionsWalk" IconSize="16" OnClick="Nouvelle">Nouvelle sortie</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
 
-@if (_message is not null)
+@if (_lignes is not null)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="cartes-chiffres">
+        <FassCarteChiffre Valeur="@_lignes.Count.ToString()" Libelle="Sorties" Icone="@Icons.Material.Filled.DirectionsWalk" Ton="TonCarte.Info" />
+        <FassCarteChiffre Valeur="@_lignes.Count(l => l.Sortie.Retour is null).ToString()" Libelle="Pas encore revenus" Icone="@Icons.Material.Filled.Schedule" Ton="TonCarte.Alerte" />
+        <FassCarteChiffre Valeur="@_lignes.Count(l => l.Sortie.Retour is not null).ToString()" Libelle="Revenus" Icone="@Icons.Material.Filled.CheckCircle" Ton="TonCarte.Succes" />
+    </div>
 }
 
-<div class="actions">
-    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
-    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
-    <a href="presence/jour"><button class="secondaire">Noter une sortie (présences du jour)</button></a>
-</div>
-
-@if (_correction is not null)
+@if (_lignes is null)
 {
-    <div class="formulaire">
-        <strong>Corriger la sortie de @_correction.Agent (@_correction.Sortie.Jour.ToString("dd/MM/yyyy"))</strong>
-        <label>Départ <input type="time" @bind="_depart" /></label>
-        <label>Retour (vide = pas encore rentré) <input type="time" @bind="_retour" /></label>
-        <label>Motif (obligatoire) <input @bind="_motif" /></label>
-        <div class="actions">
-            <button @onclick="() => CorrigerAsync(false)">Corriger les heures</button>
-            <button class="danger" @onclick="() => CorrigerAsync(true)">Annuler la sortie</button>
-            <button class="secondaire" @onclick="() => _correction = null">Fermer</button>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (_lignes.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.DirectionsWalk" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucune sortie</div>
+        <div class="empty-state-description">Aucune sortie notée ce jour-là.</div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="_lignes" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Départ</th><th>Retour</th><th>Agent</th><th>Destination</th><th>Transport</th><th>Accompagné par</th><th>Noté par</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var l in page)
+                    {
+                        var s = l.Sortie;
+                        <tr>
+                            <td data-label="Départ">@s.Depart.ToString("HH:mm")</td>
+                            <td data-label="Retour">
+                                @if (s.Retour is { } r)
+                                {
+                                    @r.ToString("HH:mm")
+                                }
+                                else if (Registre.TientLeRegistre && s.Jour == Registre.Aujourdhui)
+                                {
+                                    <div class="d-flex gap-xs flex-wrap">
+                                        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => RetourAsync(s, false)">Noter le retour</FassButton>
+                                        @if (s.IdGroupe is not null && _lignes.Count(x => x.Sortie.IdGroupe == s.IdGroupe && x.Sortie.Retour is null) > 1)
+                                        {
+                                            <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => RetourAsync(s, true)">Tout le groupe</FassButton>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Pas encore revenu</span>
+                                }
+                            </td>
+                            <td data-label="Agent">@l.Agent</td>
+                            <td data-label="Destination">@s.Destination</td>
+                            <td data-label="Transport">@s.MoyenTransport @s.Engin</td>
+                            <td data-label="Accompagné par">@s.Accompagnateur</td>
+                            <td data-label="Noté par">@s.SaisiPar</td>
+                            <td>
+                                @if (Registre.PeutCorriger)
+                                {
+                                    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Edit" IconSize="16"
+                                                OnClick="() => OuvrirCorrection(l)">Corriger</FassButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
+
+@* Fenêtre de correction d'une sortie notée par erreur (RH) *@
+@if (_aCorriger is not null)
+{
+    <div class="modal-overlay" @onclick="() => _aCorriger = null">
+        <div class="modal-content modal-sm" @onclick:stopPropagation>
+            <h3 class="bloc-title">Corriger la sortie de @_aCorriger.Agent</h3>
+            <p class="text-muted">
+                Sortie du @_aCorriger.Sortie.Jour.ToString("dd/MM/yyyy"), départ @_aCorriger.Sortie.Depart.ToString("HH:mm")@(string.IsNullOrEmpty(_aCorriger.Sortie.Destination) ? "" : $" vers {_aCorriger.Sortie.Destination}").
+            </p>
+            <div class="grid grid-3 gap-md mt-md">
+                <FassInputSelect HelpText="Ce qu'il faut corriger dans cette sortie." Label="Correction" @bind-Value="_choix">
+                    <FassSelectOption Value="@ChoixAnnuler">Annuler cette sortie (l'agent n'est pas sorti)</FassSelectOption>
+                    <FassSelectOption Value="@ChoixHeures">Corriger les heures</FassSelectOption>
+                </FassInputSelect>
+                @if (_choix == ChoixHeures)
+                {
+                    <FassInputText HelpText="Heure de départ réelle, au format HH:mm." Label="Départ" Type="time" Required @bind-Value="_depart" />
+                    <FassInputText HelpText="Heure de retour réelle, au format HH:mm." Label="Retour (vide = pas encore revenu)" Type="time" @bind-Value="_retour" />
+                }
+            </div>
+            <FassInputTextArea HelpText="Pourquoi la correction ; gardé dans le journal." Label="Motif" Required Rows="2" MaxLength="200" Placeholder="ex. L'accueil s'est trompé d'agent" @bind-Value="_motif" />
+            <div class="d-flex gap-sm mt-md">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Save" IconSize="16" Disabled="_occupe" OnClick="CorrigerAsync">Enregistrer la correction</FassButton>
+                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="() => _aCorriger = null">Fermer</FassButton>
+            </div>
         </div>
     </div>
 }
 
-<table>
-    <thead><tr><th>Jour</th><th>Agent</th><th>Destination</th><th>Transport</th><th>Départ</th><th>Retour</th><th>Accompagné par</th><th>Observation</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var l in _lignes)
-        {
-            var s = l.Sortie;
-            <tr>
-                <td>@s.Jour.ToString("dd/MM/yyyy")</td>
-                <td>@l.Agent</td>
-                <td>@s.Destination</td>
-                <td>@s.MoyenTransport @s.Engin</td>
-                <td>@s.Depart.ToString("HH:mm")</td>
-                <td>@if (s.Retour is { } r) { @r.ToString("HH:mm") } else { <span class="badge orange">en cours</span> }</td>
-                <td>@s.Accompagnateur</td>
-                <td class="discret">@s.Observation</td>
-                <td>
-                    <div class="actions">
-                        @if (Registre.TientLeRegistre && s.Retour is null && s.Jour == Registre.Aujourdhui)
-                        {
-                            <button @onclick="() => RetourAsync(s)">Retour</button>
-                        }
-                        @if (Registre.PeutCorriger)
-                        {
-                            <button class="secondaire" @onclick="() => Ouvrir(l)">Corriger</button>
-                        }
-                    </div>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
-
 @code {
-    private List<LigneSortie> _lignes = [];
-    private DateOnly _du, _au;
-    private string? _message;
-    private bool _succes;
-    private LigneSortie? _correction;
-    private TimeOnly _depart;
-    private TimeOnly? _retour;
-    private string _motif = "";
+    private DateTime _jour;
+    private List<LigneSortie>? _lignes;
+    private bool _occupe;
+
+    private DateOnly Jour => DateOnly.FromDateTime(_jour);
+    private bool EstAujourdhui => Jour == Registre.Aujourdhui;
 
     protected override async Task OnInitializedAsync()
     {
-        _au = Registre.Aujourdhui;
-        _du = _au.AddDays(-7);
+        _jour = Registre.Aujourdhui.ToDateTime(TimeOnly.MinValue);
         await ChargerAsync();
     }
 
-    private async Task ChargerAsync() => _lignes = await Registre.SortiesAsync(_du, _au);
+    private async Task ChargerAsync() => _lignes = await Registre.SortiesAsync(Jour, Jour);
 
-    private void Ouvrir(LigneSortie l)
+    // Le formulaire vit dans SortieFormulaire, affiché par la fenêtre modale ; la liste se recharge après l'enregistrement
+    private void Nouvelle() => Dialogue.Show<SortieFormulaire>("Nouvelle sortie", new Dictionary<string, object>
     {
-        _correction = l;
-        _depart = l.Sortie.Depart;
-        _retour = l.Sortie.Retour;
-        _motif = "";
+        [nameof(SortieFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
+
+    private async Task RetourAsync(Sortie s, bool groupe)
+    {
+        _occupe = true;
+        var refus = await Registre.NoterRetourAsync(s.Id, groupe);
+        _occupe = false;
+        Afficher(refus, groupe ? "Retour du groupe noté." : "Retour noté.");
+        await ChargerAsync();
     }
 
-    private async Task RetourAsync(Sortie s) => await TerminerAsync(await Registre.NoterRetourAsync(s.Id), "Retour noté.");
+    // ----- Correction d'une sortie (RH) -----
+    private const string ChoixAnnuler = "annuler";
+    private const string ChoixHeures = "heures";
+    private LigneSortie? _aCorriger;
+    private string _choix = ChoixAnnuler;
+    private string? _depart, _retour, _motif;
 
-    private async Task CorrigerAsync(bool annuler)
-        => await TerminerAsync(await Registre.CorrigerSortieAsync(_correction!.Sortie.Id, annuler, _depart, _retour, _motif),
-            annuler ? "Sortie annulée." : "Sortie corrigée.");
-
-    private async Task TerminerAsync(string? refus, string succes)
+    private void OuvrirCorrection(LigneSortie l)
     {
-        _succes = refus is null;
-        _message = refus ?? succes;
-        if (refus is null) _correction = null;
-        await ChargerAsync();
+        _aCorriger = l;
+        _choix = ChoixAnnuler;
+        _depart = l.Sortie.Depart.ToString("HH:mm");
+        _retour = l.Sortie.Retour?.ToString("HH:mm");
+        _motif = null;
+    }
+
+    private async Task CorrigerAsync()
+    {
+        if (_aCorriger is null) return;
+        var annuler = _choix == ChoixAnnuler;
+        var depart = _aCorriger.Sortie.Depart;
+        var retour = _aCorriger.Sortie.Retour;
+        if (!annuler)
+        {
+            // Les champs « heure » donnent « HH:mm » ; un retour vide = l'agent n'est pas encore revenu
+            if (!TimeOnly.TryParse(_depart, out depart))
+            {
+                Toasts.ShowWarning("Indiquez l'heure de départ.", "Sorties");
+                return;
+            }
+            retour = null;
+            if (!string.IsNullOrWhiteSpace(_retour))
+            {
+                if (!TimeOnly.TryParse(_retour, out var r))
+                {
+                    Toasts.ShowWarning("L'heure de retour est illisible.", "Sorties");
+                    return;
+                }
+                retour = r;
+            }
+        }
+        _occupe = true;
+        var refus = await Registre.CorrigerSortieAsync(_aCorriger.Sortie.Id, annuler, depart, retour, _motif ?? "");
+        _occupe = false;
+        Afficher(refus, annuler ? "Sortie annulée." : "Sortie corrigée.");
+        if (refus is null)
+        {
+            _aCorriger = null;
+            await ChargerAsync();
+        }
+    }
+
+    private void Afficher(string? refus, string succes)
+    {
+        if (refus is null) Toasts.ShowSuccess(succes, "Sorties");
+        else Toasts.ShowWarning(refus, "Sorties");
     }
 }

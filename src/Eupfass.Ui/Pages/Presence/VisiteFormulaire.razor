@@ -1,0 +1,53 @@
+@inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Formulaire « Nouvelle visite » (port de VisiteFormulaire de la Suite), affiché dans la fenêtre modale.
+    Ouvert depuis l'écran Visites ; fonctionne hors ligne. Se ferme après l'enregistrement ; en cas de refus
+    il reste ouvert.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputText HelpText="Nom complet du visiteur, tel qu'il se présente." Label="Visiteur" Required placeholder="Nom du visiteur" @bind-Value="_visiteur" />
+    <FassInputText HelpText="Numéro du visiteur, pour le recontacter." Label="Téléphone" @bind-Value="_telephone" />
+    <FassInputSelect HelpText="Agent que le visiteur vient voir ou qui l'a reçu." Label="Reçu par" Required
+                     Placeholder="-- Sélectionner un agent --" @bind-Value="_idAgent">
+        @foreach (var a in _agents)
+        {
+            <FassSelectOption Value="@((Guid?)a.Id)">@(string.IsNullOrEmpty(a.Fonction) ? a.NomComplet : $"{a.NomComplet} ({a.Fonction})")</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputText HelpText="Pourquoi la personne vient : rendez-vous, livraison, dépôt de courrier…" Label="Raison" @bind-Value="_raison" />
+</div>
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.PersonAdd" Loading="_occupe" OnClick="EnregistrerAsync">Noter l'arrivée</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Appelé après un enregistrement réussi, pour que la page recharge sa liste.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private List<Agent> _agents = [];
+    private Guid? _idAgent;
+    private string? _visiteur, _telephone, _raison;
+    private bool _occupe;
+
+    protected override async Task OnInitializedAsync() => _agents = await Registre.AgentsActifsAsync();
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        var refus = await Registre.EnregistrerVisiteAsync(_idAgent ?? Guid.Empty, _visiteur ?? "", _telephone, _raison);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Visites"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess($"Visite de {_visiteur} notée.", "Visites");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}
