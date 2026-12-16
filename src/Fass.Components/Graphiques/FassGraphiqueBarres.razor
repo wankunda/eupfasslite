@@ -1,0 +1,164 @@
+@namespace Fass.Components.Graphiques
+
+@* Graphique en barres verticales groupées, dessiné en SVG (aucune bibliothèque) : une catégorie par groupe
+   (un mois, par exemple) et une barre par série (« Déclaré », « Validé »...). Les couleurs viennent des variables CSS
+   --viz-serie-N : elles changent toutes seules entre le thème clair et le thème sombre.
+   Survol d'un groupe = info-bulle avec toutes les valeurs ; « Voir les chiffres » ouvre le même contenu en tableau. *@
+
+<figure class="viz-graphique">
+    @if (!string.IsNullOrEmpty(Titre))
+    {
+        <figcaption class="viz-titre">@Titre</figcaption>
+    }
+    @if (Categories.Count == 0 || Series.Count == 0)
+    {
+        <p class="text-muted mb-0">@TexteVide</p>
+    }
+    else
+    {
+        <svg class="viz-svg" viewBox="0 0 @CalculsGraphiques.Svg(Largeur) @CalculsGraphiques.Svg(Hauteur)" role="img" aria-label="@(Titre ?? "Graphique")">
+            @* Graduations horizontales (fines, discrètes) et leurs valeurs à gauche *@
+            @for (var i = 0; i <= _graduations; i++)
+            {
+                var valeur = _pas * i;
+                var y = Y(valeur);
+                <line class="viz-grille" x1="@CalculsGraphiques.Svg(MargeGauche)" x2="@CalculsGraphiques.Svg(Largeur - MargeDroite)"
+                      y1="@CalculsGraphiques.Svg(y)" y2="@CalculsGraphiques.Svg(y)" />
+                @Texte(MargeGauche - 6, y + 4, "end", CalculsGraphiques.Court(valeur))
+            }
+
+            @for (var c = 0; c < Categories.Count; c++)
+            {
+                var categorie = c;
+                var xGroupe = MargeGauche + categorie * LargeurGroupe;
+                <g class="viz-groupe">
+                    <title>@InfoBulle(categorie)</title>
+                    @* Zone de survol : tout le groupe, plus large que les barres *@
+                    <rect class="viz-fond" x="@CalculsGraphiques.Svg(xGroupe)" y="@CalculsGraphiques.Svg(MargeHaut)"
+                          width="@CalculsGraphiques.Svg(LargeurGroupe)" height="@CalculsGraphiques.Svg(HauteurTrace)" />
+                    @for (var s = 0; s < Series.Count; s++)
+                    {
+                        var valeur = Valeur(s, categorie);
+                        if (valeur > 0)
+                        {
+                            var x = xGroupe + (LargeurGroupe - LargeurBarres) / 2 + s * (LargeurBarre + Ecart);
+                            <path class="viz-barre viz-serie-@Series[s].Couleur" d="@Barre(x, valeur)" />
+                        }
+                    }
+                    @if (AfficherEtiquette(categorie))
+                    {
+                        @Texte(xGroupe + LargeurGroupe / 2, Hauteur - 6, "middle", Categories[categorie])
+                    }
+                </g>
+            }
+            <line class="viz-base" x1="@CalculsGraphiques.Svg(MargeGauche)" x2="@CalculsGraphiques.Svg(Largeur - MargeDroite)"
+                  y1="@CalculsGraphiques.Svg(Y(0))" y2="@CalculsGraphiques.Svg(Y(0))" />
+        </svg>
+
+        @* Légende : toujours là dès deux séries, pour ne jamais compter sur la couleur seule *@
+        @if (Series.Count > 1)
+        {
+            <div class="viz-legende">
+                @foreach (var serie in Series)
+                {
+                    <span class="viz-legende-element"><span class="viz-pastille viz-serie-@serie.Couleur"></span>@serie.Nom</span>
+                }
+            </div>
+        }
+
+        <details class="viz-chiffres">
+            <summary>Voir les chiffres</summary>
+            <table class="glass-table">
+                <thead>
+                    <tr>
+                        <th></th>
+                        @foreach (var serie in Series)
+                        {
+                            <th class="text-right">@serie.Nom</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var c = 0; c < Categories.Count; c++)
+                    {
+                        var categorie = c;
+                        <tr>
+                            <td>@Categories[categorie]</td>
+                            @for (var s = 0; s < Series.Count; s++)
+                            {
+                                <td class="text-right">@Format(Valeur(s, categorie))</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </details>
+    }
+</figure>
+
+@code {
+    // Razor réserve la balise <text> à son propre usage : on écrit donc les textes SVG
+    // nous-mêmes, en encodant le contenu pour qu'aucun libellé ne puisse injecter du HTML.
+    private static MarkupString Texte(double x, double y, string ancrage, string contenu)
+        => new($"<text class=\"viz-axe\" x=\"{CalculsGraphiques.Svg(x)}\" y=\"{CalculsGraphiques.Svg(y)}\" text-anchor=\"{ancrage}\">{System.Net.WebUtility.HtmlEncode(contenu)}</text>");
+
+    /// <summary>Libellés sous l'axe horizontal (ex. « sept. 26 »).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Categories { get; set; } = [];
+
+    /// <summary>Les séries ; chaque série a autant de valeurs que de catégories.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SerieGraphique> Series { get; set; } = [];
+
+    [Parameter] public string? Titre { get; set; }
+
+    /// <summary>Écriture d'une valeur dans l'info-bulle et le tableau (par défaut « 1 250 000 »).</summary>
+    [Parameter] public Func<decimal, string>? FormatValeur { get; set; }
+
+    [Parameter] public string TexteVide { get; set; } = "Aucune donnée pour cette période.";
+
+    // Dimensions du dessin (unités du SVG : le dessin s'adapte ensuite à la largeur disponible)
+    private const double Hauteur = 240, MargeHaut = 12, MargeBas = 26, MargeGauche = 52, MargeDroite = 8;
+    private const double LargeurGroupe = 56, LargeurBarreMax = 20, Ecart = 2;
+    private const int Graduations = 4;
+
+    private decimal _maximum = 1, _pas = 1;
+    private int _graduations = Graduations;
+
+    private double HauteurTrace => Hauteur - MargeHaut - MargeBas;
+    private double Largeur => MargeGauche + Categories.Count * LargeurGroupe + MargeDroite;
+    // Barres fines : jamais plus de 20 unités, et toujours de l'air autour du groupe
+    private double LargeurBarre => Math.Min(LargeurBarreMax, (LargeurGroupe - 12 - (Series.Count - 1) * Ecart) / Math.Max(1, Series.Count));
+    private double LargeurBarres => Series.Count * LargeurBarre + (Series.Count - 1) * Ecart;
+
+    protected override void OnParametersSet()
+    {
+        var plusGrand = Series.SelectMany(s => s.Valeurs).DefaultIfEmpty(0).Max();
+        (_maximum, _pas) = CalculsGraphiques.Echelle(plusGrand, Graduations);
+        _graduations = (int)Math.Round(_maximum / _pas);
+    }
+
+    private decimal Valeur(int serie, int categorie)
+        => categorie < Series[serie].Valeurs.Count ? Series[serie].Valeurs[categorie] : 0;
+
+    private double Y(decimal valeur) => MargeHaut + HauteurTrace * (1 - (double)(valeur / _maximum));
+
+    /// <summary>Contour d'une barre : coins arrondis (4) en haut, carrée sur la ligne de base.</summary>
+    private string Barre(double x, decimal valeur)
+    {
+        double haut = Y(valeur), bas = Y(0), l = LargeurBarre;
+        var r = Math.Min(4, Math.Min(l / 2, bas - haut));
+        string S(double v) => CalculsGraphiques.Svg(v);
+        return $"M{S(x)},{S(bas)} V{S(haut + r)} Q{S(x)},{S(haut)} {S(x + r)},{S(haut)} H{S(x + l - r)} Q{S(x + l)},{S(haut)} {S(x + l)},{S(haut + r)} V{S(bas)} Z";
+    }
+
+    // Au-delà de 12 catégories, une étiquette sur deux (ou sur trois) pour qu'elles ne se chevauchent pas
+    private bool AfficherEtiquette(int categorie)
+    {
+        var saut = (int)Math.Ceiling(Categories.Count / 12.0);
+        return categorie % saut == 0;
+    }
+
+    private string Format(decimal valeur) => FormatValeur?.Invoke(valeur) ?? CalculsGraphiques.Complet(valeur);
+
+    private string InfoBulle(int categorie)
+        => Categories[categorie] + string.Concat(Series.Select((s, i) => $"\n{s.Nom} : {Format(Valeur(i, categorie))}"));
+}

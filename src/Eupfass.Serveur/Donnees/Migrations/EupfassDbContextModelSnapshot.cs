@@ -28,23 +28,86 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Adresse")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DateEngagement")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DateNaissance")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("EstActif")
                         .HasColumnType("bit");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
 
+                    b.Property<int>("EtatCivil")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ExpirationPieceIdentite")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Fonction")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Grade")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid?>("IdSuccursale")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("LieuNaissance")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Matricule")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Nationalite")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Nom")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("NomComplet")
                         .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NomConjoint")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NumeroPieceIdentite")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Postnom")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Prenom")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Sexe")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Telephone")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TypePieceIdentite")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UrgenceLien")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UrgenceNom")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UrgenceTelephone")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<long>("Version")

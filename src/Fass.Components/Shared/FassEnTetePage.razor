@@ -1,0 +1,80 @@
+@namespace Fass.Components.Shared
+
+@* En-tête commun à toutes les pages de Fass.App (même style partout) :
+     ← Retour                 (bouton « retour » en haut à gauche, si RetourHref est donné)
+     [icône] Titre            [actions à droite]
+     sous-titre en gris
+   Exemples :
+     <FassEnTetePage Titre="Congés" RetourHref="/personnel" />
+     <FassEnTetePage Titre="Présence" Icone="@Icons.Material.Filled.HowToReg" RetourHref="/" RetourTexte="Accueil"
+                     SousTitre="dimanche 1 novembre 2026">
+         <Actions><FassButton Size="ButtonSize.Small">Synchroniser</FassButton></Actions>
+     </FassEnTetePage>
+   Pour un sous-titre ou un titre avec du balisage (lien, pastille…), utiliser <SousTitreContenu> ou <TitreContenu>. *@
+
+<header class="page-entete mt-xs @Class">
+    @if (!string.IsNullOrEmpty(RetourHref))
+    {
+        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="page-entete-retour" Href="@RetourHref"
+                    Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">@RetourTexte</FassButton>
+    }
+    <div class="page-entete-ligne">
+        <div class="page-entete-textes">
+            <h2 class="page-entete-titre">
+                @if (!string.IsNullOrEmpty(Icone))
+                {
+                    <Icon IconName="@Icone" Width="32" Height="32" />
+                }
+                @if (TitreContenu != null)
+                {
+                    @TitreContenu
+                }
+                else
+                {
+                    <span>@Titre</span>
+                }
+            </h2>
+            @if (SousTitreContenu != null)
+            {
+                <p class="page-entete-sous-titre text-muted">@SousTitreContenu</p>
+            }
+            else if (!string.IsNullOrEmpty(SousTitre))
+            {
+                <p class="page-entete-sous-titre text-muted">@SousTitre</p>
+            }
+        </div>
+        @if (Actions != null)
+        {
+            <div class="page-entete-actions">@Actions</div>
+        }
+    </div>
+</header>
+
+@code {
+    /// <summary>Titre de la page (texte simple).</summary>
+    [Parameter] public string? Titre { get; set; }
+
+    /// <summary>Titre avec du balisage (remplace Titre s'il est donné).</summary>
+    [Parameter] public RenderFragment? TitreContenu { get; set; }
+
+    /// <summary>Icône affichée devant le titre (pages d'accueil des modules), par exemple @Icons.Material.Filled.Badge.</summary>
+    [Parameter] public string? Icone { get; set; }
+
+    /// <summary>Petit texte gris sous le titre.</summary>
+    [Parameter] public string? SousTitre { get; set; }
+
+    /// <summary>Sous-titre avec du balisage (remplace SousTitre s'il est donné).</summary>
+    [Parameter] public RenderFragment? SousTitreContenu { get; set; }
+
+    /// <summary>Adresse du bouton « retour ». Sans adresse, pas de bouton (page d'accueil).</summary>
+    [Parameter] public string? RetourHref { get; set; }
+
+    /// <summary>Texte du bouton « retour » (le nom de l'écran où il mène).</summary>
+    [Parameter] public string RetourTexte { get; set; } = "Tableau de bord";
+
+    /// <summary>Boutons placés à droite du titre (Synchroniser, Nouveau…).</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Classes CSS supplémentaires.</summary>
+    [Parameter] public string? Class { get; set; }
+}

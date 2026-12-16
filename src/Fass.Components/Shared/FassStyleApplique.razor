@@ -1,0 +1,44 @@
+@namespace Fass.Components.Shared
+@inject IJSRuntime JS
+
+@* Applique le style de l'application (Ardoise, Clinique, Institution, Lavande) sur la page.
+   Composant invisible : il n'affiche rien, il appelle seulement window.fassTheme.setStyle (Theme.js)
+   chaque fois que le style change. On le place une seule fois dans la mise en page de Fass.App :
+     <FassStyleApplique Style="@Profil.Preferences.Style" />
+   Apercu = true : le style est seulement montré (pas mémorisé sur le poste), par exemple pendant
+   qu'on essaie les cartes de Paramètres avant d'enregistrer. *@
+
+@code {
+    /// <summary>"ardoise", "clinique", "institution" ou "lavande" ; vide = Institution.</summary>
+    [Parameter] public string? Style { get; set; }
+
+    /// <summary>Vrai : simple aperçu, le poste garde en mémoire le style précédent.</summary>
+    [Parameter] public bool Apercu { get; set; }
+
+    private string? _applique;
+    private bool _jsPret;
+
+    // Le JavaScript n'est disponible qu'après le premier affichage
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _jsPret = true;
+        await AppliquerAsync();
+    }
+
+    private async Task AppliquerAsync()
+    {
+        var style = string.IsNullOrEmpty(Style) ? "institution" : Style;
+        if (!_jsPret || style == _applique)
+            return;
+        try
+        {
+            await JS.InvokeAsync<string>("fassTheme.setStyle", style, !Apercu);
+            _applique = style;
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // Theme.js absent ou page fermée : on reste sur le style affiché
+        }
+    }
+}

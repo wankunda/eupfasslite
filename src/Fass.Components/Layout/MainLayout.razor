@@ -1,0 +1,135 @@
+﻿@inherits LayoutComponentBase
+@namespace Fass.Components.Layout
+
+<Toast />
+<MessageBox />
+
+<div class="layout-container">
+    @* Lien « Aller au contenu » : invisible, il apparaît au premier appui sur Tab (clavier, lecteur d'écran) *@
+    <a class="skip-link" href="@(Url + "#contenu")">Aller au contenu principal</a>
+    <header>
+        <NavMenu />
+    </header>
+
+    <main id="contenu" class="main-content" tabindex="-1">
+        @Body
+    </main>
+
+    @* Pied de page : bande marine (classes site-footer-* dans Style.css) *@
+    <footer class="site-footer">
+        <div class="site-container">
+            <div class="site-footer-grid">
+                <div>
+                    <div class="site-footer-brand">
+                        <span class="navbar-brand-mark">
+                            <img class="navbar-brand-logo" src="_content/Fass.Components/Images/logo-site.png" alt="Logo EUP KORLS" />
+                        </span>
+                        FASS KORLS
+                    </div>
+                    <p class="site-footer-muted">
+                        Établissement d'Utilité Publique - Fonds d'Achat des Services de Santé du Kasaï Oriental.
+                    </p>
+                </div>
+
+                <div>
+                    <h4>Contact</h4>
+                    <div class="site-footer-item">
+                        <Icon IconName="@Icons.Material.Outlined.Phone" Size="Icon.IconSize.ExtraSmall" />
+                        <span>+243 812 718 688<br />+243 816 664 169</span>
+                    </div>
+                    <div class="site-footer-item">
+                        <Icon IconName="@Icons.Material.Outlined.Email" Size="Icon.IconSize.ExtraSmall" />
+                        <span>
+                            <a href="mailto:eupfass.korls@gmail.com">eupfass.korls@gmail.com</a><br />
+                            <a href="mailto:eupfasskor.raf@gmail.com">eupfasskor.raf@gmail.com</a>
+                        </span>
+                    </div>
+                </div>
+
+                <div>
+                    <h4>Nos bureaux</h4>
+                    <div class="site-footer-item">
+                        <Icon IconName="@Icons.Material.Outlined.LocationOn" Size="Icon.IconSize.ExtraSmall" />
+                        <span>7329, Biamako, Q. Kashala Bonzola, C. Kanshi, Mbujimayi<br /><span class="site-footer-muted">Kasaï-Oriental, RDC</span></span>
+                    </div>
+                    <div class="site-footer-item">
+                        <Icon IconName="@Icons.Material.Outlined.LocationOn" Size="Icon.IconSize.ExtraSmall" />
+                        <span>53, Makolo, Q. Shidika, C. Kabondo, Kabinda<br /><span class="site-footer-muted">Lomami, RDC</span></span>
+                    </div>
+                    <div class="site-footer-item">
+                        <Icon IconName="@Icons.Material.Outlined.LocationOn" Size="Icon.IconSize.ExtraSmall" />
+                        <span>1, Muana Tshiabu, C. Kabondo, Lusambo<br /><span class="site-footer-muted">Sankuru, RDC</span></span>
+                    </div>
+                </div>
+
+                <div>
+                    <h4>Liens rapides</h4>
+                    <ul class="site-footer-links">
+                        <li><a href="">Accueil</a></li>
+                        <li><a href="activites">Activités</a></li>
+                        <li><a href="activites/verification">Vérification</a></li>
+                        <li><a href="activites/paiement">Paiements</a></li>
+                        <li><a href="activites/contractualisation">Contractualisation</a></li>
+                        <li><a href="activites/structures">Structures partenaires</a></li>
+                        <li><a href="experiences">Expériences</a></li>
+                        <li><a href="vision">Vision</a></li>
+                        <li><a href="transparence">Transparence</a></li>
+                        <li><a href="offres">Offres d'emploi</a></li>
+                        <li><a href="offres?type=marches">Appels d'offres</a></li>
+                        <li><a href="contact">Contact</a></li>
+                        <li><a href="plaintes">Déposer une plainte</a></li>
+                        <li><a href="resultats-enquete">Résultats de l'enquête</a></li>
+                        <li><a href="lexique">Lexique des sigles</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="site-footer-bottom">
+                <span>&copy; @DateTime.Now.Year FASS KORLS. Tous droits réservés. · <a href="mentions-legales">Mentions légales et confidentialité</a></span>
+
+                <div class="site-credit">
+                    <span>Réalisé par <strong>Wa<span>Eses</span></strong></span>
+                    <div class="site-social">
+                        <FassTooltip Texte="E-mail">
+                            <a href="mailto:wankundaentreprises@gmail.com" target="_blank" rel="noopener" aria-label="E-mail">
+                                <Icon IconName="@Icons.Custom.Brands.Gmail" Size="Icon.IconSize.ExtraSmall" />
+                            </a>
+                        </FassTooltip>
+                        <FassTooltip Texte="Facebook">
+                            <a href="https://www.facebook.com/waeses" target="_blank" rel="noopener" aria-label="Facebook">
+                                <Icon IconName="@Icons.Custom.Brands.Facebook" Size="Icon.IconSize.ExtraSmall" />
+                            </a>
+                        </FassTooltip>
+                        <FassTooltip Texte="X">
+                            <a href="https://x.com/pkwankunda" target="_blank" rel="noopener" aria-label="X">
+                                <Icon IconName="@Icons.Custom.Brands.X" Size="Icon.IconSize.ExtraSmall" />
+                            </a>
+                        </FassTooltip>
+                        <FassTooltip Texte="LinkedIn">
+                            <a href="https://www.linkedin.com/in/pathy-krice-wankunda" target="_blank" rel="noopener" aria-label="LinkedIn">
+                                <Icon IconName="@Icons.Custom.Brands.LinkedIn" Size="Icon.IconSize.ExtraSmall" />
+                            </a>
+                        </FassTooltip>
+                        <FassTooltip Texte="Instagram">
+                            <a href="https://www.instagram.com/pkw.wankunda" target="_blank" rel="noopener" aria-label="Instagram">
+                                <Icon IconName="@Icons.Custom.Brands.Instagram" Size="Icon.IconSize.ExtraSmall" />
+                            </a>
+                        </FassTooltip>
+                        <FassTooltip Texte="WhatsApp">
+                            <a href="https://wa.me/243818891124" target="_blank" rel="noopener" aria-label="WhatsApp">
+                                <Icon IconName="@Icons.Custom.Brands.WhatsApp" Size="Icon.IconSize.ExtraSmall" />
+                            </a>
+                        </FassTooltip>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+</div>
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    /// <summary>Adresse de la page sans ancre : le lien « Aller au contenu » doit rester sur la page en cours (la balise base du site est « / »).</summary>
+    private string Url => new Uri(Navigation.Uri).GetLeftPart(UriPartial.Path) + new Uri(Navigation.Uri).Query;
+}

@@ -27,6 +27,7 @@ public sealed class ServiceSoclePoste(BaseLocale db)
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> EnregistrerAsync<T>(T entite, CancellationToken ct = default) where T : Entite
     {
+        ReglesSocle.Preparer(entite);
         var refus = ReglesSocle.RaisonRefus(entite);
         if (refus is not null) return refus;
 
@@ -80,6 +81,15 @@ public sealed class ServiceSoclePoste(BaseLocale db)
         }
         return nombre;
     }
+
+    /// <summary>
+    /// Les lignes saisies sur ce poste et pas encore acceptées par le serveur (badge « En attente » des listes,
+    /// comme le SyncStatus de la Suite).
+    /// </summary>
+    public async Task<HashSet<Guid>> IdsEnAttenteAsync(CancellationToken ct = default) =>
+        (await db.OperationsEnAttente.AsNoTracking()
+            .Where(o => o.TypeOperation == OperationsSocle.EnregistrerSocle)
+            .Select(o => o.EntiteId).ToListAsync(ct)).ToHashSet();
 
     /// <summary>Suppression « logique » : la ligne reste, marquée supprimée, pour que les autres postes le sachent.</summary>
     public async Task<string?> SupprimerAsync<T>(Guid id, CancellationToken ct = default) where T : Entite

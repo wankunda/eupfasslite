@@ -1,0 +1,13 @@
+@namespace Fass.Components.Shared
+
+@* Bandeau d'information (fond bleu clair, icône) pour une règle ou une explication qui concerne toute la page. *@
+<div class="alert alert-info @Class" role="note">
+    <Icon IconName="@Icons.Material.Filled.Info" />
+    <p>@ChildContent</p>
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

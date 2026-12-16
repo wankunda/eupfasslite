@@ -1,0 +1,37 @@
+@namespace Fass.Components.Shared
+
+@*
+    Un onglet de <FassOnglets>.
+    - Sans Href : bouton, qui déclenche OnClick (changement d'onglet dans la page).
+    - Avec Href : lien (changement de page, par exemple un filtre dans l'adresse).
+*@
+@if (string.IsNullOrEmpty(Href))
+{
+    <button type="button" class="site-tab @(Actif ? "active" : "")" role="tab" aria-selected="@(Actif ? "true" : "false")" @onclick="OnClick">
+        @ChildContent
+        @if (Compteur is int n) { <em class="site-tab-compteur">@n</em> }
+    </button>
+}
+else
+{
+    <a href="@Href" class="site-tab @(Actif ? "active" : "")" role="tab" aria-selected="@(Actif ? "true" : "false")">
+        @ChildContent
+        @if (Compteur is int n) { <em class="site-tab-compteur">@n</em> }
+    </a>
+}
+
+@code {
+    /// <summary>Vrai pour l'onglet affiché.</summary>
+    [Parameter] public bool Actif { get; set; }
+
+    /// <summary>Action au clic (onglet bouton).</summary>
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>Adresse de destination : l'onglet devient un lien.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>Nombre affiché dans une pastille après le texte (ex. « Actifs 114 »).</summary>
+    [Parameter] public int? Compteur { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

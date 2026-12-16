@@ -1,0 +1,411 @@
+@namespace Fass.Components.Saisie
+@typeparam TValue
+@inherits FassInputBase<TValue>
+@implements IAsyncDisposable
+@implements IFassSelectListe
+@attribute [CascadingTypeParameter(nameof(TValue))]
+@inject IJSRuntime JS
+
+@* Liste déroulante EUPFASS (string, nombres, Guid, enum… et leurs versions « ? »).
+   Ce n'est plus le <select> du navigateur : un bouton ouvre une liste au style EUPFASS
+   (recherche, groupes, choix coché, navigation au clavier).
+   Trois façons de donner les choix (cumulables) :
+     1. Items : une option par élément
+        <FassInputSelect Label="Monnaie" Items="Enum.GetValues<Monnaie>()" @bind-Value="_monnaie" />
+        (pour une énumération, le texte vient de l'attribut [Description] s'il existe)
+     2. Items + ItemText (+ ItemGroup pour les regrouper) :
+        <FassInputSelect Label="Fonction" Placeholder="-- Choisir --" Items="_fonctions.Select(f => (Guid?)f.Id)"
+                         ItemText="@(id => _fonctions.First(f => f.Id == id).Designation)" @bind-Value="_idFonction" />
+     3. Des FassSelectOption entre les balises (le type de Value est celui de la liste) :
+        <FassInputSelect Label="Agent" @bind-Value="_idAgent">
+            <FassSelectOption>Aucun</FassSelectOption>                 (pas de Value = valeur vide / null)
+            @foreach (var a in _agents) { <FassSelectOption Value="@a.Id">@a.NomAvecFonction</FassSelectOption> }
+        </FassInputSelect> *@
+
+<FassField Label="@Label" For="@IdChamp" HelpText="@HelpText" Required="IsRequired" Class="@ContainerClass" Enveloppe="AvecEnveloppe"
+           Error="@PremiereErreur" ErrorId="@IdErreur" HelpId="@IdAide">
+    <div class="fass-select @(_ouvert ? "fass-select-open" : null)" @ref="_racine">
+        <button type="button"
+                id="@IdChamp"
+                @ref="_declencheur"
+                class="@ClasseChamp fass-select-trigger"
+                role="combobox"
+                aria-haspopup="listbox"
+                aria-expanded="@(_ouvert ? "true" : "false")"
+                aria-controls="@IdListe"
+                disabled="@(Disabled || ReadOnly)"
+                aria-invalid="@AriaInvalid"
+                aria-required="@AriaRequired"
+                aria-describedby="@DescribedBy"
+                @onclick="Basculer"
+                @attributes="AdditionalAttributes">
+            @if (ChoixActuel is { } actuel)
+            {
+                <span class="fass-select-value">@ContenuDe(actuel)</span>
+            }
+            else
+            {
+                <span class="fass-select-value fass-select-placeholder">@Placeholder</span>
+            }
+            <Icon IconName="@Icons.Material.Filled.ExpandMore" Width="20" Height="20" Class="fass-select-chevron" />
+        </button>
+
+        @if (_ouvert)
+        {
+            var choix = TousLesChoix();
+            <div @ref="_fenetre" class="fass-select-popup" popover="manual">
+                <div class="fass-select-panel">
+                    @if (AvecRecherche(choix.Count))
+                    {
+                        <div class="fass-select-search">
+                            <Icon IconName="@Icons.Material.Filled.Search" Width="16" Height="16" />
+                            <input type="text"
+                                   class="fass-select-search-input"
+                                   placeholder="@SearchPlaceholder"
+                                   aria-label="@SearchPlaceholder"
+                                   aria-controls="@IdListe"
+                                   autocomplete="off" />
+                        </div>
+                    }
+                    <div id="@IdListe" class="fass-select-list" role="listbox" aria-labelledby="@IdChamp">
+                        @{
+                            string? groupePrecedent = null;
+                            var index = 0;
+                        }
+                        @foreach (var c in choix)
+                        {
+                            if (!string.IsNullOrEmpty(c.Groupe) && c.Groupe != groupePrecedent)
+                            {
+                                <div class="fass-select-group" role="presentation">@c.Groupe</div>
+                            }
+                            groupePrecedent = c.Groupe;
+                            var choisi = c.Cle == CleActuelle;
+                            var cle = c.Cle;
+                            <div id="@($"{IdChamp}-opt-{index++}")"
+                                 class="fass-select-option @(choisi ? "fass-select-option-selected" : null) @(c.Inactif ? "fass-select-option-disabled" : null)"
+                                 role="option"
+                                 data-cle="@cle"
+                                 aria-selected="@(choisi ? "true" : "false")"
+                                 aria-disabled="@(c.Inactif ? "true" : null)"
+                                 @onclick="() => Choisir(cle, c.Inactif)">
+                                <span class="fass-select-option-text">@ContenuDe(c)</span>
+                                @if (choisi)
+                                {
+                                    <Icon IconName="@Icons.Material.Filled.Check" Width="18" Height="18" Class="fass-select-check" />
+                                }
+                            </div>
+                        }
+                        <div class="fass-select-empty" hidden="@(choix.Count > 0)">@EmptyText</div>
+                        <div class="fass-select-empty fass-select-no-result" hidden>@NoResultText</div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @* Les FassSelectOption s'enregistrent auprès de la liste : elles n'affichent rien elles-mêmes *@
+    <CascadingValue TValue="IFassSelectListe" Value="this" IsFixed="true">
+        @ChildContent
+    </CascadingValue>
+</FassField>
+
+@code {
+    /// <summary>Choix écrits entre les balises : des FassSelectOption.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Texte grisé affiché dans le champ tant que la valeur ne correspond à aucun choix.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Valeurs proposées : une option par élément (avant celles écrites entre les balises).</summary>
+    [Parameter] public IEnumerable<TValue>? Items { get; set; }
+
+    /// <summary>Texte affiché pour un élément de Items. Défaut : [Description] d'une énumération, sinon ToString().</summary>
+    [Parameter] public Func<TValue, string>? ItemText { get; set; }
+
+    /// <summary>Indique les éléments visibles mais non sélectionnables.</summary>
+    [Parameter] public Func<TValue, bool>? ItemDisabled { get; set; }
+
+    /// <summary>Titre de groupe d'un élément de Items (les éléments d'un même groupe doivent se suivre).</summary>
+    [Parameter] public Func<TValue, string?>? ItemGroup { get; set; }
+
+    /// <summary>Zone de recherche en haut de la liste. Null (défaut) : affichée dès qu'il y a plus de 8 choix.</summary>
+    [Parameter] public bool? Searchable { get; set; }
+
+    [Parameter] public string SearchPlaceholder { get; set; } = "Rechercher…";
+    [Parameter] public string EmptyText { get; set; } = "Aucun choix disponible";
+    [Parameter] public string NoResultText { get; set; } = "Aucun résultat";
+
+    /// <summary>Un choix de la liste. Cle = la valeur écrite en texte (c'est elle qui est relue).</summary>
+    private sealed record Choix(string Cle, string? Texte, RenderFragment? Contenu, bool Inactif, string? Groupe);
+
+    private readonly List<IFassSelectChoix> _options = new();
+    private ElementReference _racine;
+    private ElementReference _declencheur;
+    private ElementReference _fenetre;
+    private DotNetObjectReference<FassInputSelect<TValue>>? _refDotNet;
+    private bool _ouvert;
+    private bool _vientDOuvrir;
+    private bool _rendreFocus;
+    private bool _jsPret;
+
+    private string IdListe => $"{IdChamp}-liste";
+
+    private string CleActuelle => FormatValueAsString(CurrentValue) ?? string.Empty;
+
+    private Choix? ChoixActuel => TousLesChoix().FirstOrDefault(c => c.Cle == CleActuelle);
+
+    private bool AvecRecherche(int nombre) => Searchable ?? nombre > 8;
+
+    private List<Choix> TousLesChoix()
+    {
+        var liste = new List<Choix>();
+        if (Items is not null)
+        {
+            foreach (var element in Items)
+            {
+                liste.Add(new Choix(FormaterOption(element), TexteDe(element), null,
+                    ItemDisabled?.Invoke(element) == true, ItemGroup?.Invoke(element)));
+            }
+        }
+        foreach (var option in _options)
+        {
+            liste.Add(new Choix(FormaterCle(option.ValeurBrute), option.Text, option.ChildContent, option.Disabled, option.Group));
+        }
+        return liste;
+    }
+
+    private static RenderFragment ContenuDe(Choix c) => c.Contenu ?? (b => b.AddContent(0, c.Texte ?? c.Cle));
+
+    // ---------- Enregistrement des FassSelectOption ----------
+    public void Enregistrer(IFassSelectChoix option)
+    {
+        _options.Add(option);
+        StateHasChanged();
+    }
+
+    public void Retirer(IFassSelectChoix option)
+    {
+        if (_options.Remove(option)) StateHasChanged();
+    }
+
+    public void OptionModifiee() => StateHasChanged();
+
+    // Format invariant, symétrique de la lecture : « 1,5 » en français ne se relirait pas
+    protected override string? FormatValueAsString(TValue? value) => value switch
+    {
+        null => string.Empty,
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString()
+    };
+
+    private string TexteDe(TValue element)
+    {
+        if (ItemText is not null) return ItemText(element);
+
+        return element switch
+        {
+            null => string.Empty,
+            Enum valeur => DescriptionDe(valeur),
+            _ => element.ToString() ?? string.Empty
+        };
+    }
+
+    private static string DescriptionDe(Enum valeur)
+    {
+        var champ = valeur.GetType().GetField(valeur.ToString());
+        var description = champ?.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+            .OfType<System.ComponentModel.DescriptionAttribute>().FirstOrDefault();
+        return description?.Description ?? valeur.ToString();
+    }
+
+    /// <summary>Valeur texte d'une option (celle qui sera relue au choix).</summary>
+    internal string FormaterOption(TValue? valeur) => FormatValueAsString(valeur) ?? string.Empty;
+
+    /// <summary>
+    /// Valeur texte d'une FassSelectOption, quel que soit son type : même règle que FormatValueAsString
+    /// (format invariant), pour qu'un Guid ou une énumération retrouve la chaîne de la liste.
+    /// </summary>
+    public string FormaterCle(object? valeur) => valeur switch
+    {
+        null => string.Empty,
+        TValue typee => FormaterOption(typee),
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => valeur.ToString() ?? string.Empty
+    };
+
+    protected override bool TryParseValueFromString(string? value, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        try
+        {
+            if (typeof(TValue) == typeof(string))
+            {
+                result = (TValue)(object)(value ?? string.Empty);
+                validationErrorMessage = null;
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(value))
+            {
+                result = default!;
+                validationErrorMessage = null;
+                return true;
+            }
+
+            var typeCible = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
+            if (typeCible.IsEnum)
+            {
+                result = (TValue)Enum.Parse(typeCible, value);
+                validationErrorMessage = null;
+                return true;
+            }
+
+            // Guid, DateOnly… ne sont pas IConvertible : Convert.ChangeType les refuse, TypeConverter les gère
+            var converti = typeof(IConvertible).IsAssignableFrom(typeCible)
+                ? Convert.ChangeType(value, typeCible, CultureInfo.InvariantCulture)
+                : System.ComponentModel.TypeDescriptor.GetConverter(typeCible).ConvertFromInvariantString(value);
+
+            result = (TValue)converti!;
+            validationErrorMessage = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or ArgumentException or OverflowException or NotSupportedException)
+        {
+            result = default!;
+            validationErrorMessage = $"Valeur invalide pour {Label ?? FieldIdentifier.FieldName}.";
+            return false;
+        }
+    }
+
+    // ---------- Ouverture, choix, fermeture ----------
+    private void Basculer()
+    {
+        if (Disabled || ReadOnly) return;
+
+        if (_ouvert)
+        {
+            Fermer(rendreFocus: true);
+        }
+        else
+        {
+            _ouvert = true;
+            _vientDOuvrir = true;
+        }
+    }
+
+    private void Choisir(string cle, bool inactif)
+    {
+        if (inactif) return;
+
+        AppliquerTexte(cle);
+        Fermer(rendreFocus: true);
+    }
+
+    private void Fermer(bool rendreFocus)
+    {
+        _ouvert = false;
+        _rendreFocus = rendreFocus;
+    }
+
+    /// <summary>Appelé par Script.js : flèche bas / haut sur le champ fermé.</summary>
+    [JSInvokable]
+    public Task OpenList()
+    {
+        if (_ouvert || Disabled || ReadOnly) return Task.CompletedTask;
+
+        _ouvert = true;
+        _vientDOuvrir = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Appelé par Script.js : Entrée (ou Espace) sur le choix mis en avant au clavier.</summary>
+    [JSInvokable]
+    public Task SelectKey(string cle)
+    {
+        var choix = TousLesChoix().FirstOrDefault(c => c.Cle == cle);
+        if (choix is null || choix.Inactif) return Task.CompletedTask;
+
+        return InvokeAsync(() =>
+        {
+            Choisir(cle, false);
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>Appelé par Script.js : Échap dans la liste (le focus revient sur le champ).</summary>
+    [JSInvokable]
+    public Task CloseList()
+    {
+        if (!_ouvert) return Task.CompletedTask;
+
+        Fermer(rendreFocus: true);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Appelé par Script.js (fassOverlay) : clic en dehors ou Tab.</summary>
+    [JSInvokable]
+    public Task CloseOverlay()
+    {
+        if (!_ouvert) return Task.CompletedTask;
+
+        Fermer(rendreFocus: false);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (!_jsPret)
+            {
+                _refDotNet = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("fassOverlay.setup", _racine, _refDotNet);
+                await JS.InvokeVoidAsync("fassSelect.setup", _racine, _refDotNet);
+                _jsPret = true;
+            }
+
+            if (_ouvert)
+            {
+                if (_vientDOuvrir)
+                {
+                    _vientDOuvrir = false;
+                    // Liste aussi large que le champ, sous le champ (ou au-dessus s'il manque de place)
+                    await JS.InvokeVoidAsync("fassOverlay.show", _racine, _declencheur, _fenetre, true);
+                    await JS.InvokeVoidAsync("fassSelect.open", _racine);
+                }
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("fassOverlay.hide", _racine);
+
+                if (_rendreFocus)
+                {
+                    _rendreFocus = false;
+                    await JS.InvokeVoidAsync("fassOverlay.focusElement", _declencheur);
+                }
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // Site web : connexion au serveur perdue
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_jsPret)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("fassSelect.teardown", _racine);
+                await JS.InvokeVoidAsync("fassOverlay.teardown", _racine);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        _refDotNet?.Dispose();
+        _refDotNet = null;
+        Dispose(true);
+    }
+}

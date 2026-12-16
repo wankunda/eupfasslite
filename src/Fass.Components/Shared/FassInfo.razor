@@ -1,0 +1,13 @@
+@namespace Fass.Components.Shared
+
+@* Une information d'une <FassGrilleInfos> : le libellé en petit au-dessus, la valeur (le contenu) dessous. *@
+<div class="grille-infos-champ">
+    <div class="grille-infos-libelle">@Libelle</div>
+    <div class="grille-infos-valeur">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Libelle { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

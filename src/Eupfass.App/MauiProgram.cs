@@ -1,4 +1,5 @@
 using Eupfass.Poste;
+using Eupfass.Ui;
 using Eupfass.Poste.Donnees;
 using Eupfass.Poste.Session;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,7 @@ public static class MauiProgram
         // La base SQLite, chiffrée, est rangée dans le dossier de l'application de l'utilisateur Windows.
         var cheminBase = Path.Combine(FileSystem.AppDataDirectory, "eupfass-lite-chiffree.db");
         builder.Services.AddEupfassPoste(cheminBase, LireOuCreerCleBase(), AdresseServeur);
+        builder.Services.AddEupfassUi(); // toasts, fenêtre modale, questions (composants de la Suite)
 
 #if DEBUG
         // Pour travailler sur les écrans sans serveur, décommenter la ligne suivante

@@ -1,0 +1,97 @@
+@namespace Fass.Components.Saisie
+@typeparam TValue
+@inherits FassInputBase<TValue>
+
+@* Champ numérique EUPFASS (int, long, short, float, double, decimal et leurs versions « ? »),
+   repris de UiInput (WaesesUI) avec le style EUPFASS. Le type est deviné grâce à @bind-Value.
+   Exemples :
+     <FassInputNumber Label="Montant" Step="0.01" Min="0" SuffixIcon="FC" @bind-Value="_depense.Montant" />
+     <FassInputNumber Label="Kilométrage" SuffixIcon="km" Clearable @bind-Value="_km" /> *@
+
+<FassField Label="@Label" For="@IdChamp" HelpText="@HelpText" Required="IsRequired" Class="@ContainerClass" Enveloppe="AvecEnveloppe"
+           Error="@PremiereErreur" ErrorId="@IdErreur" HelpId="@IdAide">
+    <div class="fass-input-wrapper">
+        <FassAffixe Contenu="@PrefixIcon" />
+
+        <input id="@IdChamp"
+               type="number"
+               class="@ClasseChamp @(string.IsNullOrEmpty(PrefixIcon) ? null : "fass-has-prefix") @(AvecActions ? "fass-has-suffix" : null)"
+               value="@CurrentValueAsString"
+               placeholder="@Placeholder"
+               disabled="@Disabled"
+               readonly="@ReadOnly"
+               min="@Min"
+               max="@Max"
+               step="@(Step ?? "any")"
+               inputmode="decimal"
+               aria-invalid="@AriaInvalid"
+               aria-required="@AriaRequired"
+               aria-describedby="@DescribedBy"
+               @oninput="SurFrappe"
+               @onchange="SurChangement"
+               @attributes="AdditionalAttributes" />
+
+        @if (AvecActions)
+        {
+            <span class="fass-input-actions">
+                @if (Clearable && CurrentValue is not null && !Disabled && !ReadOnly)
+                {
+                    <FassTooltip Texte="Effacer">
+                        <button type="button" class="fass-input-btn" tabindex="-1" aria-label="Effacer" @onclick="Effacer">
+                            <Icon IconName="@Icons.Material.Filled.Close" Width="16" Height="16" />
+                        </button>
+                    </FassTooltip>
+                }
+                <FassAffixe Contenu="@SuffixIcon" Fin />
+            </span>
+        }
+    </div>
+</FassField>
+
+@code {
+    /// <summary>Texte grisé affiché tant que le champ est vide.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Valeur minimale, maximale et pas (ex. "0.01" pour des centimes).</summary>
+    [Parameter] public string? Min { get; set; }
+    [Parameter] public string? Max { get; set; }
+    [Parameter] public string? Step { get; set; }
+
+    /// <summary>Icône ou texte court au début / à la fin du champ (ex. une unité : "km", "L", "FC").</summary>
+    [Parameter] public string? PrefixIcon { get; set; }
+    [Parameter] public string? SuffixIcon { get; set; }
+
+    /// <summary>Affiche une croix pour vider le champ (types « ? » seulement : un int ne peut pas être vide).</summary>
+    [Parameter] public bool Clearable { get; set; }
+
+    /// <summary>Message affiché quand le texte saisi n'est pas un nombre ({0} = libellé du champ).</summary>
+    [Parameter] public string ParsingErrorMessage { get; set; } = "Le champ {0} doit être un nombre.";
+
+    private bool AvecActions => Clearable || !string.IsNullOrEmpty(SuffixIcon);
+
+    // Le navigateur envoie toujours le nombre avec un point (12.5), quelle que soit la langue : culture invariante
+    protected override string? FormatValueAsString(TValue? value) => value switch
+    {
+        null => null,
+        IFormattable nombre => nombre.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString()
+    };
+
+    protected override bool TryParseValueFromString(string? value, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        if (BindConverter.TryConvertTo<TValue>(value, CultureInfo.InvariantCulture, out result))
+        {
+            validationErrorMessage = null;
+            return true;
+        }
+
+        validationErrorMessage = string.Format(CultureInfo.CurrentCulture, ParsingErrorMessage, Label ?? DisplayName ?? FieldIdentifier.FieldName);
+        return false;
+    }
+
+    private Task SurFrappe(ChangeEventArgs e) => TraiterSaisieAsync(e.Value?.ToString(), frappe: true);
+
+    private Task SurChangement(ChangeEventArgs e) => TraiterSaisieAsync(e.Value?.ToString(), frappe: false);
+
+    private void Effacer() => AppliquerTexte(string.Empty);
+}

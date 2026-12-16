@@ -1,0 +1,23 @@
+@namespace Fass.Components.Shared
+
+@*
+    Barre d'onglets. À utiliser avec <FassOnglet> pour chaque onglet :
+
+        <FassOnglets Class="mb-md">
+            <FassOnglet Actif="@(_onglet == 1)" OnClick="() => _onglet = 1">Premier</FassOnglet>
+            <FassOnglet Actif="@(_onglet == 2)" OnClick="() => _onglet = 2">Deuxième</FassOnglet>
+        </FassOnglets>
+
+    Sur petit écran la barre défile horizontalement (voir .site-tabs dans Style.css).
+*@
+<div class="site-tabs @Class" role="tablist">
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>Classes CSS supplémentaires (marge, etc.).</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Les onglets (<see cref="FassOnglet"/>).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

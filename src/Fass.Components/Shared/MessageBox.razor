@@ -1,0 +1,96 @@
+@namespace Fass.Components
+@inject MessageBoxService MessageBoxService
+@implements IDisposable
+
+@if (MessageBoxService.CurrentMessage != null)
+{
+    var message = MessageBoxService.CurrentMessage;
+    
+    <div class="messagebox-overlay fade-in" @onclick="HandleOverlayClick">
+        <div class="messagebox slide-in" @onclick:stopPropagation="true">
+            <div class="messagebox-header">
+                <div class="messagebox-icon messagebox-icon-@GetTypeClass(message.Type)">
+                    <Icon IconName="@GetIconName(message.Type)" 
+                          Width="48" 
+                          Height="48" 
+                          UseFill="true" 
+                          UseStroke="false" />
+                </div>
+                <h3 class="messagebox-title">@message.Title</h3>
+                <FassTooltip Texte="Fermer">
+                    <button class="messagebox-close" @onclick="() => MessageBoxService.Hide()" aria-label="Fermer">
+                        <Icon IconName="@Icons.Material.Filled.Close" 
+                              Width="20" 
+                              Height="20" 
+                              UseFill="true" 
+                              UseStroke="false" />
+                    </button>
+                </FassTooltip>
+            </div>
+            
+            <div class="messagebox-content">
+                <p>@message.Message</p>
+            </div>
+
+            <div class="messagebox-actions">
+                @if (message.Type == MessageBoxType.Confirm)
+                {
+                    <button class="btn btn-secondary" @onclick="() => MessageBoxService.Close(false)">
+                        @message.CancelText
+                    </button>
+                    <button class="btn btn-primary" @onclick="() => MessageBoxService.Close(true)">
+                        @message.ConfirmText
+                    </button>
+                }
+                else
+                {
+                    <button class="btn btn-primary" @onclick="() => MessageBoxService.Close(true)">
+                        @message.ConfirmText
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        MessageBoxService.OnShow += StateHasChanged;
+        MessageBoxService.OnHide += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        MessageBoxService.OnShow -= StateHasChanged;
+        MessageBoxService.OnHide -= StateHasChanged;
+    }
+
+    private void HandleOverlayClick()
+    {
+        if (MessageBoxService.CurrentMessage?.Type != MessageBoxType.Error)
+        {
+            MessageBoxService.Hide();
+        }
+    }
+
+    private static string GetTypeClass(MessageBoxType type) => type switch
+    {
+        MessageBoxType.Confirm => "confirm",
+        MessageBoxType.Alert => "alert",
+        MessageBoxType.Info => "info",
+        MessageBoxType.Warning => "warning",
+        MessageBoxType.Error => "error",
+        _ => "info"
+    };
+
+    private static string GetIconName(MessageBoxType type) => type switch
+    {
+        MessageBoxType.Confirm => Icons.Material.Filled.CheckCircle,
+        MessageBoxType.Alert => Icons.Material.Filled.Warning,
+        MessageBoxType.Info => Icons.Material.Filled.Info,
+        MessageBoxType.Warning => Icons.Material.Filled.Warning,
+        MessageBoxType.Error => Icons.Material.Filled.Error,
+        _ => Icons.Material.Filled.Info
+    };
+}

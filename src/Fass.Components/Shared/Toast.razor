@@ -1,0 +1,79 @@
+@namespace Fass.Components
+@inject ToastService ToastService
+@implements IDisposable
+
+<div class="toast-container">
+    @* Au plus 15 toasts à la fois (ToastService.NombreMaxVisibles) *@
+    @foreach (var toast in ToastService.Messages)
+    {
+        <div class="toast-item toast-@GetTypeClass(toast.Type) fade-in" @key="toast.Id">
+            <div class="toast-icon">
+                <Icon IconName="@GetIconName(toast.Type)" 
+                      Width="20" 
+                      Height="20" 
+                      UseFill="true" 
+                      UseStroke="false" />
+            </div>
+            <div class="toast-content">
+                @if (!string.IsNullOrEmpty(toast.Title))
+                {
+                    <div class="toast-title">@toast.Title</div>
+                }
+                <div class="toast-message">@toast.Message</div>
+            </div>
+            <FassTooltip Texte="Fermer">
+                <button class="toast-close" @onclick="() => ToastService.Remove(toast.Id)" aria-label="Fermer">
+                    <Icon IconName="@Icons.Material.Filled.Close" 
+                          Width="16" 
+                          Height="16" 
+                          UseFill="true" 
+                          UseStroke="false" />
+                </button>
+            </FassTooltip>
+            <div class="toast-progress" style="animation-duration: @(toast.Duration)ms;"></div>
+        </div>
+    }
+
+    @* Plus de 15 notifications : les suivantes attendent leur tour (elles s'afficheront quand une place se libère) *@
+    @if (ToastService.NombreEnAttente > 0)
+    {
+        <div class="toast-attente" role="status">
+            <span>+ @ToastService.NombreEnAttente @(ToastService.NombreEnAttente > 1 ? "notifications en attente" : "notification en attente")</span>
+            <button class="toast-attente-tout-fermer" @onclick="ToastService.Clear">Tout fermer</button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        ToastService.OnChange += Rafraichir;
+    }
+
+    // Méthode nommée (et non une lambda) : sinon le « -= » de Dispose ne retrouverait pas
+    // la même fonction et le composant resterait abonné après sa fermeture.
+    private void Rafraichir() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        ToastService.OnChange -= Rafraichir;
+    }
+
+    private static string GetTypeClass(ToastType type) => type switch
+    {
+        ToastType.Success => "success",
+        ToastType.Error => "error",
+        ToastType.Warning => "warning",
+        ToastType.Info => "info",
+        _ => "info"
+    };
+
+    private static string GetIconName(ToastType type) => type switch
+    {
+        ToastType.Success => Icons.Material.Filled.CheckCircle,
+        ToastType.Error => Icons.Material.Filled.Error,
+        ToastType.Warning => Icons.Material.Filled.Warning,
+        ToastType.Info => Icons.Material.Filled.Info,
+        _ => Icons.Material.Filled.Info
+    };
+}

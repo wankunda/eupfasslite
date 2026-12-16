@@ -1,0 +1,119 @@
+@namespace Fass.Components.Shared
+@inject IJSRuntime JS
+
+@* Bouton de choix du thème : Automatique (suit Windows / le navigateur) → Clair → Sombre → Automatique…
+   Le choix est mémorisé sur le poste (localStorage) par Theme.js, qui doit être chargé dans le <head> de la page.
+   Exemples :
+     <FassThemeToggle />            (icône + texte)
+     <FassThemeToggle Compact />    (icône seule, pour une barre de menu)
+   Application de bureau : le choix suit le compte sur tous ses postes. La page lui donne le mode du compte (Mode)
+   et l'enregistre quand il change (ModeChanged) :
+     <FassThemeToggle Compact Mode="@theme" ModeChanged="EnregistrerThemeAsync" /> *@
+
+@* Le thème actuel s'affiche dans une info-bulle FassTooltip (utile surtout en version compacte, icône seule) *@
+<FassTooltip Texte="@($"Thème : {Libelle} (cliquer pour changer)")" Position="PositionInfoBulle.Bas">
+    <button type="button" class="fass-theme-toggle @(Compact ? "compact" : "") @Class"
+            aria-label="@($"Thème : {Libelle}")"
+            @onclick="ChangerAsync">
+        <Icon IconName="@IconeMode" Width="20" Height="20" />
+        @if (!Compact)
+        {
+            <span>@Libelle</span>
+        }
+    </button>
+</FassTooltip>
+
+@code {
+    /// <summary>Vrai : seule l'icône est affichée.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Classes CSS supplémentaires.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Mode imposé par la page ("auto", "light" ou "dark") ; vide = celui mémorisé sur le poste.</summary>
+    [Parameter] public string? Mode { get; set; }
+
+    /// <summary>Appelé avec le nouveau mode quand l'utilisateur clique.</summary>
+    [Parameter] public EventCallback<string> ModeChanged { get; set; }
+
+    // "auto", "light" ou "dark" : mêmes valeurs que dans Theme.js
+    private string _mode = "auto";
+
+    private string Libelle => _mode switch
+    {
+        "light" => "Clair",
+        "dark" => "Sombre",
+        _ => "Automatique"
+    };
+
+    private string IconeMode => _mode switch
+    {
+        "light" => Icons.Material.Filled.LightMode,
+        "dark" => Icons.Material.Filled.DarkMode,
+        _ => Icons.Material.Filled.BrightnessAuto
+    };
+
+    // Mode donné par la page (préférences du compte) : on l'affiche et on l'applique
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrEmpty(Mode) || Mode == _mode)
+            return;
+        _mode = Mode;
+        try
+        {
+            await JS.InvokeAsync<string>("fassTheme.setMode", _mode);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // Pas encore de JavaScript (pré-rendu) : le premier affichage s'en chargera
+        }
+    }
+
+    // Le JavaScript n'est disponible qu'après le premier affichage (le site est d'abord pré-rendu sur le serveur)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            if (string.IsNullOrEmpty(Mode))
+                _mode = await JS.InvokeAsync<string>("fassTheme.getMode");
+            else
+                await JS.InvokeAsync<string>("fassTheme.setMode", _mode = Mode); // le choix du compte l'emporte
+            StateHasChanged();
+        }
+        catch (JSException)
+        {
+            // Theme.js absent de la page : on reste sur « Automatique »
+        }
+        catch (JSDisconnectedException)
+        {
+            // Connexion au serveur perdue (site web) : rien à faire
+        }
+    }
+
+    private async Task ChangerAsync()
+    {
+        _mode = _mode switch
+        {
+            "auto" => "light",
+            "light" => "dark",
+            _ => "auto"
+        };
+
+        try
+        {
+            await JS.InvokeAsync<string>("fassTheme.setMode", _mode);
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        await ModeChanged.InvokeAsync(_mode);
+    }
+}

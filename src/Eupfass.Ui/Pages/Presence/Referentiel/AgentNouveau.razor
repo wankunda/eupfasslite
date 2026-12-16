@@ -1,0 +1,11 @@
+@page "/presence/referentiel/agents/nouveau"
+@inject NavigationManager Navigation
+
+@* Création d'une fiche agent, comme la page « Nouvel agent » de la Suite (Personnel › Agents › Nouvel agent). *@
+
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm" Href="presence/referentiel/agents"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Agents</FassButton>
+<div class="glass-panel">
+    <h2 class="mb-md">Nouvel agent</h2>
+    <AgentFormulaire Nouveau="true" SurEnregistrement="@(() => Navigation.NavigateTo("presence/referentiel/agents"))" />
+</div>

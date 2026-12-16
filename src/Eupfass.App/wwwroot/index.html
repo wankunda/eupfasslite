@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EUPFASS Lite</title>
     <base href="/" />
-    <!-- Thèmes de la Suite (un par module) et polices : fichier d'Eupfass.Ui, servi sous _content/ -->
+    <!-- Style de la Suite (Fass.Components) : les mêmes classes que la Suite (glass-table, btn, cartes...) -->
+    <link rel="stylesheet" href="_content/Fass.Components/Style.css" />
+    <!-- Thèmes de la Suite (un par module) et polices : fichier d'Eupfass.Ui, APRÈS Style.css pour l'emporter -->
     <link rel="stylesheet" href="_content/Eupfass.Ui/themes.css" />
     <!-- Styles isolés des composants (.razor.css) d'Eupfass.Ui et de l'application -->
     <link rel="stylesheet" href="Eupfass.App.styles.css" />
@@ -18,6 +20,8 @@
         <a href="" class="reload">Recharger</a>
     </div>
 
+    <!-- Scripts des composants de la Suite (listes déroulantes, calendrier, info-bulles) -->
+    <script src="_content/Fass.Components/Script.js"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 </html>

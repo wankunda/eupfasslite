@@ -1,0 +1,62 @@
+@namespace Fass.Components.Saisie
+@typeparam TValue
+@implements IDisposable
+@implements IFassSelectChoix
+
+@* Un choix d'une FassInputSelect. Il n'affiche rien lui-même : il s'enregistre auprès de la liste,
+   qui le dessine dans sa fenêtre. TValue est déduit de la liste (pas besoin de l'écrire).
+   Exemples :
+     <FassSelectOption Value="@f.Id">@f.Designation</FassSelectOption>
+     <FassSelectOption Value="@f.Id" Text="@f.Designation" Group="Ouest" />
+     <FassSelectOption>Tous</FassSelectOption>         (sans Value : valeur vide / null)
+   La Value peut aussi être d'un autre type que la liste (un Guid dans une liste liée à une chaîne) :
+   elle est alors comparée sous forme de texte (Guid.ToString(), nom de l'énumération…). *@
+
+@code {
+    // L'interface (et non FassInputSelect<TValue>) : la liste est trouvée même si son type diffère
+    [CascadingParameter] public IFassSelectListe? Liste { get; set; }
+
+    /// <summary>Valeur du choix (défaut : vide / null).</summary>
+    [Parameter] public TValue? Value { get; set; }
+
+    /// <summary>Texte du choix (utilisé par la recherche si ChildContent est vide).</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Contenu affiché du choix (texte, ou balises : icône, badge…).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Choix visible mais non sélectionnable.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Titre du groupe (les choix d'un même groupe doivent se suivre).</summary>
+    [Parameter] public string? Group { get; set; }
+
+    object? IFassSelectChoix.ValeurBrute => Value;
+
+    private bool _enregistre;
+    private (string? Cle, string? Texte, bool Inactif, string? Groupe) _precedent;
+
+    protected override void OnParametersSet()
+    {
+        if (Liste is null) return;
+
+        var actuel = (Liste.FormaterCle(Value), Text, Disabled, Group);
+        if (!_enregistre)
+        {
+            _enregistre = true;
+            _precedent = actuel;
+            Liste.Enregistrer(this);
+        }
+        else if (actuel != _precedent)
+        {
+            // Seuls les vrais changements redessinent la liste (sinon : boucle de rendus)
+            _precedent = actuel;
+            Liste.OptionModifiee();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_enregistre) Liste?.Retirer(this);
+    }
+}

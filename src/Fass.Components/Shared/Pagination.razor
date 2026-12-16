@@ -1,0 +1,280 @@
+﻿@namespace Fass.Components
+
+<nav class="pagination-container mb-xs" aria-label="Pagination">
+    @* Les boutons de page n'apparaissent que s'il y a plusieurs pages ;
+       le choix « par page » reste visible même avec une seule page (sinon, après « 100 par page »,
+       on ne pourrait plus revenir à 10). *@
+    @if (TotalPages > 1)
+    {
+        <ul class="pagination">
+            <!-- Bouton Première page -->
+            <li class="pagination-item @(CurrentPage == 1 ? "disabled" : "")">
+                <FassTooltip Texte="Première page">
+                    <button class="pagination-btn" 
+                            @onclick="() => GoToPage(1)" 
+                            disabled="@(CurrentPage == 1)"
+                            aria-label="Première page">
+                        <Icon IconName="@Icons.Material.Filled.FirstPage" Width="18" Height="18" UseFill="true" UseStroke="false" />
+                    </button>
+                </FassTooltip>
+            </li>
+
+            <!-- Bouton Précédent -->
+            <li class="pagination-item @(CurrentPage == 1 ? "disabled" : "")">
+                <FassTooltip Texte="Page précédente">
+                    <button class="pagination-btn" 
+                            @onclick="() => GoToPage(CurrentPage - 1)" 
+                            disabled="@(CurrentPage == 1)"
+                            aria-label="Page précédente">
+                        <Icon IconName="@Icons.Material.Filled.NavigateBefore" Width="18" Height="18" UseFill="true" UseStroke="false" />
+                    </button>
+                </FassTooltip>
+            </li>
+
+            <!-- Pages numérotées -->
+            @foreach (var pageNumber in GetVisiblePages())
+            {
+                @if (pageNumber == -1)
+                {
+                    <li class="pagination-item pagination-ellipsis">
+                        <span class="pagination-dots">...</span>
+                    </li>
+                }
+                else
+                {
+                    <li class="pagination-item @(pageNumber == CurrentPage ? "active" : "")">
+                        <button class="pagination-btn pagination-number" 
+                                @onclick="() => GoToPage(pageNumber)"
+                                disabled="@(pageNumber == CurrentPage)"
+                                aria-label="@($"Page {pageNumber}")"
+                                aria-current="@(pageNumber == CurrentPage ? "page" : null)">
+                            @pageNumber
+                        </button>
+                    </li>
+                }
+            }
+
+            <!-- Bouton Suivant -->
+            <li class="pagination-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                <FassTooltip Texte="Page suivante">
+                    <button class="pagination-btn" 
+                            @onclick="() => GoToPage(CurrentPage + 1)" 
+                            disabled="@(CurrentPage == TotalPages)"
+                            aria-label="Page suivante">
+                        <Icon IconName="@Icons.Material.Filled.NavigateNext" Width="18" Height="18" UseFill="true" UseStroke="false" />
+                    </button>
+                </FassTooltip>
+            </li>
+
+            <!-- Bouton Dernière page -->
+            <li class="pagination-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                <FassTooltip Texte="Dernière page">
+                    <button class="pagination-btn" 
+                            @onclick="() => GoToPage(TotalPages)" 
+                            disabled="@(CurrentPage == TotalPages)"
+                            aria-label="Dernière page">
+                        <Icon IconName="@Icons.Material.Filled.LastPage" Width="18" Height="18" UseFill="true" UseStroke="false" />
+                    </button>
+                </FassTooltip>
+            </li>
+        </ul>
+
+        @if (ShowPageInfo)
+        {
+            <div class="pagination-info">
+                @* Blazor supprime les espaces seuls entre deux balises : on les écrit dans des expressions @(" "). *@
+                Page <strong>@CurrentPage</strong>@(" ")sur@(" ")<strong>@TotalPages</strong>
+                @if (TotalItems.HasValue)
+                {
+                    <span class="pagination-separator">@(" • ")</span>
+                    <strong>@TotalItems</strong>@($" {GetItemsText(TotalItems.Value)}")
+                }
+            </div>
+        }
+    }
+
+    @if (AfficherChoixTaille)
+    {
+        <div class="pagination-pagesize">
+            @* FassInputSelect<int> : la valeur est un int, comme les FassSelectOption ci-dessous. *@
+            <FassInputSelect TValue="int" Label="Afficher" Value="_taille" ValueChanged="ChangerTailleAsync"
+                             ValueExpression="() => _taille" Searchable="false" ContainerClass="pagination-pagesize-select">
+                @foreach (var taille in _options)
+                {
+                    <FassSelectOption Value="@taille">@taille par page</FassSelectOption>
+                }
+            </FassInputSelect>
+        </div>
+    }
+</nav>
+
+@code {
+    /// <summary>
+    /// Page actuelle (1-based)
+    /// </summary>
+    [Parameter]
+    public int CurrentPage { get; set; } = 1;
+
+    /// <summary>
+    /// Nombre total de pages
+    /// </summary>
+    [Parameter]
+    public int TotalPages { get; set; }
+
+    /// <summary>
+    /// Nombre total d'éléments (optionnel)
+    /// </summary>
+    [Parameter]
+    public int? TotalItems { get; set; }
+
+    /// <summary>
+    /// Taille de page actuelle
+    /// </summary>
+    [Parameter]
+    public int PageSize { get; set; } = 10;
+
+    /// <summary>
+    /// Événement déclenché lors du changement de page
+    /// </summary>
+    [Parameter]
+    public EventCallback<int> OnPageChanged { get; set; }
+
+    /// <summary>
+    /// Événement déclenché lors du changement de taille de page
+    /// </summary>
+    [Parameter]
+    public EventCallback<int> OnPageSizeChanged { get; set; }
+
+    /// <summary>
+    /// Nombre maximum de boutons de page à afficher
+    /// </summary>
+    [Parameter]
+    public int MaxVisiblePages { get; set; } = 7;
+
+    /// <summary>
+    /// Afficher les informations de page
+    /// </summary>
+    [Parameter]
+    public bool ShowPageInfo { get; set; } = true;
+
+    /// <summary>
+    /// Afficher le sélecteur de taille de page
+    /// </summary>
+    [Parameter]
+    public bool ShowPageSizeSelector { get; set; } = true;
+
+    /// <summary>
+    /// Options de taille de page disponibles
+    /// </summary>
+    [Parameter]
+    public List<int> PageSizeOptions { get; set; } = new() { 10, 25, 50, 100 };
+
+    /// <summary>Taille choisie dans la liste (copie locale : on ne modifie jamais un [Parameter] directement).</summary>
+    private int _taille;
+
+    /// <summary>Choix proposés : PageSizeOptions + la taille actuelle si elle n'y figure pas.</summary>
+    private List<int> _options = new();
+
+    /// <summary>
+    /// Le choix « par page » n'a de sens que si la page parente écoute OnPageSizeChanged
+    /// (sinon changer la valeur n'aurait aucun effet visible).
+    /// </summary>
+    private bool AfficherChoixTaille => ShowPageSizeSelector && PageSizeOptions.Count > 0 && OnPageSizeChanged.HasDelegate;
+
+    protected override void OnParametersSet()
+    {
+        // Validation des paramètres
+        if (TotalPages < 1) TotalPages = 1;
+        if (CurrentPage > TotalPages) CurrentPage = TotalPages;
+        if (CurrentPage < 1) CurrentPage = 1;
+
+        // La taille reçue du parent est toujours proposée dans la liste, même si elle n'est pas dans PageSizeOptions
+        _taille = PageSize;
+        _options = PageSizeOptions.Contains(_taille) ? PageSizeOptions : PageSizeOptions.Append(_taille).Order().ToList();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page > TotalPages || page == CurrentPage)
+            return;
+
+        CurrentPage = page;
+        await OnPageChanged.InvokeAsync(page);
+    }
+
+    private async Task ChangerTailleAsync(int nouvelleTaille)
+    {
+        if (nouvelleTaille < 1 || nouvelleTaille == _taille)
+            return;
+
+        _taille = nouvelleTaille;
+        // La page parente recharge ses données et revient à la page 1
+        await OnPageSizeChanged.InvokeAsync(nouvelleTaille);
+    }
+
+    private List<int> GetVisiblePages()
+    {
+        var pages = new List<int>();
+
+        if (TotalPages <= MaxVisiblePages)
+        {
+            // Afficher toutes les pages
+            for (int i = 1; i <= TotalPages; i++)
+            {
+                pages.Add(i);
+            }
+        }
+        else
+        {
+            // Algorithme pour afficher les pages avec ellipses
+            int halfVisible = MaxVisiblePages / 2;
+
+            // Toujours afficher la première page
+            pages.Add(1);
+
+            int startPage = Math.Max(2, CurrentPage - halfVisible);
+            int endPage = Math.Min(TotalPages - 1, CurrentPage + halfVisible);
+
+            // Ajuster si on est près du début
+            if (CurrentPage <= halfVisible + 1)
+            {
+                endPage = Math.Min(TotalPages - 1, MaxVisiblePages - 1);
+                startPage = 2;
+            }
+            // Ajuster si on est près de la fin
+            else if (CurrentPage >= TotalPages - halfVisible)
+            {
+                startPage = Math.Max(2, TotalPages - MaxVisiblePages + 2);
+                endPage = TotalPages - 1;
+            }
+
+            // Ellipse au début
+            if (startPage > 2)
+            {
+                pages.Add(-1); // -1 représente les ellipses
+            }
+
+            // Pages du milieu
+            for (int i = startPage; i <= endPage; i++)
+            {
+                pages.Add(i);
+            }
+
+            // Ellipse à la fin
+            if (endPage < TotalPages - 1)
+            {
+                pages.Add(-1);
+            }
+
+            // Toujours afficher la dernière page
+            pages.Add(TotalPages);
+        }
+
+        return pages;
+    }
+
+    private static string GetItemsText(int count)
+    {
+        return count > 1 ? "éléments au total" : "élément au total";
+    }
+}

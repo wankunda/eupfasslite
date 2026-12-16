@@ -1,0 +1,112 @@
+@namespace Fass.Components.Graphiques
+
+@* Matrice « lignes × colonnes » (ex. structures × mois) : chaque case a une couleur selon son état, une info-bulle,
+   et peut être cliquable. Le composant ne fait QUE dessiner : la page calcule les états et les donne dans Lignes.
+
+     <FassMatrice Colonnes="mois" Lignes="lignes" Etats="etats" TitreLignes="Structure" OnCase="Ouvrir" />
+
+   - Etats : la légende (un état = un code, un libellé, une classe de couleur).
+   - EtatFiltre : seules les cases de cet état restent nettes, et seules les lignes qui en ont une restent affichées.
+   - ColonnesEstompees : colonnes (libellés) hors période, grisées.
+   - Un clic sur une case « cliquable » est transmis à OnCase (vrai bouton : accessible au clavier).
+   Pagination : FassListePaginee (règle du projet). *@
+
+@if (Lignes.Count == 0)
+{
+    <p class="text-muted">@TexteVide</p>
+}
+else
+{
+    @if (!LignesVisibles.Any())
+    {
+        <p class="text-muted">Aucune structure n'a de case de cet état : @Lignes.Count structure(s) reçue(s), toutes masquées par le filtre d'état.</p>
+    }
+    <FassListePaginee Items="LignesVisibles" TaillePage="TaillePage" Context="page">
+        <div class="table-scroll">
+            <table class="matrice">
+                <thead>
+                    <tr>
+                        <th>@TitreLignes</th>
+                        @foreach (var colonne in Colonnes)
+                        {
+                            <th>@colonne</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ligne in page)
+                    {
+                        <tr>
+                            <th scope="row">@ligne.Libelle</th>
+                            @foreach (var c in ligne.Cases)
+                            {
+                                <td class="@(Garde(c) ? null : "estompee")">
+                                    @if (c.Cliquable)
+                                    {
+                                        <button type="button" class="case @Classe(c)" title="@c.Infobulle"
+                                                @onclick="() => OnCase.InvokeAsync((ligne, c))">@c.Texte</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="case @Classe(c)" title="@c.Infobulle">@c.Texte</span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+
+    <p class="text-muted mb-0 mt-sm"><small>@LignesVisibles.Count() sur @Lignes.Count structure(s) affichée(s).</small></p>
+    <div class="matrice-legende">
+        @foreach (var etat in Etats)
+        {
+            <span><i class="case @etat.ClasseCouleur"></i>@etat.Libelle</span>
+        }
+        @if (!string.IsNullOrEmpty(Aide))
+        {
+            <span class="legende-aide">@Aide</span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Titres des colonnes, dans l'ordre (ex. les mois).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Colonnes { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<LigneMatrice> Lignes { get; set; } = [];
+
+    /// <summary>La légende : les états possibles et leur couleur.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<EtatMatrice> Etats { get; set; } = [];
+
+    /// <summary>Titre de la 1re colonne (ex. « Structure »).</summary>
+    [Parameter] public string TitreLignes { get; set; } = string.Empty;
+
+    /// <summary>Code d'un état : seules les cases de cet état restent nettes. null ou vide (« Tous ») = aucun filtre.</summary>
+    [Parameter] public string? EtatFiltre { get; set; }
+
+    /// <summary>Colonnes (libellés) à estomper : celles hors de la période choisie.</summary>
+    [Parameter] public ISet<string>? ColonnesEstompees { get; set; }
+
+    /// <summary>Appelé au clic sur une case cliquable.</summary>
+    [Parameter] public EventCallback<(LigneMatrice Ligne, CaseMatrice Case)> OnCase { get; set; }
+
+    [Parameter] public string TexteVide { get; set; } = "Rien à afficher.";
+
+    /// <summary>Phrase d'aide à droite de la légende (ex. « Clique sur une case rouge… »).</summary>
+    [Parameter] public string? Aide { get; set; }
+
+    [Parameter] public int TaillePage { get; set; } = 25;
+
+    // Une case est « gardée » si sa colonne est dans la période et si elle a l'état choisi.
+    private bool Garde(CaseMatrice c) =>
+        (ColonnesEstompees is null || !ColonnesEstompees.Contains(c.Colonne)) && (string.IsNullOrEmpty(EtatFiltre) || c.EtatCode == EtatFiltre);
+
+    // Avec un filtre d'état, on n'affiche que les lignes qui ont au moins une case gardée.
+    private IEnumerable<LigneMatrice> LignesVisibles => string.IsNullOrEmpty(EtatFiltre) ? Lignes : Lignes.Where(l => l.Cases.Any(Garde));
+
+    // La classe de couleur vient de la légende ; un état inconnu reste neutre.
+    private string Classe(CaseMatrice c) => Etats.FirstOrDefault(e => e.Code == c.EtatCode)?.ClasseCouleur ?? "mat-vide";
+}

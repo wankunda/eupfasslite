@@ -1,0 +1,77 @@
+@namespace Fass.Components.Saisie
+@using Fass.Components.Shared
+
+@* Mise en page commune d'un champ EUPFASS : libellé, champ (ChildContent), puis message d'erreur.
+   Utilisé par tous les composants FassInput… ; on peut aussi l'utiliser seul autour d'un contrôle personnalisé.
+
+   Texte d'aide (HelpText) : il n'est plus écrit sous le champ. Un petit bouton « i » apparaît à droite du libellé
+   et le texte s'affiche dans une info-bulle (FassTooltip) :
+     - au survol de la souris ;
+     - au focus clavier (touche Tab) ou au clic / toucher du bouton ;
+     - touche Échap pour la refermer.
+   Pour les lecteurs d'écran, le texte reste présent dans un <span> invisible (id = HelpId) :
+   le champ et le bouton le référencent avec aria-describedby, il est donc toujours lu. *@
+
+@if (Enveloppe)
+{
+    <div class="fass-field @(string.IsNullOrEmpty(Error) ? null : "fass-field-error") @Class">
+        @if (!string.IsNullOrEmpty(Label) || AAide)
+        {
+            <div class="fass-field-entete">
+                @if (!string.IsNullOrEmpty(Label))
+                {
+                    <label class="form-label" for="@For">
+                        @Label@if (Required)
+                        {
+                            <span class="fass-required" aria-hidden="true">*</span>
+                        }
+                    </label>
+                }
+                @if (AAide)
+                {
+                    <FassInfoAide Texte="@HelpText" Sujet="@Label" IdTexte="@HelpId" />
+                }
+            </div>
+        }
+        @ChildContent
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div id="@ErrorId" class="validation-message fass-error-text" role="alert">@Error</div>
+        }
+    </div>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    /// <summary>Libellé affiché au-dessus du champ.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Identifiant du champ associé au libellé (attribut for).</summary>
+    [Parameter] public string? For { get; set; }
+
+    /// <summary>Texte d'aide, affiché dans une info-bulle au survol / focus du bouton « i » à côté du libellé.</summary>
+    [Parameter] public string? HelpText { get; set; }
+
+    /// <summary>Message d'erreur (annoncé aux lecteurs d'écran).</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Identifiants des messages, référencés par aria-describedby.</summary>
+    [Parameter] public string? ErrorId { get; set; }
+    [Parameter] public string? HelpId { get; set; }
+
+    /// <summary>Affiche l'astérisque des champs obligatoires.</summary>
+    [Parameter] public bool Required { get; set; }
+
+    /// <summary>Classes CSS du bloc.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Faux : seul le contenu est rendu, sans bloc ni libellé.</summary>
+    [Parameter] public bool Enveloppe { get; set; } = true;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool AAide => !string.IsNullOrWhiteSpace(HelpText);
+}

@@ -1,0 +1,38 @@
+@namespace Fass.Components.Shared
+
+@* Paire de boutons « Approuver / Refuser » à ICÔNES SEULES, pour les lignes de tableau et les écrans d'arbitrage.
+   Le texte de chaque action est dans l'info-bulle (FassTooltip) et sert d'aria-label pour les lecteurs d'écran.
+   Exemple :
+     <FassBoutonsDecision Disabled="@(_occupe || !Etat.EnLigne)"
+                          OnApprouver="() => DeciderAsync(a, true)"
+                          OnRefuser="() => DeciderAsync(a, false)" />
+   Autres libellés (ex. un poste) :
+     <FassBoutonsDecision TexteApprouver="Autoriser" TexteRefuser="Refuser ce poste" ... />  *@
+
+<FassButton Variant="ButtonVariant.Success" Size="Taille" Icon="@Icons.Material.Filled.Check" IconSize="18"
+            Tooltip="@TexteApprouver" TooltipPosition="Position" Disabled="Disabled" OnClick="OnApprouver" />
+<FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Size="Taille" Icon="@Icons.Material.Filled.Close" IconSize="18"
+            Tooltip="@TexteRefuser" TooltipPosition="Position" Disabled="Disabled" OnClick="OnRefuser" />
+
+@code {
+    /// <summary>Texte de l'info-bulle (et aria-label) du bouton vert.</summary>
+    [Parameter] public string TexteApprouver { get; set; } = "Approuver";
+
+    /// <summary>Texte de l'info-bulle (et aria-label) du bouton rouge.</summary>
+    [Parameter] public string TexteRefuser { get; set; } = "Refuser";
+
+    /// <summary>Désactive les deux boutons (traitement en cours, hors ligne…).</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Taille des boutons (petite par défaut, adaptée aux tableaux).</summary>
+    [Parameter] public ButtonSize Taille { get; set; } = ButtonSize.Small;
+
+    /// <summary>Côté de l'info-bulle.</summary>
+    [Parameter] public PositionInfoBulle Position { get; set; } = PositionInfoBulle.Haut;
+
+    /// <summary>Clic sur le bouton d'approbation.</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnApprouver { get; set; }
+
+    /// <summary>Clic sur le bouton de refus.</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnRefuser { get; set; }
+}

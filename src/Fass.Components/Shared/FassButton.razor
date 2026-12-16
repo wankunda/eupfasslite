@@ -1,0 +1,158 @@
+@namespace Fass.Components.Shared
+
+@* Bouton EUPFASS : rassemble les classes CSS btn-* de Style.css derrière quelques paramètres simples.
+   Exemples :
+     <FassButton Icon="@Icons.Material.Filled.Save" Type="submit" Loading="_occupe">Enregistrer</FassButton>
+     <FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small"
+                 OnClick="AnnulerAsync">Annuler</FassButton>
+     <FassButton Variant="ButtonVariant.Secondary" Href="/personnel/agents">Retour</FassButton>  (rendu en lien <a>)
+   Pendant Loading, le bouton est désactivé et l'icône est remplacée par un indicateur de chargement. *@
+
+@* Bouton avec seulement une icône : donner Tooltip="Modifier" (ou Title). Le texte s'affiche alors dans une
+   info-bulle FassTooltip au survol et au focus clavier, et sert aussi d'aria-label pour les lecteurs d'écran :
+     <FassButton Icon="@Icons.Material.Filled.Edit" Size="ButtonSize.Small" Tooltip="Modifier" OnClick="..." /> *@
+
+@if (TexteInfoBulle != null)
+{
+    <FassTooltip Texte="@TexteInfoBulle" Position="TooltipPosition">@Element</FassTooltip>
+}
+else
+{
+    @Element
+}
+
+@code {
+    /// <summary>Texte (ou contenu libre) du bouton.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Couleur du bouton (Primary par défaut).</summary>
+    [Parameter] public ButtonVariant Variant { get; set; } = ButtonVariant.Primary;
+
+    /// <summary>Plein (défaut), contour (Outline) ou texte seul (Text).</summary>
+    [Parameter] public ButtonAppearance Appearance { get; set; } = ButtonAppearance.Filled;
+
+    /// <summary>Taille du bouton.</summary>
+    [Parameter] public ButtonSize Size { get; set; } = ButtonSize.Normal;
+
+    /// <summary>Icône affichée avant le texte, par exemple @Icons.Material.Filled.Save.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>Icône affichée après le texte, par exemple @Icons.Material.Filled.Save.</summary>
+    [Parameter] public string? IconAfter { get; set; }
+
+    /// <summary>Taille de l'icône en pixels (taille par défaut de Icon si absent).</summary>
+    [Parameter] public int? IconSize { get; set; }
+
+    /// <summary>Vrai pendant un traitement : bouton désactivé + indicateur de chargement.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>Désactive le bouton.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>button (défaut), submit (envoie l'EditForm) ou reset.</summary>
+    [Parameter] public string Type { get; set; } = "button";
+
+    /// <summary>Adresse de navigation : le bouton est alors rendu comme un lien &lt;a&gt;.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>Info-bulle native du navigateur (attribut title). Sur un bouton à icône seule, elle est
+    /// affichée avec FassTooltip comme Tooltip.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Texte de l'info-bulle EUPFASS (FassTooltip), affichée au survol et au focus clavier.
+    /// Indispensable sur un bouton qui n'a qu'une icône : il devient aussi son aria-label.</summary>
+    [Parameter] public string? Tooltip { get; set; }
+
+    /// <summary>Côté où s'affiche l'info-bulle (Haut par défaut).</summary>
+    [Parameter] public PositionInfoBulle TooltipPosition { get; set; } = PositionInfoBulle.Haut;
+
+    /// <summary>Classes CSS supplémentaires (marges, largeur…).</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Action à exécuter au clic.</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>Autres attributs HTML (id, style, aria-label…) transmis tels quels.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private bool EstDesactive => Disabled || Loading;
+
+    // Vrai si le bouton n'a pas de texte, seulement une icône
+    private bool IconeSeule => ChildContent == null;
+
+    // Texte de l'info-bulle : Tooltip en priorité ; sur un bouton à icône seule, Title à défaut
+    private string? TexteInfoBulle =>
+        !string.IsNullOrWhiteSpace(Tooltip) ? Tooltip
+        : IconeSeule && !string.IsNullOrWhiteSpace(Title) ? Title
+        : null;
+
+    // Attribut title natif : retiré quand FassTooltip l'affiche déjà (sinon deux bulles apparaîtraient)
+    private string? TitreNatif => TexteInfoBulle != null ? null : Title;
+
+    // aria-label automatique d'un bouton à icône seule (un aria-label donné par la page reste prioritaire,
+    // car @attributes est écrit après et remplace la valeur)
+    private string? AriaLabel => IconeSeule ? TexteInfoBulle : null;
+
+    // Le bouton lui-même : <a> si Href, sinon <button>
+    private RenderFragment Element => @<text>
+        @if (!string.IsNullOrEmpty(Href) && !EstDesactive)
+        {
+            <a href="@Href" class="@Classes" title="@TitreNatif" aria-label="@AriaLabel" @attributes="AdditionalAttributes">
+                @Contenu
+            </a>
+        }
+        else
+        {
+            <button type="@Type" class="@Classes" title="@TitreNatif" aria-label="@AriaLabel" disabled="@EstDesactive"
+                    aria-busy="@(Loading ? "true" : null)" @onclick="ClicAsync" @attributes="AdditionalAttributes">
+                @Contenu
+            </button>
+        }
+    </text>;
+
+    private string Classes
+    {
+        get
+        {
+            var couleur = Variant.ToString().ToLowerInvariant();
+            var classeCouleur = Variant switch
+            {
+                ButtonVariant.Link => "btn-link",
+                ButtonVariant.Liquid => "btn-liquid",
+                _ => Appearance switch
+                {
+                    ButtonAppearance.Outline => $"btn-outline-{couleur}",
+                    ButtonAppearance.Text => $"btn-text-{couleur}",
+                    _ => $"btn-{couleur}"
+                }
+            };
+            var classeTaille = Size switch
+            {
+                ButtonSize.Small => " btn-sm",
+                ButtonSize.Medium => " btn-md",
+                ButtonSize.Large => " btn-lg",
+                _ => ""
+            };
+            return $"btn {classeCouleur}{classeTaille} {Class}".TrimEnd();
+        }
+    }
+
+    // Icône (ou indicateur de chargement) puis le texte
+    private RenderFragment Contenu => @<text>
+        @if (Loading)
+        {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        }
+        else if (!string.IsNullOrEmpty(Icon))
+        {
+            <Icon IconName="@Icon" Width="@IconSize" Height="@IconSize" />
+        }
+        @ChildContent
+        @if (!string.IsNullOrEmpty(IconAfter))
+        {
+            <Icon IconName="@IconAfter" Width="@IconSize" Height="@IconSize" />
+        }
+    </text>;
+
+    private Task ClicAsync(MouseEventArgs e) => OnClick.InvokeAsync(e);
+}

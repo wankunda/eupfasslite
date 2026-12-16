@@ -1,0 +1,113 @@
+@namespace Fass.Components.Saisie
+@inherits FassInputBase<string?>
+
+@* Zone de texte EUPFASS, reprise de UiInput (WaesesUI) avec le style EUPFASS.
+   Exemples :
+     <FassInputText Label="Nom" Required @bind-Value="_saisie.Nom" />
+     <FassInputText Label="Mot de passe" Type="password" @bind-Value="_motDePasse" />           (bouton « œil » inclus)
+     <FassInputText Label="E-mail" Type="email" PrefixIcon="@Icons.Material.Filled.Email" @bind-Value="_email" />
+     <FassInputText placeholder="Rechercher..." Immediate DebounceInterval="300" Clearable
+                    @bind-Value="_filtre" @bind-Value:after="ChargerAsync" /> *@
+
+<FassField Label="@Label" For="@IdChamp" HelpText="@HelpText" Required="IsRequired" Class="@ContainerClass" Enveloppe="AvecEnveloppe"
+           Error="@PremiereErreur" ErrorId="@IdErreur" HelpId="@IdAide">
+    <div class="fass-input-wrapper">
+        <FassAffixe Contenu="@PrefixIcon" />
+
+        <input id="@IdChamp"
+               type="@TypeEffectif"
+               class="@ClasseChamp @(string.IsNullOrEmpty(PrefixIcon) ? null : "fass-has-prefix") @(AvecActions ? "fass-has-suffix" : null)"
+               value="@CurrentValueAsString"
+               placeholder="@Placeholder"
+               disabled="@Disabled"
+               readonly="@ReadOnly"
+               autocomplete="@Autocomplete"
+               inputmode="@InputMode"
+               maxlength="@MaxLength"
+               aria-invalid="@AriaInvalid"
+               aria-required="@AriaRequired"
+               aria-describedby="@DescribedBy"
+               @oninput="SurFrappe"
+               @onchange="SurChangement"
+               @attributes="AdditionalAttributes" />
+
+        @if (AvecActions)
+        {
+            <span class="fass-input-actions">
+                @if (PeutEffacer)
+                {
+                    <FassTooltip Texte="Effacer">
+                        <button type="button" class="fass-input-btn" tabindex="-1" aria-label="Effacer" @onclick="Effacer">
+                            <Icon IconName="@Icons.Material.Filled.Close" Width="16" Height="16" />
+                        </button>
+                    </FassTooltip>
+                }
+                @if (Type == "password" && ShowPasswordToggle && !Disabled && !ReadOnly)
+                {
+                    <FassTooltip Texte="@(_motDePasseVisible ? "Masquer le mot de passe" : "Afficher le mot de passe")">
+                        <button type="button" class="fass-input-btn"
+                                aria-label="@(_motDePasseVisible ? "Masquer le mot de passe" : "Afficher le mot de passe")"
+                                aria-pressed="@(_motDePasseVisible ? "true" : "false")"
+                                @onclick="() => _motDePasseVisible = !_motDePasseVisible">
+                            <Icon IconName="@(_motDePasseVisible ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)" Width="18" Height="18" />
+                        </button>
+                    </FassTooltip>
+                }
+                @if (Type != "password")
+                {
+                    <FassAffixe Contenu="@SuffixIcon" Fin />
+                }
+            </span>
+        }
+    </div>
+</FassField>
+
+@code {
+    private bool _motDePasseVisible;
+
+    /// <summary>Type HTML : text (défaut), password, email, tel, search, url.</summary>
+    [Parameter] public string Type { get; set; } = "text";
+
+    /// <summary>Texte grisé affiché tant que le champ est vide.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Icône (Icons.Material…) ou texte court affiché au début du champ.</summary>
+    [Parameter] public string? PrefixIcon { get; set; }
+
+    /// <summary>Icône ou texte court (unité…) affiché à la fin du champ.</summary>
+    [Parameter] public string? SuffixIcon { get; set; }
+
+    /// <summary>Affiche une croix pour vider le champ.</summary>
+    [Parameter] public bool Clearable { get; set; }
+
+    /// <summary>Pour Type="password" : bouton « œil » qui montre ou masque la saisie (vrai par défaut).</summary>
+    [Parameter] public bool ShowPasswordToggle { get; set; } = true;
+
+    /// <summary>Attribut HTML autocomplete (off, email, current-password, new-password…).</summary>
+    [Parameter] public string? Autocomplete { get; set; }
+
+    /// <summary>Clavier proposé sur écran tactile (numeric, email, tel…).</summary>
+    [Parameter] public string? InputMode { get; set; }
+
+    /// <summary>Nombre maximal de caractères.</summary>
+    [Parameter] public int? MaxLength { get; set; }
+
+    private string TypeEffectif => Type == "password" && _motDePasseVisible ? "text" : Type;
+
+    private bool PeutEffacer => Clearable && !string.IsNullOrEmpty(CurrentValueAsString) && !Disabled && !ReadOnly;
+
+    private bool AvecActions => Clearable || !string.IsNullOrEmpty(SuffixIcon) || (Type == "password" && ShowPasswordToggle);
+
+    protected override bool TryParseValueFromString(string? value, out string? result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = null;
+        return true;
+    }
+
+    private Task SurFrappe(ChangeEventArgs e) => TraiterSaisieAsync(e.Value?.ToString(), frappe: true);
+
+    private Task SurChangement(ChangeEventArgs e) => TraiterSaisieAsync(e.Value?.ToString(), frappe: false);
+
+    private void Effacer() => AppliquerValeur(null);
+}

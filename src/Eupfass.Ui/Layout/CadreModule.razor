@@ -112,6 +112,10 @@
             </header>
 
             <main class="admin-content-body">
+                @* Composants communs de la Suite : messages (toasts), fenêtre modale, question oui / non *@
+                <Toast />
+                <Modal />
+                <MessageBox />
                 @if (Permission is null || Session.APermission(Permission))
                 {
                     @ChildContent
