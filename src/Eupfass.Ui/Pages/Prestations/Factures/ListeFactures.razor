@@ -27,7 +27,7 @@
                         Disabled="@(_toutes is null || _toutes.Count == 0)"
                         Icon="@Icons.Material.Filled.FileDownload" IconSize="16">Exporter en Excel</FassButton>
         }
-        @if (Session.APermission(CatalogueDroits.Achat.ImporterFactures))
+        @if (Session.APermission(CatalogueDroits.Validation.ImporterFactures))
         {
             <FassButton Size="ButtonSize.Small" Href="prestations/verification/import"
                         Icon="@Icons.Material.Filled.UploadFile" IconSize="16">Importer des factures</FassButton>

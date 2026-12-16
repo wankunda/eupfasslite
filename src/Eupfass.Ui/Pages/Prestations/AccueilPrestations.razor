@@ -26,18 +26,18 @@
 }
 else
 {
-    @if (A(CatalogueDroits.Achat.DeciderDossier) || A(CatalogueDroits.Achat.AffecterFacture))
+    @if (DroitsEcrans.VerifieDesDossiers(A) || DroitsEcrans.AffecteDesFactures(A))
     {
         <h4 class="mb-sm">Vérification</h4>
         <div class="cartes-chiffres mb-md">
-            @if (A(CatalogueDroits.Achat.DeciderDossier))
+            @if (DroitsEcrans.VerifieDesDossiers(A))
             {
                 <FassCarteChiffre Valeur="@_t.MesFactures.ToString()" Libelle="facture(s) à vérifier (les miennes)" Icone="@Icons.Material.Filled.AssignmentInd"
                                   Ton="@Attention(_t.MesFactures)" OnClick="@(() => Ouvrir("prestations/verification?mes=1"))" />
                 <FassCarteChiffre Valeur="@_t.MesDossiersAVerifier.ToString()" Libelle="dossier(s) encore à décider" Icone="@Icons.Material.Filled.FactCheck"
                                   Ton="TonCarte.Info" OnClick="@(() => Ouvrir("prestations/verification?mes=1"))" />
             }
-            @if (A(CatalogueDroits.Achat.AffecterFacture))
+            @if (A(CatalogueDroits.Verification.AffecterFacture))
             {
                 <FassCarteChiffre Valeur="@_t.FacturesAAffecter.ToString()" Libelle="facture(s) à affecter" Icone="@Icons.Material.Filled.Assignment"
                                   Ton="@Attention(_t.FacturesAAffecter)" OnClick="@(() => Ouvrir("prestations/verification?nonaffectees=1"))" />
@@ -48,25 +48,25 @@ else
         </div>
     }
 
-    @if (A(CatalogueDroits.Achat.ConsulterFactures) || A(CatalogueDroits.Achat.ValiderFacture) || A(CatalogueDroits.Achat.PayerFacture))
+    @if (DroitsEcrans.ValideOuPaie(A))
     {
         <h4 class="mb-sm">Validation et paiement</h4>
         <div class="cartes-chiffres mb-md">
             <FassCarteChiffre Valeur="@_t.FacturesAValider.ToString()" Libelle="facture(s) vérifiée(s), à valider" Icone="@Icons.Material.Filled.CheckCircle"
-                              Ton="@(A(CatalogueDroits.Achat.ValiderFacture) ? Attention(_t.FacturesAValider) : TonCarte.Info)" OnClick="@(() => Ouvrir("prestations/validation?etat=Verifiee"))" />
+                              Ton="@(A(CatalogueDroits.Validation.ValiderFacture) ? Attention(_t.FacturesAValider) : TonCarte.Info)" OnClick="@(() => Ouvrir("prestations/validation?etat=Verifiee"))" />
             <FassCarteChiffre Valeur="@_t.FacturesAPayer.ToString()" Libelle="facture(s) validée(s), à payer" Icone="@Icons.Material.Filled.Payments"
-                              Ton="@(A(CatalogueDroits.Achat.PayerFacture) ? Attention(_t.FacturesAPayer) : TonCarte.Info)" OnClick="@(() => Ouvrir("prestations/validation?etat=Validee"))" />
+                              Ton="@(A(CatalogueDroits.Paiement.MarquerPaiementPaye) ? Attention(_t.FacturesAPayer) : TonCarte.Info)" OnClick="@(() => Ouvrir("prestations/validation?etat=Validee"))" />
             <FassCarteChiffre Valeur="@_t.FacturesPayeesCeMois.ToString()" Libelle="facture(s) payée(s) ce mois" Icone="@Icons.Material.Filled.Paid"
                               Ton="TonCarte.Succes" OnClick="@(() => Ouvrir("prestations/validation?etat=Payee"))" />
         </div>
     }
 
-    @if (A(CatalogueDroits.Achat.GererMissions) || A(CatalogueDroits.Achat.ApprouverMission))
+    @if (DroitsEcrans.GereDesMissions(A) || DroitsEcrans.DecideDesMissions(A))
     {
         <h4 class="mb-sm">Missions de vérification</h4>
         <div class="cartes-chiffres mb-md">
             <FassCarteChiffre Valeur="@_t.MissionsAApprouver.ToString()" Libelle="mission(s) à approuver" Icone="@Icons.Material.Filled.Send"
-                              Ton="@(A(CatalogueDroits.Achat.ApprouverMission) ? Attention(_t.MissionsAApprouver) : TonCarte.Info)" OnClick="@(() => Ouvrir("prestations/missions?statut=Soumise"))" />
+                              Ton="@(DroitsEcrans.DecideDesMissions(A) ? Attention(_t.MissionsAApprouver) : TonCarte.Info)" OnClick="@(() => Ouvrir("prestations/missions?statut=Soumise"))" />
             <FassCarteChiffre Valeur="@_t.MissionsEnCours.ToString()" Libelle="mission(s) en cours" Icone="@Icons.Material.Filled.Flight"
                               Ton="TonCarte.Info" OnClick="@(() => Ouvrir("prestations/missions?statut=Approuvee"))" />
             <FassCarteChiffre Valeur="@_t.MissionsAVenir.ToString()" Libelle="approuvée(s) à venir" Icone="@Icons.Material.Filled.Event"
@@ -76,7 +76,7 @@ else
         </div>
     }
 
-    @if (A(CatalogueDroits.Achat.ConsulterContrats))
+    @if (A(CatalogueDroits.Contrats.ConsulterContrats))
     {
         <h4 class="mb-sm">Suivi de contrats</h4>
         <div class="cartes-chiffres mb-md">
@@ -95,18 +95,18 @@ else
         </div>
     }
 
-    @if (A(CatalogueDroits.Achat.GererEnquetes) || A(CatalogueDroits.Achat.SaisirFichesEnquete) || A(CatalogueDroits.Achat.TraiterPlainte))
+    @if (DroitsEcrans.TravailleSurLesEnquetes(A) || DroitsEcrans.TraiteDesPlaintes(A))
     {
         <h4 class="mb-sm">Enquêtes et plaintes</h4>
         <div class="cartes-chiffres mb-md">
-            @if (A(CatalogueDroits.Achat.GererEnquetes) || A(CatalogueDroits.Achat.SaisirFichesEnquete))
+            @if (DroitsEcrans.TravailleSurLesEnquetes(A))
             {
                 <FassCarteChiffre Valeur="@_t.EchantillonsEnCours.ToString()" Libelle="échantillon(s) d'enquête en cours" Icone="@Icons.Material.Filled.Casino"
                                   Ton="TonCarte.Info" OnClick="@(() => Ouvrir("prestations/enquetes"))" />
                 <FassCarteChiffre Valeur="@_t.FichesASaisir.ToString()" Libelle="fiche(s) d'enquête à saisir" Icone="@Icons.Material.Filled.Quiz"
                                   Ton="@Attention(_t.FichesASaisir)" OnClick="@(() => Ouvrir("prestations/enquetes"))" />
             }
-            @if (A(CatalogueDroits.Achat.TraiterPlainte))
+            @if (DroitsEcrans.TraiteDesPlaintes(A))
             {
                 <FassCarteChiffre Valeur="@_t.PlaintesOuvertes.ToString()" Libelle="plainte(s) en cours" Icone="@Icons.Material.Filled.Feedback"
                                   Ton="TonCarte.Info" OnClick="@(() => Ouvrir("prestations/plaintes"))" />
@@ -117,7 +117,7 @@ else
     }
 
     <div class="quick-links-grid">
-        @if (A(CatalogueDroits.Achat.DeciderDossier) || A(CatalogueDroits.Achat.AffecterFacture) || A(CatalogueDroits.Achat.ConsulterFactures))
+        @if (DroitsEcrans.VoitLesFactures(A))
         {
             <a class="quick-link-card" href="prestations/factures">
                 <Icon IconName="@Icons.Material.Filled.ReceiptLong" Width="40" Height="40" />
@@ -125,7 +125,7 @@ else
                 <span class="text-muted text-center">Liste, filtres, dossiers et parcours</span>
             </a>
         }
-        @if (A(CatalogueDroits.Achat.ImporterFactures))
+        @if (A(CatalogueDroits.Validation.ImporterFactures))
         {
             <a class="quick-link-card" href="prestations/verification/import">
                 <Icon IconName="@Icons.Material.Filled.UploadFile" Width="40" Height="40" />
@@ -133,7 +133,7 @@ else
                 <span class="text-muted text-center">Modèle Excel et import d'une facture</span>
             </a>
         }
-        @if (A(CatalogueDroits.Achat.GererMissions) || A(CatalogueDroits.Achat.ApprouverMission))
+        @if (DroitsEcrans.GereDesMissions(A) || DroitsEcrans.DecideDesMissions(A))
         {
             <a class="quick-link-card" href="prestations/missions">
                 <Icon IconName="@Icons.Material.Filled.Flight" Width="40" Height="40" />
@@ -141,7 +141,7 @@ else
                 <span class="text-muted text-center">Qui vérifie quelle zone de santé, et quand</span>
             </a>
         }
-        @if (A(CatalogueDroits.Achat.ConsulterContrats))
+        @if (A(CatalogueDroits.Contrats.ConsulterContrats))
         {
             <a class="quick-link-card" href="prestations/contrats">
                 <Icon IconName="@Icons.Material.Filled.Handshake" Width="40" Height="40" />
@@ -149,7 +149,7 @@ else
                 <span class="text-muted text-center">Consommation, alertes, mensualités, avenants</span>
             </a>
         }
-        @if (A(CatalogueDroits.Achat.GererEnquetes) || A(CatalogueDroits.Achat.SaisirFichesEnquete))
+        @if (DroitsEcrans.TravailleSurLesEnquetes(A))
         {
             <a class="quick-link-card" href="prestations/enquetes">
                 <Icon IconName="@Icons.Material.Filled.Poll" Width="40" Height="40" />
@@ -157,7 +157,7 @@ else
                 <span class="text-muted text-center">Échantillons, fiches et résultats</span>
             </a>
         }
-        @if (A(CatalogueDroits.Achat.TraiterPlainte))
+        @if (DroitsEcrans.TraiteDesPlaintes(A))
         {
             <a class="quick-link-card" href="prestations/plaintes">
                 <Icon IconName="@Icons.Material.Filled.Feedback" Width="40" Height="40" />

@@ -70,7 +70,8 @@ else
     private List<Succursale>? _succursales;
     private List<Agent> _agents = [];
 
-    private bool PeutModifier => Session.APermission(CatalogueDroits.Presence.GererReferentiel);
+    private const string TypeSocle = "Succursale";
+    private bool PeutModifier => Eupfass.Domaine.Commun.ReglesSocle.PeutGerer(TypeSocle, Session.APermission);
 
     protected override async Task OnInitializedAsync() => await ChargerAsync();
 

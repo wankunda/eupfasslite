@@ -34,7 +34,7 @@ public sealed class ServiceGardePoste(BaseLocale db, SessionPoste session, TimeP
     public DateOnly Aujourdhui => DateOnly.FromDateTime(Maintenant);
 
     public bool PeutPlanifier => session.APermission(CatalogueDroits.Presence.PlanifierGardes);
-    public bool PeutArbitrer => session.APermission(CatalogueDroits.Presence.Arbitrer);
+    public bool PeutArbitrer => ReglesJournee.PeutArbitrer(session.APermission);
 
     // ======================================================================== planning de garde
 
@@ -164,7 +164,7 @@ public sealed class ServiceGardePoste(BaseLocale db, SessionPoste session, TimeP
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> ArbitrerAsync(DecisionArbitrage d, CancellationToken ct = default)
     {
-        if (!PeutArbitrer) return "Vous n'avez pas la permission d'arbitrer les journées.";
+        if (!session.APermission(ReglesJournee.PermissionDecision(d.Decision))) return "Vous n'avez pas la permission de prendre cette décision d'arbitrage.";
         var id = ReglesJournee.IdArbitrage(d.IdAgent, d.Jour);
         var existant = await db.ArbitragesJournees.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (existant is { EstSupprime: false }) return "Cette journée a déjà été arbitrée.";

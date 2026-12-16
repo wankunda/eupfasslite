@@ -40,11 +40,13 @@ internal static class OutilsPresence
 public sealed class GestionnairePointer(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.Pointer;
-    public string Permission => CatalogueDroits.Presence.Pointer;
+    public string Permission => "";
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<SaisiePointage>(operation) is not { } s) return "Contenu de l'opération illisible.";
+        var droit = ReglesPresence.PermissionPointage(s.Type); // arrivée ou départ
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
         if (await db.Pointages.AnyAsync(p => p.Id == s.IdPointage, ct)) return null; // déjà reçu (rejeu)
 
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == s.IdAgent, ct);
@@ -67,7 +69,7 @@ public sealed class GestionnairePointer(TimeProvider horloge) : IGestionnaireOpe
 public sealed class GestionnaireCorrigerDepart(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.CorrigerDepart;
-    public string Permission => CatalogueDroits.Presence.CorrigerPointages;
+    public string Permission => CatalogueDroits.Presence.CorrigerDepart;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -94,7 +96,7 @@ public sealed class GestionnaireCorrigerDepart(TimeProvider horloge) : IGestionn
 public sealed class GestionnaireAjouterDepartOublie(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.AjouterDepartOublie;
-    public string Permission => CatalogueDroits.Presence.CorrigerPointages;
+    public string Permission => CatalogueDroits.Presence.CorrigerDepart;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -116,7 +118,7 @@ public sealed class GestionnaireAjouterDepartOublie(TimeProvider horloge) : IGes
 public sealed class GestionnaireSupprimerPointageIncomplet(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.SupprimerPointageIncomplet;
-    public string Permission => CatalogueDroits.Presence.CorrigerPointages;
+    public string Permission => CatalogueDroits.Presence.SupprimerPointageJournee;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {

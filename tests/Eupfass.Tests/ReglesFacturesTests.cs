@@ -14,9 +14,10 @@ public class ReglesFacturesTests
     /// <summary>Un acteur qui n'a QUE les permissions données.</summary>
     private static Acteur Avec(Guid id, params string[] permissions) => new(id, permissions.Contains);
 
-    private static readonly Acteur LeVerificateur = Avec(Verificateur, CatalogueDroits.Achat.DeciderDossier, CatalogueDroits.Achat.PasserVerifiee);
-    private static readonly Acteur DataManager = Avec(Guid.NewGuid(), CatalogueDroits.Achat.ModifierFactureVerifiee,
-        CatalogueDroits.Achat.ValiderFacture, CatalogueDroits.Achat.RenvoyerVerification, CatalogueDroits.Achat.AnnulerValidation);
+    private static readonly Acteur LeVerificateur = Avec(Verificateur, CatalogueDroits.Verification.ConsulterMesFactures,
+        CatalogueDroits.Verification.ValiderDossier, CatalogueDroits.Verification.EcarterDossier, CatalogueDroits.Verification.AjournerDossier, CatalogueDroits.Verification.PasserVerifiee);
+    private static readonly Acteur DataManager = Avec(Guid.NewGuid(), CatalogueDroits.Validation.ModifierDossierVerifie,
+        CatalogueDroits.Validation.ValiderFacture, CatalogueDroits.Validation.RenvoyerVerification, CatalogueDroits.Validation.AnnulerValidationFacture);
 
     /// <summary>Une facture du vérificateur, avec des dossiers d'un jour (= 1 épisode chacun).</summary>
     private static Facture FactureAvec(EtatFacture etat, params (decimal Tp, EtatDossier Etat)[] dossiers) => new()
@@ -86,7 +87,7 @@ public class ReglesFacturesTests
     {
         var facture = FactureAvec(EtatFacture.Affectee);
         Assert.Null(ReglesFactures.RaisonRefusOuverture(facture, LeVerificateur));
-        Assert.NotNull(ReglesFactures.RaisonRefusOuverture(facture, Avec(Guid.NewGuid(), CatalogueDroits.Achat.DeciderDossier)));
+        Assert.NotNull(ReglesFactures.RaisonRefusOuverture(facture, Avec(Guid.NewGuid(), CatalogueDroits.Verification.ValiderDossier)));
     }
 
     [Fact]
@@ -123,7 +124,7 @@ public class ReglesFacturesTests
     public void Un_autre_verificateur_ne_decide_pas()
     {
         var facture = FactureAvec(EtatFacture.Ouverte, (10m, EtatDossier.Declare));
-        var autre = Avec(Guid.NewGuid(), CatalogueDroits.Achat.DeciderDossier);
+        var autre = Avec(Guid.NewGuid(), CatalogueDroits.Verification.ValiderDossier);
         Assert.NotNull(ReglesFactures.RaisonRefusDecision(facture, facture.Dossiers[0], DecisionDossier.Valider, null, autre));
     }
 

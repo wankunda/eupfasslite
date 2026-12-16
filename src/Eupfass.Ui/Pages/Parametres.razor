@@ -164,7 +164,7 @@
     private int _refusees;
     private string? _derniereSynchro;
 
-    private bool PeutChangerAdresse => Session.APermission(Eupfass.Domaine.Administration.CatalogueDroits.Admin.GererPostes);
+    private bool PeutChangerAdresse => Session.APermission(Eupfass.Domaine.Administration.CatalogueDroits.Admin.AutoriserPoste);
 
     private static string Version =>
         System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "inconnue";

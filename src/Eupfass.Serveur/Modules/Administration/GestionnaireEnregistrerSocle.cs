@@ -11,8 +11,8 @@ namespace Eupfass.Serveur.Modules.Administration;
 /// <summary>
 /// Applique « enregistrer une ligne du socle » envoyée par un poste : création si l'Id est nouveau,
 /// sinon recopie des valeurs. La Version et la date sont données par le serveur (SaveChangesAsync).
-/// La permission dépend du type de la ligne (ReglesSocle.PermissionPour) : ACHAT.Referentiel.Gerer pour les
-/// projets, structures, contrats... ; PRES.Referentiel.Gerer pour les agents, fonctions et succursales.
+/// La permission dépend du type de la ligne et de l'action (ReglesSocle.PermissionPour), avec les codes de la Suite :
+/// PROJ.AjouterStructure, CONTR.ModifierTarif, PERS.AjouterAgent, ADMIN.ModifierSuccursale...
 /// </summary>
 public sealed class GestionnaireEnregistrerSocle : IGestionnaireOperation
 {
@@ -25,18 +25,19 @@ public sealed class GestionnaireEnregistrerSocle : IGestionnaireOperation
         if (donnees is null || !ReglesSocle.Types.TryGetValue(donnees.TypeEntite, out var type))
             return "Contenu de l'opération illisible.";
 
-        var droit = ReglesSocle.PermissionPour(donnees.TypeEntite);
-        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
-
         // JsonSerializer sait créer l'objet à partir du type trouvé dans le dictionnaire
         if (JsonSerializer.Deserialize(donnees.EntiteJson, type) is not Entite recue)
             return "Contenu de l'opération illisible.";
+
+        // Ajouter ou modifier : ce ne sont pas les mêmes permissions (comme dans la Suite)
+        var existante = (Entite?)await db.FindAsync(type, [recue.Id], ct);
+        var droit = ReglesSocle.PermissionPour(donnees.TypeEntite, creation: existante is null);
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
 
         ReglesSocle.Preparer(recue);
         var refus = ReglesSocle.RaisonRefus(recue);
         if (refus is not null) return refus;
 
-        var existante = (Entite?)await db.FindAsync(type, [recue.Id], ct);
         if (existante is null)
         {
             db.Add(recue);

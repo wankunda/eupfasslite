@@ -15,7 +15,7 @@ public sealed class ServicePlaintesPoste(BaseLocale db, SessionPoste session, Ti
 {
     public DateOnly Aujourdhui => DateOnly.FromDateTime(horloge.GetLocalNow().DateTime);
 
-    public bool VoitSensibles => session.APermission(CatalogueDroits.Achat.ConsulterPlaintesSensibles);
+    public bool VoitSensibles => session.APermission(CatalogueDroits.Registres.ConsulterPlaintesSensibles);
 
     /// <summary>Les plaintes, les plus récentes d'abord. Les plaintes EAS/HS n'apparaissent qu'aux comptes habilités.</summary>
     public async Task<List<Plainte>> ListerAsync(CancellationToken ct = default)
@@ -28,7 +28,7 @@ public sealed class ServicePlaintesPoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> EnregistrerAsync(SaisiePlainte s, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.TraiterPlainte)) return "Vous n'avez pas la permission de saisir les plaintes.";
+        if (!session.APermission(CatalogueDroits.Registres.SaisirPlainte)) return "Vous n'avez pas la permission de saisir les plaintes.";
         var existante = await db.Plaintes.FirstOrDefaultAsync(p => p.Id == s.IdPlainte, ct);
         if (ReglesPlaintes.EstSensible(existante?.Categorie ?? s.Categorie) && !VoitSensibles)
             return "Les plaintes EAS/HS sont réservées aux comptes habilités.";
@@ -43,7 +43,7 @@ public sealed class ServicePlaintesPoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> ChangerStatutAsync(ChangementStatutPlainte c, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.TraiterPlainte)) return "Vous n'avez pas la permission de traiter les plaintes.";
+        if (!session.APermission(CatalogueDroits.Registres.TraiterPlainte)) return "Vous n'avez pas la permission de traiter les plaintes.";
         var plainte = await db.Plaintes.FirstOrDefaultAsync(p => p.Id == c.IdPlainte, ct);
         if (plainte is not null && ReglesPlaintes.EstSensible(plainte.Categorie) && !VoitSensibles)
             return "Les plaintes EAS/HS sont réservées aux comptes habilités.";

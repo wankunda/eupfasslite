@@ -6,7 +6,8 @@
 @*
     Matrice des droits d'un rôle : port de RolesPage de la Suite. Choix du rôle, recherche, « Cochées seulement »,
     modules et rubriques qui se déplient, « Tout cocher / Tout décocher », puis « Enregistrer ».
-    La rubrique est la partie du milieu du code (ACHAT.Validation.Valider → « Validation »).
+    Les codes sont ceux de la Suite (VERIF.ValiderDossier...) : un panneau par module de la Suite, rangés sous les
+    3 modules de Lite (Achat de prestations, Présence, Administration).
     Le rôle Administrateur est en lecture seule : il a toujours toutes les permissions.
 *@
 
@@ -46,8 +47,14 @@ else
         <div class="alert alert-info mb-md"><Icon IconName="@Icons.Material.Filled.Info" /><p>Le rôle Administrateur a toujours toutes les permissions : il ne se modifie pas.</p></div>
     }
 
+    string? moduleLitePrecedent = null;
     @foreach (var module in Modules)
     {
+        @if (module.ModuleLite != moduleLitePrecedent)
+        {
+            moduleLitePrecedent = module.ModuleLite;
+            <h4 class="mt-md mb-sm">@NomModuleLite(module.ModuleLite)</h4>
+        }
         var permissions = Filtrer(module.Code).ToList();
         if (permissions.Count == 0 && FiltreActif) continue;
         var ouvert = FiltreActif || _ouverts.Contains(module.Code);
@@ -71,8 +78,11 @@ else
             {
                 @foreach (var groupe in permissions.GroupBy(Rubrique))
                 {
-                    <h5 class="mt-sm mb-xs text-muted">@groupe.Key
-                        <span class="badge badge-secondary ml-xs">@groupe.Count(p => _coches.Contains(p.Code))/@groupe.Count()</span></h5>
+                    @if (groupe.Key is not null)
+                    {
+                        <h5 class="mt-sm mb-xs text-muted">@groupe.Key
+                            <span class="badge badge-secondary ml-xs">@groupe.Count(p => _coches.Contains(p.Code))/@groupe.Count()</span></h5>
+                    }
                     @foreach (var p in groupe)
                     {
                         var codePerm = p.Code;
@@ -108,8 +118,11 @@ else
     private bool FiltreActif => !string.IsNullOrWhiteSpace(_texte) || _cocheesSeulement;
     private static IEnumerable<DefinitionModule> Modules => CatalogueDroits.Modules.OrderBy(m => m.Ordre);
 
-    /// <summary>La rubrique d'une permission : la partie du milieu de son code.</summary>
-    private static string Rubrique(DefinitionPermission p) => p.Code.Split('.') is { Length: > 2 } parties ? parties[1] : "Général";
+    /// <summary>La rubrique d'une permission : la partie du milieu d'un code à 3 parties ; null (pas de titre) pour les codes de la Suite.</summary>
+    private static string? Rubrique(DefinitionPermission p) => p.Code.Split('.') is { Length: > 2 } parties ? parties[1] : null;
+
+    // Titre « Achat de prestations / Présence / Administration » posé au-dessus du premier module de la Suite de chacun
+    private static string NomModuleLite(string code) => ModulesUi.Accessibles(_ => true).FirstOrDefault(m => m.Code == code)?.Nom ?? code;
 
     private IEnumerable<DefinitionPermission> Filtrer(string module) => CatalogueDroits.Permissions.Where(p =>
         p.Code.StartsWith(module + ".")

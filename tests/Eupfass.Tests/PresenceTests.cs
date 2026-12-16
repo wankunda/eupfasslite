@@ -109,7 +109,7 @@ public class PresenceTests
         var idCompte = Guid.NewGuid();
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(idCompte, "Accueil et RH", new HashSet<string>
         {
-            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.Pointer, CatalogueDroits.Presence.CorrigerPointages,
+            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.PointerArrivee, CatalogueDroits.Presence.PointerDepart, CatalogueDroits.Presence.CorrigerDepart, CatalogueDroits.Presence.SupprimerPointageJournee,
         }));
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();
@@ -253,7 +253,7 @@ public class PresenceTests
         using var poste = SynchroTests.CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Accueil et RH", new HashSet<string>
         {
-            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.Pointer, CatalogueDroits.Presence.SaisirAbsences,
+            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.PointerArrivee, CatalogueDroits.Presence.PointerDepart, CatalogueDroits.Presence.SaisirAbsenceApprouvee, CatalogueDroits.Presence.ModifierAbsence, CatalogueDroits.Presence.AnnulerAbsence, CatalogueDroits.Presence.NoterSortie, CatalogueDroits.Presence.NoterVisite, CatalogueDroits.Presence.NoterDepartVisiteur,
         }));
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();
@@ -393,8 +393,8 @@ public class PresenceTests
         using var poste = SynchroTests.CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "RH", new HashSet<string>
         {
-            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.Pointer,
-            CatalogueDroits.Presence.PlanifierGardes, CatalogueDroits.Presence.Arbitrer,
+            CatalogueDroits.Presence.Acceder, CatalogueDroits.Presence.PointerArrivee, CatalogueDroits.Presence.PointerDepart,
+            CatalogueDroits.Presence.PlanifierGardes, CatalogueDroits.Presence.ArbitrerJourneeComplete, CatalogueDroits.Presence.ArbitrerJourneeProrata, CatalogueDroits.Presence.InvaliderJournee,
         }));
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();

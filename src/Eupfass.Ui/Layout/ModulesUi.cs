@@ -12,18 +12,18 @@ public static class ModulesUi
 {
     public sealed record InfosModule(string Code, string Nom, string Adresse, string Icone, string Description);
 
-    private static readonly Dictionary<string, (string Adresse, string Icone, string Description)> Infos = new()
-    {
-        [Modules.AchatPrestations] = ("prestations", Icons.Material.Filled.ShoppingCart, "Factures, missions, contrats, enquêtes et plaintes"),
-        [Modules.Presence] = ("presence", Icons.Material.Filled.AccessTime, "Registre de présence, absences, sorties, visites et gardes"),
-        [Modules.Administration] = ("administration", Icons.Material.Filled.Settings, "Comptes, rôles, postes et chiffres du site"),
-    };
+    // Les 3 modules de l'écran, dans l'ordre d'affichage
+    private static readonly InfosModule[] Infos =
+    [
+        new(Modules.AchatPrestations, "Achat de prestations", "prestations", Icons.Material.Filled.ShoppingCart, "Factures, missions, contrats, enquêtes et plaintes"),
+        new(Modules.Presence, "Présence", "presence", Icons.Material.Filled.AccessTime, "Registre de présence, absences, sorties, visites et gardes"),
+        new(Modules.Administration, "Administration", "administration", Icons.Material.Filled.Settings, "Comptes, rôles, postes et chiffres du site"),
+    ];
 
-    /// <summary>Les modules que l'utilisateur peut ouvrir (permission MODULE.Acceder), dans l'ordre du catalogue.</summary>
+    /// <summary>
+    /// Les modules que l'utilisateur peut ouvrir : ceux dont il a la permission « Acceder » d'au moins un module
+    /// de la Suite qu'ils regroupent (voir <see cref="CatalogueDroits.PeutOuvrir"/>).
+    /// </summary>
     public static IReadOnlyList<InfosModule> Accessibles(Func<string, bool> aPermission) =>
-        CatalogueDroits.Modules
-            .OrderBy(m => m.Ordre)
-            .Where(m => Infos.ContainsKey(m.Code) && aPermission(m.Code + ".Acceder"))
-            .Select(m => new InfosModule(m.Code, m.Nom, Infos[m.Code].Adresse, Infos[m.Code].Icone, Infos[m.Code].Description))
-            .ToList();
+        Infos.Where(m => CatalogueDroits.PeutOuvrir(m.Code, aPermission)).ToList();
 }

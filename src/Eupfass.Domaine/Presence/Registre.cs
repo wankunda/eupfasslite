@@ -1,3 +1,4 @@
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
@@ -111,6 +112,17 @@ public sealed record DepartVisiteur(Guid IdVisite, TimeOnly Depart, string? Obse
 /// <summary>Règles des absences, sorties et visites, les MÊMES sur le poste et sur le serveur.</summary>
 public static class ReglesRegistre
 {
+    /// <summary>Codes de la Suite : approuver (PRES.ApprouverAbsence) ou refuser (PRES.RefuserAbsence) une absence.</summary>
+    public static string PermissionDecision(DecisionAbsence decision) =>
+        decision == DecisionAbsence.Approuver ? D.Presence.ApprouverAbsence : D.Presence.RefuserAbsence;
+
+    /// <summary>
+    /// Saisir une absence : la RH (PRES.SaisirAbsenceApprouvee) ; une absence « non justifiée » est notée par l'accueil
+    /// à la clôture de la journée (PRES.PointerDepart, comme les départs de ce moment-là).
+    /// </summary>
+    public static string PermissionSaisie(TypeAbsence type) =>
+        type == TypeAbsence.NonJustifiee ? D.Presence.PointerDepart : D.Presence.SaisirAbsenceApprouvee;
+
     public const int LongueurMaxMotif = 500;
     public const int LongueurMaxTexte = 250;
     public const string MoyenPersonnel = "Moyen personnel";

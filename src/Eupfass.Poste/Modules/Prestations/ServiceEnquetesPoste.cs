@@ -27,9 +27,16 @@ public sealed record FactureTirable(Guid Id, string NumFacture, string Structure
 public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, TimeProvider horloge)
 {
     public DateOnly Aujourdhui => DateOnly.FromDateTime(horloge.GetLocalNow().DateTime);
-    public bool PeutGerer => session.APermission(CatalogueDroits.Achat.GererEnquetes);
-    public bool PeutSaisir => session.APermission(CatalogueDroits.Achat.SaisirFichesEnquete);
-    public bool PeutPublier => session.APermission(CatalogueDroits.Achat.PublierEnquete);
+    // Codes de la Suite : « gérer » = l'une des permissions du validateur ; chaque action vérifie la sienne
+    public bool PeutGerer => A(CatalogueDroits.Enquete.GererQuestionnairesEnquete) || A(CatalogueDroits.Enquete.GenererFichesEnquete)
+        || A(CatalogueDroits.Enquete.ConfierEchantillonsOps) || A(CatalogueDroits.Enquete.CloturerEnquete) || A(CatalogueDroits.Enquete.AnonymiserEnquete);
+    public bool PeutGererQuestionnaires => A(CatalogueDroits.Enquete.GererQuestionnairesEnquete);
+    public bool PeutPublierQuestionnaires => A(CatalogueDroits.Enquete.PublierQuestionnaireEnquete);
+    public bool PeutTirer => A(CatalogueDroits.Enquete.GenererFichesEnquete);
+    public bool PeutSaisir => A(CatalogueDroits.Enquete.SaisirReponses) || A(CatalogueDroits.Enquete.CorrigerIdentiteEnquete);
+
+    private bool A(string permission) => session.APermission(permission);
+    public bool PeutPublier => session.APermission(CatalogueDroits.Enquete.PublierResultatsEnquete);
 
     private const string RefusGerer = "Vous n'avez pas la permission de gérer les enquêtes.";
     private const string RefusSaisir = "Vous n'avez pas la permission de compléter les fiches d'enquête.";
@@ -44,7 +51,7 @@ public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, Ti
 
     public async Task<string?> EnregistrerQuestionnaireAsync(SaisieQuestionnaire s, CancellationToken ct = default)
     {
-        if (!PeutGerer) return RefusGerer;
+        if (!PeutGererQuestionnaires) return RefusGerer;
         var existant = await db.Questionnaires.FirstOrDefaultAsync(q => q.Id == s.IdQuestionnaire, ct);
         if (ReglesQuestionnaire.RaisonRefusSaisie(s, existant) is { } refus) return refus;
         if (ReglesQuestionnaire.Appliquer(s, existant) is { } nouveau) db.Questionnaires.Add(nouveau);
@@ -53,7 +60,7 @@ public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, Ti
 
     public async Task<string?> ChangerQuestionnaireAsync(ChangementQuestionnaire c, CancellationToken ct = default)
     {
-        if (!PeutGerer) return RefusGerer;
+        if (!PeutPublierQuestionnaires) return RefusGerer;
         var q = await db.Questionnaires.FirstOrDefaultAsync(x => x.Id == c.IdQuestionnaire, ct);
         if (ReglesQuestionnaire.RaisonRefusChangement(q, c) is { } refus) return refus;
         ReglesQuestionnaire.Appliquer(q!, c);
@@ -106,7 +113,7 @@ public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>L'identifiant du nouvel échantillon, ou la raison du refus.</returns>
     public async Task<(Guid? Id, string? Refus)> TirerAsync(Guid idFacture, Guid idQuestionnaire, int effectif, CancellationToken ct = default)
     {
-        if (!PeutGerer) return (null, RefusGerer);
+        if (!PeutTirer) return (null, RefusGerer);
         var facture = await db.Factures.Include(f => f.Dossiers).FirstOrDefaultAsync(f => f.Id == idFacture, ct);
         var questionnaire = await db.Questionnaires.FirstOrDefaultAsync(q => q.Id == idQuestionnaire, ct);
         var existant = await db.Echantillons.AnyAsync(e => e.IdFacture == idFacture && e.Statut != StatutEchantillon.Annule && !e.EstSupprime, ct);
@@ -151,7 +158,7 @@ public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, Ti
 
     public async Task<string?> ChangerEchantillonAsync(ChangementEchantillon c, CancellationToken ct = default)
     {
-        if (!PeutGerer) return RefusGerer;
+        if (!A(ReglesEnquete.PermissionPour(c.Action))) return RefusGerer;
         var e = await db.Echantillons.FirstOrDefaultAsync(x => x.Id == c.IdEchantillon, ct);
         var enqueteurExiste = c.IdEnqueteur is { } id && await db.Agents.AnyAsync(a => a.Id == id && !a.EstSupprime, ct);
         if (ReglesEnquete.RaisonRefusChangement(e, c, Aujourdhui, enqueteurExiste) is { } refus) return refus;
@@ -164,7 +171,7 @@ public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, Ti
 
     public async Task<string?> SaisirIdentiteAsync(SaisieIdentite s, CancellationToken ct = default)
     {
-        if (!PeutSaisir) return RefusSaisir;
+        if (!A(CatalogueDroits.Enquete.CorrigerIdentiteEnquete)) return RefusSaisir;
         var fiche = await db.FichesEnquete.FirstOrDefaultAsync(f => f.Id == s.IdFiche, ct);
         if (fiche is null) return "Fiche introuvable.";
         var echantillon = await db.Echantillons.FirstOrDefaultAsync(e => e.Id == fiche.IdEchantillon, ct);
@@ -175,7 +182,7 @@ public sealed class ServiceEnquetesPoste(BaseLocale db, SessionPoste session, Ti
 
     public async Task<string?> SaisirReponsesAsync(SaisieReponses s, CancellationToken ct = default)
     {
-        if (!PeutSaisir) return RefusSaisir;
+        if (!A(CatalogueDroits.Enquete.SaisirReponses)) return RefusSaisir;
         var fiche = await db.FichesEnquete.FirstOrDefaultAsync(f => f.Id == s.IdFiche, ct);
         if (fiche is null) return "Fiche introuvable.";
         var echantillon = await db.Echantillons.FirstOrDefaultAsync(e => e.Id == fiche.IdEchantillon, ct);

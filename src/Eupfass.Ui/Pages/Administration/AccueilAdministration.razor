@@ -19,23 +19,23 @@
 }
 else
 {
-    @if (A(CatalogueDroits.Admin.GererComptes) || A(CatalogueDroits.Admin.GererRoles) || A(CatalogueDroits.Admin.GererPostes))
+    @if (DroitsEcrans.GereLesComptes(A) || DroitsEcrans.GereLesRoles(A) || A(CatalogueDroits.Admin.AutoriserPoste))
     {
         <h4 class="mb-sm">Accès</h4>
         <div class="cartes-chiffres mb-md">
-            @if (A(CatalogueDroits.Admin.GererComptes))
+            @if (DroitsEcrans.GereLesComptes(A))
             {
                 <FassCarteChiffre Valeur="@Texte(_t.ComptesActifs)" Libelle="compte(s) actif(s)" Icone="@Icons.Material.Filled.People"
                                   Ton="TonCarte.Info" OnClick="@(() => Ouvrir("administration/comptes"))" />
                 <FassCarteChiffre Valeur="@Texte(_t.ComptesBloques)" Libelle="compte(s) bloqué(s) (mots de passe erronés)" Icone="@Icons.Material.Filled.Lock"
                                   Ton="@Alerte(_t.ComptesBloques, TonCarte.Danger)" OnClick="@(() => Ouvrir("administration/comptes"))" />
             }
-            @if (A(CatalogueDroits.Admin.GererRoles))
+            @if (DroitsEcrans.GereLesRoles(A))
             {
                 <FassCarteChiffre Valeur="@Texte(_t.Parametrage.Roles)" Libelle="rôle(s)" Icone="@Icons.Material.Filled.Security"
                                   Ton="TonCarte.Info" OnClick="@(() => Ouvrir("administration/roles"))" />
             }
-            @if (A(CatalogueDroits.Admin.GererPostes))
+            @if (A(CatalogueDroits.Admin.AutoriserPoste))
             {
                 <FassCarteChiffre Valeur="@Texte(_t.PostesEnAttente)" Libelle="poste(s) à autoriser" Icone="@Icons.Material.Filled.Computer"
                                   Ton="@Alerte(_t.PostesEnAttente, TonCarte.Alerte)" OnClick="@(() => Ouvrir("administration/postes"))" />
@@ -61,7 +61,7 @@ else
 
     <h4 class="mb-sm">Raccourcis</h4>
     <div class="quick-links-grid">
-        @if (A(CatalogueDroits.Admin.GererComptes))
+        @if (DroitsEcrans.GereLesComptes(A))
         {
             <a class="quick-link-card" href="administration/comptes">
                 <Icon IconName="@Icons.Material.Filled.People" Width="40" Height="40" />
@@ -69,7 +69,7 @@ else
                 <span class="text-muted text-center">Créer, modifier, débloquer, mot de passe provisoire</span>
             </a>
         }
-        @if (A(CatalogueDroits.Admin.GererRoles))
+        @if (DroitsEcrans.GereLesRoles(A))
         {
             <a class="quick-link-card" href="administration/roles">
                 <Icon IconName="@Icons.Material.Filled.AdminPanelSettings" Width="40" Height="40" />
@@ -77,7 +77,7 @@ else
                 <span class="text-muted text-center">Qui a le droit de faire quoi, module par module</span>
             </a>
         }
-        @if (A(CatalogueDroits.Admin.GererPostes))
+        @if (A(CatalogueDroits.Admin.AutoriserPoste))
         {
             <a class="quick-link-card" href="administration/postes">
                 <Icon IconName="@Icons.Material.Filled.Computer" Width="40" Height="40" />
@@ -85,7 +85,7 @@ else
                 <span class="text-muted text-center">Autoriser ou bloquer un ordinateur</span>
             </a>
         }
-        @if (A(CatalogueDroits.Achat.GererReferentiel) || A(CatalogueDroits.Presence.GererReferentiel))
+        @if (DroitsEcrans.ImporteDesDonnees(A))
         {
             <a class="quick-link-card" href="administration/import">
                 <Icon IconName="@Icons.Material.Filled.UploadFile" Width="40" Height="40" />
@@ -93,7 +93,7 @@ else
                 <span class="text-muted text-center">Remplir les données de référence d'un coup</span>
             </a>
         }
-        @if (A(CatalogueDroits.Admin.GererStatistiquesSite))
+        @if (A(CatalogueDroits.Admin.ImporterStatistiques))
         {
             <a class="quick-link-card" href="administration/statistiques-site">
                 <Icon IconName="@Icons.Material.Filled.BarChart" Width="40" Height="40" />

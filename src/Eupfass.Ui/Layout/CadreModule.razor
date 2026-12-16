@@ -48,7 +48,7 @@
                     @Menu
 
                     @* Les autres modules ouverts à ce compte, pour passer de l'un à l'autre sans revenir à l'accueil *@
-                    @{ var autres = ModulesUi.Accessibles(Session.APermission).Where(m => m.Code + ".Acceder" != Permission).ToList(); }
+                    @{ var autres = ModulesUi.Accessibles(Session.APermission).Where(m => m.Code != Module).ToList(); }
                     @if (autres.Count > 0)
                     {
                         <div class="drawer-section-title">Modules</div>
@@ -141,13 +141,13 @@
                 <Toast />
                 <Modal />
                 <MessageBox />
-                @if (Permission is null || Session.APermission(Permission))
+                @if (Module is null || CatalogueDroits.PeutOuvrir(Module, Session.APermission))
                 {
                     @ChildContent
                 }
                 else
                 {
-                    <p>Vous n'avez pas accès à ce module. Demandez la permission <code>@Permission</code> à l'administrateur.</p>
+                    <p>Vous n'avez pas accès à ce module. Demandez à l'administrateur une permission « Accéder » d'un de ses modules de la Suite.</p>
                 }
             </main>
         </div>
@@ -164,8 +164,11 @@
     /// </summary>
     [Parameter] public string Theme { get; set; } = "institution";
 
-    /// <summary>Permission demandée pour ouvrir le module (null = tout utilisateur connecté).</summary>
-    [Parameter] public string? Permission { get; set; }
+    /// <summary>
+    /// Code du module Lite (ACHAT, PRES, ADMIN ; null = tout utilisateur connecté). On l'ouvre dès qu'on a la permission
+    /// « Acceder » d'un des modules de la Suite qu'il regroupe (ex. VERIF.Acceder ou MISS.Acceder pour ACHAT).
+    /// </summary>
+    [Parameter] public string? Module { get; set; }
 
     /// <summary>Les liens (LienMenu) des rubriques du module. Null = pas de menu latéral (accueil).</summary>
     [Parameter] public RenderFragment? Menu { get; set; }

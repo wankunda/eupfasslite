@@ -1,3 +1,4 @@
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -120,6 +121,10 @@ public sealed record ConfirmationPerformance(Guid IdContrat, string PeriodeDebut
 /// <summary>Règles pures des contrats de performance, partagées par le poste et le serveur.</summary>
 public static class ReglesPerformance
 {
+    /// <summary>Codes de la Suite : le déclaré se saisit en Validation, le constaté par le vérificateur.</summary>
+    public static string PermissionSaisie(NatureValeur nature) =>
+        nature == NatureValeur.Declaree ? D.Validation.SaisirPrestationsCS : D.Verification.SaisirPrestationsVerifiees;
+
     public static readonly IReadOnlyList<int> PeriodesPossibles = [1, 3, 6];
     public const int LongueurObservation = 500;
 

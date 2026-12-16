@@ -22,7 +22,7 @@
 
 @if (!PeutModifier)
 {
-    <div class="alert alert-warning mb-md"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Consultation seulement : il faut la permission @CatalogueDroits.Presence.GererReferentiel pour modifier les fonctions.</p></div>
+    <div class="alert alert-warning mb-md"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Consultation seulement : il faut la permission @(Eupfass.Domaine.Commun.ReglesSocle.PermissionPour(TypeSocle, false)) pour modifier les fonctions.</p></div>
 }
 
 <div class="cartes-chiffres">
@@ -68,7 +68,8 @@
     private Dictionary<string, int> _agentsParFonction = [];
     private HashSet<Guid> _enAttente = [];
 
-    private bool PeutModifier => Session.APermission(CatalogueDroits.Presence.GererReferentiel);
+    private const string TypeSocle = "Fonction";
+    private bool PeutModifier => Eupfass.Domaine.Commun.ReglesSocle.PeutGerer(TypeSocle, Session.APermission);
 
     protected override async Task OnInitializedAsync() => await ChargerAsync();
 

@@ -53,7 +53,7 @@
 }
 
 @* Clôture de la journée (accueil) : aperçu, en lecture seule, des agents qui seront notés absents d'office *@
-@if (Registre.TientLeRegistre && _absentsCloture is not null)
+@if (Registre.PeutCloturer && _absentsCloture is not null)
 {
     <div class="glass-panel mb-md">
         <h4>À la clôture de la journée</h4>
@@ -109,13 +109,13 @@ else
                                 }
                             </td>
                             <td class="action-buttons">
-                                @if (Registre.PeutSaisirAbsences && ReglesRegistre.PeutModifier(a.Statut))
+                                @if (Registre.PeutModifierAbsences && ReglesRegistre.PeutModifier(a.Statut))
                                 {
                                     <FassButton Variant="ButtonVariant.Success" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Edit"
                                                 Tooltip="@(a.Type == TypeAbsence.NonJustifiee ? "Requalifier (justificatif reçu)" : "Modifier")" OnClick="() => Modifier(a)" />
                                 }
                                 @* Une absence approuvée s'annule encore (erreur de saisie, congé reporté) *@
-                                @if (Registre.PeutSaisirAbsences && ReglesRegistre.PeutAnnuler(a.Statut))
+                                @if (Registre.PeutAnnulerAbsences && ReglesRegistre.PeutAnnuler(a.Statut))
                                 {
                                     <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Cancel" Tooltip="Annuler l'absence"
                                                 Disabled="_occupe" OnClick="() => AnnulerAsync(a)" />
@@ -159,7 +159,7 @@ else
     private async Task ChargerAsync()
     {
         _lignes = await Registre.AbsencesAsync(DateOnly.MinValue, DateOnly.MaxValue);
-        _absentsCloture = Registre.TientLeRegistre ? (await Registre.ApercuClotureAsync()).Absents : null;
+        _absentsCloture = Registre.PeutCloturer ? (await Registre.ApercuClotureAsync()).Absents : null;
     }
 
     private IEnumerable<LigneAbsence> Liste() => (_lignes ?? []).Where(l => _vue switch

@@ -1,3 +1,4 @@
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 using Eupfass.Domaine.Prestations.Contrats;
 using Eupfass.Domaine.Prestations.Performances;
 
@@ -56,15 +57,38 @@ public static class ReglesSocle
     };
 
     /// <summary>
-    /// La permission qu'il faut pour enregistrer une ligne de ce type : chaque donnée de référence se gère
-    /// dans le module qui s'en sert. Agents, fonctions et succursales : Présence ; tout le reste : Achat.
-    /// Le serveur refait ce contrôle (GestionnaireEnregistrerSocle).
+    /// Les permissions de la Suite pour chaque type du socle : (ajouter, modifier). Chaque donnée de référence se gère
+    /// dans le module qui s'en sert : agents, fonctions et succursales dans Présence ; tout le reste dans Achat.
     /// </summary>
-    public static string PermissionPour(string typeEntite) => typeEntite switch
+    private static readonly Dictionary<string, (string Ajouter, string Modifier)> Droits = new()
     {
-        nameof(Agent) or nameof(Fonction) or nameof(Succursale) => Administration.CatalogueDroits.Presence.GererReferentiel,
-        _ => Administration.CatalogueDroits.Achat.GererReferentiel,
+        [nameof(Bailleur)] = (D.Projets.AjouterBailleur, D.Projets.ModifierBailleur),
+        [nameof(Projet)] = (D.Projets.AjouterProjet, D.Projets.ModifierProjet),
+        [nameof(ZoneSante)] = (D.Projets.AjouterZone, D.Projets.ModifierZone),
+        [nameof(Structure)] = (D.Projets.AjouterStructure, D.Projets.ModifierStructure),
+        [nameof(Indicateur)] = (D.Projets.AjouterIndicateur, D.Projets.ModifierIndicateur),
+        [nameof(PalierPerformance)] = (D.Projets.GererPaliers, D.Projets.GererPaliers),
+        [nameof(Contrat)] = (D.Contrats.AjouterContrat, D.Contrats.ModifierContrat),
+        [nameof(Tarif)] = (D.Contrats.AjouterTarif, D.Contrats.ModifierTarif),
+        [nameof(Agent)] = (D.Personnel.AjouterAgent, D.Personnel.ModifierAgent),
+        [nameof(Fonction)] = (D.Personnel.AjouterFonction, D.Personnel.ModifierFonction),
+        [nameof(Succursale)] = (D.Admin.AjouterSuccursale, D.Admin.ModifierSuccursale),
     };
+
+    /// <summary>
+    /// La permission qu'il faut pour enregistrer une ligne de ce type : « Ajouter » pour une nouvelle ligne,
+    /// « Modifier » pour une ligne existante. Le serveur refait ce contrôle (GestionnaireEnregistrerSocle).
+    /// </summary>
+    public static string PermissionPour(string typeEntite, bool creation) =>
+        Droits.TryGetValue(typeEntite, out var d) ? (creation ? d.Ajouter : d.Modifier) : D.Admin.ImporterDonneesBase;
+
+    /// <summary>Peut-on ajouter OU modifier des lignes de ce type ? (pour afficher les boutons et l'import Excel)</summary>
+    public static bool PeutGerer(string typeEntite, Func<string, bool> aPermission) =>
+        Droits.TryGetValue(typeEntite, out var d) && (aPermission(d.Ajouter) || aPermission(d.Modifier));
+
+    /// <summary>Le module de Lite qui gère ce type : Présence pour agents, fonctions et succursales ; Achat pour le reste.</summary>
+    public static string ModuleLite(string typeEntite) =>
+        typeEntite is nameof(Agent) or nameof(Fonction) or nameof(Succursale) ? Modules.Presence : Modules.AchatPrestations;
 
     /// <summary>Texte affiché dans les listes : « Antenne de Kabinda (KAB) » (ReglesSuccursales.Affichage de la Suite).</summary>
     public static string Affichage(Succursale s) => string.IsNullOrWhiteSpace(s.Code) ? s.Nom : $"{s.Nom} ({s.Code})";

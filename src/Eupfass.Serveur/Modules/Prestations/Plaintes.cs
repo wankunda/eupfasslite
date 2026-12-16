@@ -94,13 +94,13 @@ public sealed class LimiteurDepots
 public sealed class GestionnaireEnregistrerPlainte(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPlaintes.EnregistrerPlainte;
-    public string Permission => CatalogueDroits.Achat.TraiterPlainte;
+    public string Permission => CatalogueDroits.Registres.SaisirPlainte;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<SaisiePlainte>(operation) is not { } s) return "Contenu de l'opération illisible.";
         var existante = await db.Plaintes.FirstOrDefaultAsync(p => p.Id == s.IdPlainte, ct);
-        if (ReglesPlaintes.EstSensible(existante?.Categorie ?? s.Categorie) && !acteur.APermission(CatalogueDroits.Achat.ConsulterPlaintesSensibles))
+        if (ReglesPlaintes.EstSensible(existante?.Categorie ?? s.Categorie) && !acteur.APermission(CatalogueDroits.Registres.ConsulterPlaintesSensibles))
             return "Les plaintes EAS/HS sont réservées aux comptes habilités.";
 
         // Un jour de marge : le poste vit à l'heure locale
@@ -120,13 +120,13 @@ public sealed class GestionnaireEnregistrerPlainte(TimeProvider horloge) : IGest
 public sealed class GestionnaireChangerStatutPlainte(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPlaintes.ChangerStatutPlainte;
-    public string Permission => CatalogueDroits.Achat.TraiterPlainte;
+    public string Permission => CatalogueDroits.Registres.TraiterPlainte;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<ChangementStatutPlainte>(operation) is not { } c) return "Contenu de l'opération illisible.";
         var plainte = await db.Plaintes.FirstOrDefaultAsync(p => p.Id == c.IdPlainte, ct);
-        if (plainte is not null && ReglesPlaintes.EstSensible(plainte.Categorie) && !acteur.APermission(CatalogueDroits.Achat.ConsulterPlaintesSensibles))
+        if (plainte is not null && ReglesPlaintes.EstSensible(plainte.Categorie) && !acteur.APermission(CatalogueDroits.Registres.ConsulterPlaintesSensibles))
             return "Les plaintes EAS/HS sont réservées aux comptes habilités.";
 
         var aujourdhui = DateOnly.FromDateTime(horloge.GetUtcNow().UtcDateTime).AddDays(1);

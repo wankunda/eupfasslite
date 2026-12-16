@@ -15,7 +15,7 @@
 <FassEnTetePage Titre="Chiffres du site public" Icone="@Icons.Material.Filled.BarChart" RetourHref="administration" RetourTexte="Administration"
                 SousTitre="L'historique importé ici s'ajoute aux chiffres calculés depuis Lite ; pour une même structure et une même période, l'historique l'emporte." />
 
-@if (!Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))
+@if (!Session.APermission(CatalogueDroits.Admin.ImporterStatistiques))
 {
     <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez pas la permission d'importer l'historique du site.</p></div>
     return;
@@ -99,7 +99,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite)) await ChargerAsync();
+        if (Session.APermission(CatalogueDroits.Admin.ImporterStatistiques)) await ChargerAsync();
     }
 
     private async Task ChargerAsync()

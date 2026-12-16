@@ -112,7 +112,7 @@ public class PlaintesTests
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Agent",
-            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.TraiterPlainte }));
+            new HashSet<string> { CatalogueDroits.Verification.Acceder, CatalogueDroits.Registres.TraiterPlainte, CatalogueDroits.Registres.SaisirPlainte, CatalogueDroits.Registres.ConsulterPlaintes }));
         var plaintes = poste.GetRequiredService<ServicePlaintesPoste>();
 
         var recue = Assert.Single(await plaintes.ListerAsync());

@@ -5,14 +5,14 @@
 
 @*
     Registre des visiteurs : port de l'écran VisitesPage de la Suite (en-tête, cartes chiffrées, tableau paginé,
-    « Nouvelle visite » dans la fenêtre modale). Lite : c'est l'accueil qui note (PRES.Pointer).
+    « Nouvelle visite » dans la fenêtre modale). Lite : c'est l'accueil qui note (PRES.NoterVisite, PRES.NoterDepartVisiteur).
     Une visite peut aussi se noter depuis « Présences du jour » (bouton « Visite » sur la carte de l'agent).
 *@
 
 <FassEnTetePage Titre="Visites" Icone="@Icons.Material.Filled.Groups" RetourHref="presence" RetourTexte="Tableau de bord">
     <Actions>
         <FassInputDate @bind-Value="_jour" @bind-Value:after="ChargerAsync" Clearable="false" />
-        @if (Registre.TientLeRegistre && Jour == Registre.Aujourdhui)
+        @if (Registre.PeutNoterVisites && Jour == Registre.Aujourdhui)
         {
             <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.PersonAdd" IconSize="16" OnClick="Nouvelle">Nouvelle visite</FassButton>
         }
@@ -57,7 +57,7 @@ else
                                 {
                                     @d.ToString("HH:mm")
                                 }
-                                else if (Registre.TientLeRegistre)
+                                else if (Registre.PeutNoterDepartsVisiteurs)
                                 {
                                     <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => DepartAsync(v)">Noter le départ</FassButton>
                                 }

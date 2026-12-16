@@ -23,7 +23,7 @@ public class AdministrationTests
     {
         Assert.NotNull(ReglesAdministration.RaisonRefusRole("", []));
         Assert.NotNull(ReglesAdministration.RaisonRefusRole("Vérificateur", ["ACHAT.Inventee"]));
-        Assert.Null(ReglesAdministration.RaisonRefusRole("Vérificateur", [CatalogueDroits.Achat.DeciderDossier]));
+        Assert.Null(ReglesAdministration.RaisonRefusRole("Vérificateur", [CatalogueDroits.Verification.ValiderDossier]));
         Assert.NotNull(ReglesAdministration.RaisonRefusCompte("jean dupont", "Jean")); // espace interdit
     }
 
@@ -35,12 +35,12 @@ public class AdministrationTests
         var admin = serveur.GetRequiredService<ServiceAdministration>();
 
         Assert.Null(await admin.CreerRoleAsync(new DemandeRole("Vérificateur", null,
-            [CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.DeciderDossier])));
+            [CatalogueDroits.Verification.Acceder, CatalogueDroits.Verification.ValiderDossier])));
         Assert.Null(await admin.CreerCompteAsync(new DemandeCreationCompte("jean", "Jean K.", "MotDePasse1", ["Vérificateur"])));
 
         var connexion = await serveur.GetRequiredService<ServiceConnexion>()
             .ConnecterAsync(new DemandeConnexion("jean", "MotDePasse1", Guid.NewGuid(), "PC"));
-        Assert.Equal([CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.DeciderDossier], connexion.Reponse!.Permissions);
+        Assert.Equal([CatalogueDroits.Verification.Acceder, CatalogueDroits.Verification.ValiderDossier], connexion.Reponse!.Permissions);
 
         // Doublon refusé, en français
         Assert.Equal("Cet identifiant est déjà pris.",
@@ -90,7 +90,7 @@ public class AdministrationTests
         Assert.NotNull(await admin.ModifierRoleAsync(roleAdmin.Id, new DemandeRole("Autre", null, [])));
         Assert.NotNull(await admin.SupprimerRoleAsync(roleAdmin.Id));
 
-        await admin.CreerRoleAsync(new DemandeRole("Pointeur", null, [CatalogueDroits.Presence.Pointer]));
+        await admin.CreerRoleAsync(new DemandeRole("Pointeur", null, [CatalogueDroits.Presence.PointerArrivee, CatalogueDroits.Presence.PointerDepart]));
         await admin.CreerCompteAsync(new DemandeCreationCompte("marie", "Marie", "MotDePasse1", ["Pointeur"]));
         var pointeur = (await admin.ListerRolesAsync()).Single(r => r.Nom == "Pointeur");
         Assert.Equal(1, pointeur.NombreComptes);
@@ -134,7 +134,7 @@ public class AdministrationTests
         {
             await scope.ServiceProvider.GetRequiredService<ServiceInitialisation>().InitialiserAsync("admin", "MotDePasse1");
             var admin = scope.ServiceProvider.GetRequiredService<ServiceAdministration>();
-            await admin.CreerRoleAsync(new DemandeRole("Pointeur", null, [CatalogueDroits.Presence.Pointer]));
+            await admin.CreerRoleAsync(new DemandeRole("Pointeur", null, [CatalogueDroits.Presence.PointerArrivee, CatalogueDroits.Presence.PointerDepart]));
             await admin.CreerCompteAsync(new DemandeCreationCompte("marie", "Marie", "MotDePasse1", ["Pointeur"]));
         }
         await app.StartAsync();

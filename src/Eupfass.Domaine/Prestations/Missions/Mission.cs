@@ -77,9 +77,14 @@ public static class ReglesMissions
     public static bool PeutPasser(StatutMission de, StatutMission vers) =>
         Transitions.TryGetValue(de, out var possibles) && possibles.Contains(vers);
 
-    /// <summary>Approuver et refuser demandent ApprouverMission ; le reste (soumettre, reprendre, clôturer), GererMissions.</summary>
-    public static string PermissionPour(StatutMission vers) =>
-        vers is StatutMission.Approuvee or StatutMission.Refusee ? CatalogueDroits.Achat.ApprouverMission : CatalogueDroits.Achat.GererMissions;
+    /// <summary>La permission de la Suite pour chaque passage : approuver, refuser, soumettre (ou reprendre en brouillon), clôturer.</summary>
+    public static string PermissionPour(StatutMission vers) => vers switch
+    {
+        StatutMission.Approuvee => CatalogueDroits.Missions.ApprouverMission,
+        StatutMission.Refusee => CatalogueDroits.Missions.RefuserMission,
+        StatutMission.Cloturee => CatalogueDroits.Missions.CloturerMission,
+        _ => CatalogueDroits.Missions.SoumettreMission, // soumettre, ou reprendre en brouillon
+    };
 
     /// <summary>Contrôle du formulaire. <paramref name="existante"/> : la mission avant modification (null pour une création).</summary>
     public static string? RaisonRefusSaisie(SaisieMission s, Mission? existante)

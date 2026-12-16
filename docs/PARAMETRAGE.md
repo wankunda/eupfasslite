@@ -39,9 +39,9 @@ Les tâches restent séparées : celui qui vérifie ne valide pas, celui qui val
 
 Chaque donnée de référence se gère dans le module qui s'en sert, dans la section **Référentiel** de son menu :
 
-- **Achat de prestations › Référentiel** (permission `ACHAT.Referentiel.Gerer`) : bailleurs, projets, zones de
+- **Achat de prestations › Référentiel** (permissions de la Suite `PROJ.Ajouter…`/`PROJ.Modifier…`, `CONTR.AjouterContrat`, `CONTR.AjouterTarif`...) : bailleurs, projets, zones de
   santé, structures, contrats et tarifs, indicateurs et paliers ;
-- **Présence › Référentiel** (permission `PRES.Referentiel.Gerer`) : agents, fonctions, succursales.
+- **Présence › Référentiel** (`PERS.AjouterAgent`, `PERS.AjouterFonction`, `ADMIN.AjouterSuccursale` et leurs « Modifier ») : agents, fonctions, succursales.
 
 Ordre obligatoire, car chaque liste cite la précédente **par son nom exact** :
 

@@ -59,7 +59,7 @@ public static class MotDePasseOublie
 /// <summary>Noms partagés entre le serveur (qui écrit le jeton) et le poste.</summary>
 public static class ConstantesConnexion
 {
-    /// <summary>Type de « claim » (information du jeton) qui porte une permission, ex. « ACHAT.Acceder ».</summary>
+    /// <summary>Type de « claim » (information du jeton) qui porte une permission, ex. « VERIF.Acceder ».</summary>
     public const string TypePermission = "permission";
 
     /// <summary>Type de claim qui porte l'identifiant du poste.</summary>

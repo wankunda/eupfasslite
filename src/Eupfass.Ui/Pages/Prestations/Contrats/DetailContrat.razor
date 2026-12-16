@@ -39,7 +39,7 @@
 <FassEnTetePage Titre="@($"Contrat n° {c.Numero}")" Icone="@Icons.Material.Filled.Handshake" RetourHref="/prestations/contrats" RetourTexte="Liste des contrats"
                 SousTitre="@($"{_structure ?? "—"} · {_projet ?? "—"}")">
     <Actions>
-        @if (Session.APermission(CatalogueDroits.Achat.GererAvenants))
+        @if (Session.APermission(CatalogueDroits.Contrats.AjouterAvenant))
         {
             <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16" OnClick="NouvelAvenant">Nouvel avenant</FassButton>
         }
@@ -188,7 +188,7 @@ else if (performance)
                                 <td data-label="Fixée par">@(l.Echeance.NumeroAvenant is { } n ? $"Avenant n° {n}" : "Contrat d'origine")</td>
                                 <td data-label="État"><span class="badge @BadgeMensualite(l.Etat)">@ReglesEcheancier.Libelle(l.Etat)</span></td>
                                 <td class="text-right">
-                                    @if (l.ResteAPayer > 0 && Session.APermission(CatalogueDroits.Achat.PayerMensualite))
+                                    @if (l.ResteAPayer > 0 && Session.APermission(CatalogueDroits.Paiement.MarquerPaiementPaye))
                                     {
                                         <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Variant="ButtonVariant.Success"
                                                     Icon="@Icons.Material.Filled.Payments" IconSize="16" OnClick="() => OuvrirPaiement(l)">Payer</FassButton>
@@ -277,7 +277,7 @@ else if (performance)
                                     <div class="d-flex gap-xs justify-end">
                                         <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Text" Icon="@Icons.Material.Filled.Visibility" IconSize="16"
                                                     OnClick="() => BasculerDetail(e.PeriodeDebut)">Indicateurs</FassButton>
-                                        @if (e.Etat == EtatEvaluation.AConfirmer && Session.APermission(CatalogueDroits.Achat.ConfirmerPerformance))
+                                        @if (e.Etat == EtatEvaluation.AConfirmer && Session.APermission(CatalogueDroits.Verification.ConfirmerPerformance))
                                         {
                                             <FassButton Size="ButtonSize.Small" Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.DoneAll" IconSize="16"
                                                         OnClick="() => OuvrirConfirmation(e.PeriodeDebut)">Confirmer</FassButton>

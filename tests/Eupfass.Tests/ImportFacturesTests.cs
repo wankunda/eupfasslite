@@ -91,7 +91,7 @@ public class ImportFacturesTests
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Data manager",
-            new HashSet<string> { CatalogueDroits.Achat.ImporterFactures }));
+            new HashSet<string> { CatalogueDroits.Validation.ImporterFactures }));
         var import = poste.GetRequiredService<ImportFacturesPoste>();
 
         // Agir : fabriquer le modèle, le « remplir » comme le ferait l'hôpital, puis l'importer

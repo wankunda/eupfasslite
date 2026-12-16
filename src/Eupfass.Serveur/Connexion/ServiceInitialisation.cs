@@ -14,6 +14,7 @@ public sealed class ServiceInitialisation(UserManager<Utilisateur> comptes, Role
 {
     public async Task InitialiserAsync(string? identifiantAdmin, string? motDePasseAdmin)
     {
+        await RemplacerAnciensCodesAsync();
         var role = await AssurerRoleAdministrateurAsync();
 
         // Le premier compte n'est créé que si la base n'a encore AUCUN compte
@@ -26,6 +27,29 @@ public sealed class ServiceInitialisation(UserManager<Utilisateur> comptes, Role
             throw new InvalidOperationException("Premier administrateur refusé : "
                 + string.Join(" ", resultat.Errors.Select(e => e.Description)));
         await comptes.AddToRoleAsync(admin, role.Name!);
+    }
+
+    /// <summary>
+    /// Depuis le 16/12/2026, Lite utilise les codes de permission de la Suite. Un rôle créé avant garde ses droits :
+    /// chaque ancien code (ex. « PRES.Pointer ») est remplacé par ses codes de la Suite (« PRES.PointerArrivee »,
+    /// « PRES.PointerDepart »...), comme le fait la Suite quand elle déplace une permission. Rien à faire la fois suivante.
+    /// </summary>
+    private async Task RemplacerAnciensCodesAsync()
+    {
+        foreach (var role in roles.Roles.ToList())
+        {
+            var actuels = (await roles.GetClaimsAsync(role)).Where(c => c.Type == ConstantesConnexion.TypePermission).ToList();
+            var anciens = actuels.Where(c => CatalogueDroits.AnciensCodes.ContainsKey(c.Value)).ToList();
+            if (anciens.Count == 0) continue;
+
+            var dejaLa = actuels.Select(c => c.Value).ToHashSet();
+            foreach (var ancien in anciens)
+            {
+                await roles.RemoveClaimAsync(role, ancien);
+                foreach (var nouveau in CatalogueDroits.AnciensCodes[ancien.Value].Where(dejaLa.Add))
+                    await roles.AddClaimAsync(role, new Claim(ConstantesConnexion.TypePermission, nouveau));
+            }
+        }
     }
 
     /// <summary>

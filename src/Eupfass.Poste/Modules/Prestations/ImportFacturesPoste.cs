@@ -51,7 +51,7 @@ public sealed class ImportFacturesPoste(BaseLocale db, SessionPoste session, Tim
     /// <summary>Lit et contrôle un fichier rempli. Rien n'est enregistré.</summary>
     public async Task<RapportImportFacture> LireAsync(Stream fichier, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.ImporterFactures))
+        if (!session.APermission(CatalogueDroits.Validation.ImporterFactures))
             return Refus("Vous n'avez pas la permission d'importer des factures.");
 
         var lu = FichierFactureExcel.Lire(fichier);
@@ -89,7 +89,7 @@ public sealed class ImportFacturesPoste(BaseLocale db, SessionPoste session, Tim
     /// <summary>Crée la facture sur le poste et met l'opération en file (un seul SaveChanges).</summary>
     public async Task<string?> EnregistrerAsync(DonneesImporterFacture donnees, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.ImporterFactures))
+        if (!session.APermission(CatalogueDroits.Validation.ImporterFactures))
             return "Vous n'avez pas la permission d'importer des factures.";
         var preparee = await PreparerAsync(donnees, ct);
         if (!preparee.EstValide) return string.Join(" ", preparee.Erreurs);

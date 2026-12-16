@@ -63,7 +63,7 @@ public sealed class ServiceContratsPoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> PayerMensualiteAsync(SaisiePaiementMensualite saisie, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.PayerMensualite)) return "Vous n'avez pas la permission de saisir le paiement d'une mensualité.";
+        if (!session.APermission(CatalogueDroits.Paiement.MarquerPaiementPaye)) return "Vous n'avez pas la permission de saisir le paiement d'une mensualité.";
         var s = saisie with { IdPaiement = Guid.CreateVersion7() };
         var suivi = await SuiviAsync(s.IdContrat, ct);
         var refus = ReglesEcheancier.RaisonRefusPaiement(s, suivi?.Contrat, suivi?.Mensualites ?? [], Aujourdhui);
@@ -85,7 +85,7 @@ public sealed class ServiceContratsPoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> EnregistrerAvenantAsync(SaisieAvenant saisie, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.GererAvenants)) return "Vous n'avez pas la permission d'enregistrer un avenant.";
+        if (!session.APermission(CatalogueDroits.Contrats.AjouterAvenant)) return "Vous n'avez pas la permission d'enregistrer un avenant.";
 
         // Un identifiant pour chaque nouveau tarif, choisi ici pour que le serveur crée les mêmes
         var s = saisie with { IdsNouveauxTarifs = [.. saisie.Tarifs.Select(t => t.Retirer ? (Guid?)null : Guid.CreateVersion7())] };
@@ -128,8 +128,9 @@ public sealed class ServiceMissionsPoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> EnregistrerAsync(SaisieMission s, CancellationToken ct = default)
     {
-        if (!session.APermission(CatalogueDroits.Achat.GererMissions)) return "Vous n'avez pas la permission de gérer les missions.";
         var mission = await db.Missions.Include(m => m.Participants).FirstOrDefaultAsync(m => m.Id == s.IdMission, ct);
+        if (!session.APermission(mission is null ? CatalogueDroits.Missions.AjouterMission : CatalogueDroits.Missions.ModifierMission))
+            return mission is null ? "Vous n'avez pas la permission de créer une mission." : "Vous n'avez pas la permission de modifier une mission.";
 
         var refus = ReglesMissions.RaisonRefusSaisie(s, mission);
         if (refus is not null) return refus;

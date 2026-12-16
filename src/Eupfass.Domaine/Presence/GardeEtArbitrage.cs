@@ -1,3 +1,4 @@
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
@@ -221,6 +222,18 @@ public static class ReglesRotationGarde
 
 public static class ReglesJournee
 {
+    /// <summary>Codes de la Suite : une permission par décision d'arbitrage.</summary>
+    public static string PermissionDecision(DecisionJournee decision) => decision switch
+    {
+        DecisionJournee.JourneeComplete => D.Presence.ArbitrerJourneeComplete,
+        DecisionJournee.Prorata => D.Presence.ArbitrerJourneeProrata,
+        _ => D.Presence.InvaliderJournee,
+    };
+
+    /// <summary>Peut-on arbitrer au moins d'une façon ? (pour montrer l'écran)</summary>
+    public static bool PeutArbitrer(Func<string, bool> aPermission) =>
+        Enum.GetValues<DecisionJournee>().Any(d => aPermission(PermissionDecision(d)));
+
     public const int MinutesJourneeComplete = 8 * 60;
     public const int MinutesMinimumProrata = 4 * 60;
     public const decimal TauxMinimumProrata = 0.5m;

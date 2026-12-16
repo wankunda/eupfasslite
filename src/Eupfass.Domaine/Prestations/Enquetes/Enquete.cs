@@ -1,3 +1,4 @@
+using D = Eupfass.Domaine.Administration.CatalogueDroits;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -281,6 +282,14 @@ public static class ReglesQuestionnaire
 
 public static class ReglesEnquete
 {
+    /// <summary>Codes de la Suite pour chaque action sur un échantillon.</summary>
+    public static string PermissionPour(ActionEchantillon action) => action switch
+    {
+        ActionEchantillon.Affecter => D.Enquete.ConfierEchantillonsOps,
+        ActionEchantillon.Anonymiser => D.Enquete.AnonymiserEnquete,
+        _ => D.Enquete.CloturerEnquete, // clôturer, annuler, rouvrir
+    };
+
     public const int EffectifParDefaut = 30, EffectifMax = 500;
 
     /// <summary>Le calcul du tirage (gardé avec l'échantillon : on sait lequel rejouer).</summary>

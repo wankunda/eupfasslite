@@ -259,8 +259,8 @@ public class ForfaitPerformanceTests
         await moteur.SynchroniserAsync();
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Chef", new HashSet<string>
         {
-            CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.SaisirIndicateurs, CatalogueDroits.Achat.ConfirmerPerformance,
-            CatalogueDroits.Achat.PayerMensualite,
+            CatalogueDroits.Verification.Acceder, CatalogueDroits.Validation.SaisirPrestationsCS, CatalogueDroits.Verification.SaisirPrestationsVerifiees, CatalogueDroits.Verification.ConfirmerPerformance,
+            CatalogueDroits.Paiement.MarquerPaiementPaye,
         }));
         var performance = poste.GetRequiredService<ServicePerformancePoste>();
         var contrats = poste.GetRequiredService<ServiceContratsPoste>();
@@ -304,7 +304,7 @@ public class ForfaitPerformanceTests
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Chef",
-            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.GererAvenants, CatalogueDroits.Achat.PayerMensualite }));
+            new HashSet<string> { CatalogueDroits.Verification.Acceder, CatalogueDroits.Contrats.AjouterAvenant, CatalogueDroits.Paiement.MarquerPaiementPaye }));
         var contrats = poste.GetRequiredService<ServiceContratsPoste>();
 
         // Le premier mois est payé : un avenant qui prend effet ce mois-là s'applique au mois suivant

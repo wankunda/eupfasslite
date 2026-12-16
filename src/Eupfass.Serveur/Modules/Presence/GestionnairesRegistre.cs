@@ -13,7 +13,7 @@ namespace Eupfass.Serveur.Modules.Presence;
 // du Domaine (ReglesRegistre) avec les données du serveur, qui voit celles de tous les postes.
 
 /// <summary>
-/// « EnregistrerAbsence » : l'absence non justifiée (clôture de la journée) demande PRES.Pointer (l'accueil) ;
+/// « EnregistrerAbsence » : l'absence non justifiée (clôture de la journée) demande PRES.PointerDepart (l'accueil) ;
 /// les autres types, PRES.SaisirAbsences (la RH). La permission dépend donc du contenu : on entre avec
 /// PRES.Acceder et on vérifie le reste ici.
 /// </summary>
@@ -25,7 +25,7 @@ public sealed class GestionnaireEnregistrerAbsence(TimeProvider horloge) : IGest
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<SaisieAbsence>(operation) is not { } s) return "Contenu de l'opération illisible.";
-        var droit = s.Type == TypeAbsence.NonJustifiee ? CatalogueDroits.Presence.Pointer : CatalogueDroits.Presence.SaisirAbsences;
+        var droit = ReglesRegistre.PermissionSaisie(s.Type);
         if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
         if (await db.Absences.AnyAsync(a => a.Id == s.IdAbsence, ct)) return null; // déjà reçue (rejeu)
 
@@ -41,7 +41,7 @@ public sealed class GestionnaireEnregistrerAbsence(TimeProvider horloge) : IGest
 public sealed class GestionnaireModifierAbsence(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.ModifierAbsence;
-    public string Permission => CatalogueDroits.Presence.SaisirAbsences;
+    public string Permission => CatalogueDroits.Presence.ModifierAbsence;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -59,7 +59,7 @@ public sealed class GestionnaireModifierAbsence(TimeProvider horloge) : IGestion
 public sealed class GestionnaireAnnulerAbsence : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.AnnulerAbsence;
-    public string Permission => CatalogueDroits.Presence.SaisirAbsences;
+    public string Permission => CatalogueDroits.Presence.AnnulerAbsence;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -74,11 +74,13 @@ public sealed class GestionnaireAnnulerAbsence : IGestionnaireOperation
 public sealed class GestionnaireDeciderAbsence(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.DeciderAbsence;
-    public string Permission => CatalogueDroits.Presence.ApprouverAbsence;
+    public string Permission => "";
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<DecisionSurAbsence>(operation) is not { } d) return "Contenu de l'opération illisible.";
+        var droit = ReglesRegistre.PermissionDecision(d.Decision); // approuver ou refuser
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
         var absence = await db.Absences.FirstOrDefaultAsync(a => a.Id == d.IdAbsence, ct);
         if (ReglesRegistre.RaisonRefusDecision(d, absence, acteur.Id) is { } refus) return refus;
         if (absence!.Statut == ReglesRegistre.StatutApres(d.Decision)) return null; // même décision déjà prise
@@ -92,7 +94,7 @@ public sealed class GestionnaireDeciderAbsence(TimeProvider horloge) : IGestionn
 public sealed class GestionnaireEnregistrerSortie : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.EnregistrerSortie;
-    public string Permission => CatalogueDroits.Presence.Pointer;
+    public string Permission => CatalogueDroits.Presence.NoterSortie;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -116,7 +118,7 @@ public sealed class GestionnaireEnregistrerSortie : IGestionnaireOperation
 public sealed class GestionnaireNoterRetourSortie : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.NoterRetourSortie;
-    public string Permission => CatalogueDroits.Presence.Pointer;
+    public string Permission => CatalogueDroits.Presence.NoterSortie;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -131,7 +133,7 @@ public sealed class GestionnaireNoterRetourSortie : IGestionnaireOperation
 public sealed class GestionnaireCorrigerSortie : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.CorrigerSortie;
-    public string Permission => CatalogueDroits.Presence.CorrigerPointages;
+    public string Permission => CatalogueDroits.Presence.CorrigerSortie;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -147,7 +149,7 @@ public sealed class GestionnaireCorrigerSortie : IGestionnaireOperation
 public sealed class GestionnaireEnregistrerVisite : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.EnregistrerVisite;
-    public string Permission => CatalogueDroits.Presence.Pointer;
+    public string Permission => CatalogueDroits.Presence.NoterVisite;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -163,7 +165,7 @@ public sealed class GestionnaireEnregistrerVisite : IGestionnaireOperation
 public sealed class GestionnaireNoterDepartVisiteur : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.NoterDepartVisiteur;
-    public string Permission => CatalogueDroits.Presence.Pointer;
+    public string Permission => CatalogueDroits.Presence.NoterDepartVisiteur;
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
@@ -225,11 +227,13 @@ public sealed class GestionnaireRetirerGarde(TimeProvider horloge) : IGestionnai
 public sealed class GestionnaireArbitrerJournee(TimeProvider horloge) : IGestionnaireOperation
 {
     public string TypeOperation => OperationsPresence.ArbitrerJournee;
-    public string Permission => CatalogueDroits.Presence.Arbitrer;
+    public string Permission => "";
 
     public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
     {
         if (Contenu.Lire<DecisionArbitrage>(operation) is not { } d) return "Contenu de l'opération illisible.";
+        var droit = ReglesJournee.PermissionDecision(d.Decision); // une permission par décision
+        if (!acteur.APermission(droit)) return $"Permission manquante : {droit}.";
         var existant = await db.ArbitragesJournees.FirstOrDefaultAsync(a => a.Id == ReglesJournee.IdArbitrage(d.IdAgent, d.Jour), ct);
         var evaluation = ReglesJournee.Evaluer(await OutilsPresence.DuJourAsync(db, d.IdAgent, d.Jour, ct));
         var aujourdhui = DateOnly.FromDateTime(OutilsPresence.Maintenant(horloge));

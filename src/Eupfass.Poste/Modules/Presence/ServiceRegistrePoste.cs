@@ -31,10 +31,20 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     public DateOnly Aujourdhui => DateOnly.FromDateTime(Maintenant);
     private TimeOnly Heure => TimeOnly.FromDateTime(Maintenant);
 
-    public bool TientLeRegistre => session.APermission(CatalogueDroits.Presence.Pointer);
-    public bool PeutSaisirAbsences => session.APermission(CatalogueDroits.Presence.SaisirAbsences);
-    public bool PeutDecider => session.APermission(CatalogueDroits.Presence.ApprouverAbsence);
-    public bool PeutCorriger => session.APermission(CatalogueDroits.Presence.CorrigerPointages);
+    // Codes de la Suite. « Tenir le registre » = l'une des permissions de l'accueil ; chaque action vérifie la sienne.
+    public bool TientLeRegistre => A(CatalogueDroits.Presence.PointerArrivee) || A(CatalogueDroits.Presence.PointerDepart)
+        || A(CatalogueDroits.Presence.NoterSortie) || A(CatalogueDroits.Presence.NoterVisite) || A(CatalogueDroits.Presence.NoterDepartVisiteur);
+    public bool PeutSaisirAbsences => A(CatalogueDroits.Presence.SaisirAbsenceApprouvee);
+    public bool PeutModifierAbsences => A(CatalogueDroits.Presence.ModifierAbsence);
+    public bool PeutAnnulerAbsences => A(CatalogueDroits.Presence.AnnulerAbsence);
+    public bool PeutDecider => A(CatalogueDroits.Presence.ApprouverAbsence) || A(CatalogueDroits.Presence.RefuserAbsence);
+    public bool PeutCorriger => A(CatalogueDroits.Presence.CorrigerSortie);
+    public bool PeutNoterSorties => A(CatalogueDroits.Presence.NoterSortie);
+    public bool PeutNoterVisites => A(CatalogueDroits.Presence.NoterVisite);
+    public bool PeutNoterDepartsVisiteurs => A(CatalogueDroits.Presence.NoterDepartVisiteur);
+    public bool PeutCloturer => A(CatalogueDroits.Presence.PointerDepart);
+
+    private bool A(string permission) => session.APermission(permission);
     public Guid IdCompte => session.Utilisateur?.Id ?? Guid.Empty;
 
     public Task<List<Agent>> AgentsActifsAsync(CancellationToken ct = default)
@@ -57,8 +67,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> EnregistrerAbsenceAsync(SaisieAbsence s, CancellationToken ct = default)
     {
-        var droit = s.Type == TypeAbsence.NonJustifiee ? TientLeRegistre : PeutSaisirAbsences;
-        if (!droit) return "Vous n'avez pas la permission d'enregistrer ce type d'absence.";
+        if (!A(ReglesRegistre.PermissionSaisie(s.Type))) return "Vous n'avez pas la permission d'enregistrer ce type d'absence.";
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == s.IdAgent, ct);
         var autres = await db.Absences.Where(a => a.IdAgent == s.IdAgent).ToListAsync(ct);
         if (ReglesRegistre.RaisonRefusSaisie(s, agent, autres) is { } refus) return refus;
@@ -70,7 +79,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> ModifierAbsenceAsync(SaisieAbsence s, CancellationToken ct = default)
     {
-        if (!PeutSaisirAbsences) return "Vous n'avez pas la permission de modifier les absences.";
+        if (!PeutModifierAbsences) return "Vous n'avez pas la permission de modifier les absences.";
         var absence = await db.Absences.FirstOrDefaultAsync(a => a.Id == s.IdAbsence, ct);
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == s.IdAgent, ct);
         var autres = await db.Absences.Where(a => a.IdAgent == s.IdAgent && a.Id != s.IdAbsence).ToListAsync(ct);
@@ -83,7 +92,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> AnnulerAbsenceAsync(Guid idAbsence, string? motif, CancellationToken ct = default)
     {
-        if (!PeutSaisirAbsences) return "Vous n'avez pas la permission d'annuler les absences.";
+        if (!PeutAnnulerAbsences) return "Vous n'avez pas la permission d'annuler les absences.";
         var c = new AnnulationAbsence(idAbsence, motif);
         var absence = await db.Absences.FirstOrDefaultAsync(a => a.Id == idAbsence, ct);
         if (ReglesRegistre.RaisonRefusAnnulation(absence) is { } refus) return refus;
@@ -94,7 +103,8 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> DeciderAbsenceAsync(Guid idAbsence, DecisionAbsence decision, string? commentaire, CancellationToken ct = default)
     {
-        if (!PeutDecider) return "Vous n'avez pas la permission de décider des absences.";
+        if (!A(ReglesRegistre.PermissionDecision(decision))) return decision == DecisionAbsence.Approuver
+            ? "Vous n'avez pas la permission d'approuver une absence." : "Vous n'avez pas la permission de refuser une absence.";
         var d = new DecisionSurAbsence(idAbsence, decision, commentaire);
         var absence = await db.Absences.FirstOrDefaultAsync(a => a.Id == idAbsence, ct);
         if (ReglesRegistre.RaisonRefusDecision(d, absence, IdCompte) is { } refus) return refus;
@@ -117,7 +127,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     public async Task<string?> EnregistrerSortieAsync(IReadOnlyList<Guid> idsAgents, string? destination, string? moyenTransport,
         string? engin, string? accompagnateurExterieur, string? observation, CancellationToken ct = default)
     {
-        if (!TientLeRegistre) return "Vous n'avez pas la permission de tenir le registre.";
+        if (!PeutNoterSorties) return "Vous n'avez pas la permission de noter les sorties.";
         var s = new SaisieSortie(Guid.CreateVersion7(), [.. idsAgents.Select(id => new SortieMembre(Guid.CreateVersion7(), id))],
             Aujourdhui, Heure, destination, moyenTransport, engin, accompagnateurExterieur, observation);
         var agents = await db.Agents.Where(a => idsAgents.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
@@ -135,7 +145,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> NoterRetourAsync(Guid idSortie, bool groupe = false, string? observation = null, CancellationToken ct = default)
     {
-        if (!TientLeRegistre) return "Vous n'avez pas la permission de tenir le registre.";
+        if (!PeutNoterSorties) return "Vous n'avez pas la permission de noter les sorties.";
         var sortie = await db.Sorties.FirstOrDefaultAsync(x => x.Id == idSortie, ct);
         var aRentrer = groupe && sortie?.IdGroupe is { } idGroupe
             ? await db.Sorties.Where(x => x.IdGroupe == idGroupe && x.Retour == null && !x.EstSupprime).ToListAsync(ct)
@@ -176,7 +186,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> EnregistrerVisiteAsync(Guid idAgent, string visiteur, string? telephone, string? raison, CancellationToken ct = default)
     {
-        if (!TientLeRegistre) return "Vous n'avez pas la permission de tenir le registre.";
+        if (!PeutNoterVisites) return "Vous n'avez pas la permission de noter les visites.";
         var v = new SaisieVisite(Guid.CreateVersion7(), idAgent, Aujourdhui, Heure, visiteur, telephone, raison);
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == idAgent, ct);
         if (ReglesRegistre.RaisonRefusVisite(v, agent) is { } refus) return refus;
@@ -187,7 +197,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <returns>null si c'est fait, sinon la raison du refus.</returns>
     public async Task<string?> NoterDepartVisiteurAsync(Guid idVisite, string? observation = null, CancellationToken ct = default)
     {
-        if (!TientLeRegistre) return "Vous n'avez pas la permission de tenir le registre.";
+        if (!PeutNoterDepartsVisiteurs) return "Vous n'avez pas la permission de noter le départ d'un visiteur.";
         var visite = await db.Visites.FirstOrDefaultAsync(x => x.Id == idVisite, ct);
         var d = new DepartVisiteur(idVisite, visite is not null && Heure < visite.Arrivee ? visite.Arrivee : Heure, observation);
         if (ReglesRegistre.RaisonRefusDepart(d, visite) is { } refus) return refus;
@@ -215,7 +225,7 @@ public sealed class ServiceRegistrePoste(BaseLocale db, SessionPoste session, Ti
     /// <summary>Clôture la journée : chaque action passe par les règles habituelles. Renvoie le bilan ou la raison du refus.</summary>
     public async Task<(bool Reussi, string Message)> CloturerJourneeAsync(CancellationToken ct = default)
     {
-        if (!TientLeRegistre) return (false, "Vous n'avez pas la permission de tenir le registre.");
+        if (!PeutCloturer) return (false, "Vous n'avez pas la permission de clôturer la journée.");
         var apercu = await ApercuClotureAsync(ct);
         var erreurs = new List<string>();
 

@@ -127,7 +127,7 @@ public class EnquetesTests
         using var poste = SynchroTests.CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
         poste.GetRequiredService<SessionPoste>().Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Chef de cellule", new HashSet<string>
         {
-            CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.GererEnquetes, CatalogueDroits.Achat.SaisirFichesEnquete, CatalogueDroits.Achat.PublierEnquete,
+            CatalogueDroits.Verification.Acceder, CatalogueDroits.Enquete.GererQuestionnairesEnquete, CatalogueDroits.Enquete.PublierQuestionnaireEnquete, CatalogueDroits.Enquete.GenererFichesEnquete, CatalogueDroits.Enquete.ConfierEchantillonsOps, CatalogueDroits.Enquete.CloturerEnquete, CatalogueDroits.Enquete.AnonymiserEnquete, CatalogueDroits.Enquete.SaisirReponses, CatalogueDroits.Enquete.CorrigerIdentiteEnquete, CatalogueDroits.Enquete.PublierResultatsEnquete,
         }));
         var moteur = poste.GetRequiredService<MoteurSynchro>();
         await moteur.SynchroniserAsync();

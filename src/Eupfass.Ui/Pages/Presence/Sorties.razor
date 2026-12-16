@@ -6,13 +6,13 @@
 @*
     Sorties d'agents pendant le service : port de l'écran SortiesPage de la Suite (en-tête, cartes chiffrées,
     tableau paginé, « Nouvelle sortie » dans la fenêtre modale, correction par la RH dans une fenêtre).
-    Lite : c'est l'accueil qui note (PRES.Pointer) ; la correction demande PRES.CorrigerPointages et un motif.
+    Lite : c'est l'accueil qui note (PRES.NoterSortie) ; la correction demande PRES.CorrigerSortie et un motif.
 *@
 
 <FassEnTetePage Titre="Sorties" Icone="@Icons.Material.Filled.DirectionsWalk" RetourHref="presence" RetourTexte="Tableau de bord">
     <Actions>
         <FassInputDate @bind-Value="_jour" @bind-Value:after="ChargerAsync" Clearable="false" />
-        @if (EstAujourdhui && Registre.TientLeRegistre)
+        @if (EstAujourdhui && Registre.PeutNoterSorties)
         {
             <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.DirectionsWalk" IconSize="16" OnClick="Nouvelle">Nouvelle sortie</FassButton>
         }
@@ -57,7 +57,7 @@ else
                                 {
                                     @r.ToString("HH:mm")
                                 }
-                                else if (Registre.TientLeRegistre && s.Jour == Registre.Aujourdhui)
+                                else if (Registre.PeutNoterSorties && s.Jour == Registre.Aujourdhui)
                                 {
                                     <div class="d-flex gap-xs flex-wrap">
                                         <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => RetourAsync(s, false)">Noter le retour</FassButton>
