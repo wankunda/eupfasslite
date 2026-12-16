@@ -22,9 +22,9 @@
     <FassInputDate TValue="DateTime?" Label="Nouvelle date de fin" @bind-Value="_fin"
                    HelpText="@($"Actuelle : {Suivi.Contrat.DateFin:dd/MM/yyyy}. Vide = inchangée.")" />
 </div>
-<FassInputTextArea HelpText="Ce que l'avenant change et pourquoi (prolongation, augmentation de valeur…)." Class="mt-sm" Label="Motif" Required Rows="2"
+<FassInputTextArea HelpText="Ce que l'avenant change et pourquoi (prolongation, augmentation de valeur…)." ContainerClass="mt-sm" Label="Motif" Required Rows="2"
                    MaxLength="ReglesContrats.LongueurMotif" @bind-Value="_motif" />
-<FassInputText HelpText="Numéro ou référence écrite sur l'avenant papier." Class="mt-sm" Label="Référence de l'avenant signé" @bind-Value="_reference" />
+<FassInputText HelpText="Numéro ou référence écrite sur l'avenant papier." ContainerClass="mt-sm" Label="Référence de l'avenant signé" @bind-Value="_reference" />
 
 @if (Suivi.EstMensualise)
 {
