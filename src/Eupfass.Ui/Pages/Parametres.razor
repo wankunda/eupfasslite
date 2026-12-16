@@ -1,0 +1,253 @@
+@page "/parametres"
+@using Microsoft.EntityFrameworkCore
+@page "/parametres/{Onglet}"
+@implements IDisposable
+@inject StockageParametresLocaux Reglages
+@inject SessionPoste Session
+@inject EtatApplication Etat
+@inject PlanificateurSynchro Planificateur
+@inject MoteurSynchro Moteur
+@inject IdentitePoste Poste
+@inject ClientConnexion Connexion
+@inject Eupfass.Poste.Donnees.BaseLocale Db
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+@*
+    Écran « Paramètres », port de ParametresPage de la Suite : les réglages de CE poste (parametres.json), en onglets.
+    Lite : pas d'onglet « Mes préférences » (style et mode d'affichage sont fixés par module) ni « Application fermée »
+    (pas d'agent Windows planifié). L'adresse du serveur ne s'enregistre ici que par un compte qui gère les postes ;
+    l'écran de connexion reste ouvert à tous, comme dans la Suite.
+*@
+
+<FassEnTetePage Titre="Paramètres" Icone="@Icons.Material.Filled.Settings" RetourHref="" RetourTexte="Accueil" />
+
+<FassOnglets Class="parametres-onglets">
+    @foreach (var (code, libelle) in Onglets)
+    {
+        <FassOnglet Actif="@(OngletActif == code)" OnClick="() => OngletActif = code">@libelle</FassOnglet>
+    }
+</FassOnglets>
+
+@switch (OngletActif)
+{
+    case OngletNotifications:
+        <div class="glass-panel mb-md">
+            <div class="d-flex align-center justify-space-between gap-sm mb-sm">
+                <h4 class="mb-0">Bulles Windows</h4>
+                <span class="badge badge-secondary">Ce poste uniquement</span>
+            </div>
+            <FassCheckbox HelpText="Les rappels et alertes apparaissent aussi en bas à droite de l'écran Windows." Id="notifications-windows"
+                          Label="Afficher aussi les notifications dans Windows (sinon, seulement dans l'application)"
+                          Value="_bullesWindows" ValueChanged="ChangerBulles" />
+            <p class="text-muted mt-sm mb-0">Toutes les notifications restent dans la cloche et la page
+                <a href="notifications">Notifications</a>.</p>
+        </div>
+        break;
+
+    case OngletSynchronisation:
+        <div class="glass-panel mb-md">
+            <div class="d-flex align-center justify-space-between gap-sm mb-sm">
+                <h4 class="mb-0">Synchronisation</h4>
+                <span class="badge badge-secondary">Ce poste uniquement</span>
+            </div>
+            <dl class="parametres-infos">
+                <dt>Connexion</dt>
+                <dd><span class="badge @(Etat.EnLigne ? "badge-success" : "badge-warning")">@(Etat.EnLigne ? "En ligne" : "Hors ligne")</span></dd>
+                <dt>Dernière synchro réussie</dt>
+                <dd>@(Etat.DerniereSynchroReussie?.ToLocalTime().ToString("dd/MM/yyyy à HH:mm") ?? _derniereSynchro ?? "jamais")</dd>
+                <dt>Synchro automatique</dt>
+                <dd>3 s après la connexion, 30 s après le retour du réseau, puis toutes les minutes</dd>
+                <dt>Modifications en attente d'envoi</dt>
+                <dd>@_enAttente</dd>
+                <dt>Modifications refusées</dt>
+                <dd>@_refusees</dd>
+            </dl>
+            <div class="d-flex flex-wrap gap-sm">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Sync" IconSize="16" OnClick="SynchroniserAsync"
+                            Loading="Etat.SynchroEnCours">Synchroniser maintenant</FassButton>
+                <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small"
+                            OnClick="@(() => Navigation.NavigateTo("synchronisation"))">Voir le détail et l'historique →</FassButton>
+            </div>
+        </div>
+        break;
+
+    default:
+        <div class="glass-panel mb-md">
+            <div class="d-flex align-center justify-space-between gap-sm mb-sm">
+                <h4 class="mb-0">Adresse du serveur</h4>
+                <span class="badge badge-secondary">Ce poste uniquement</span>
+            </div>
+            <div class="d-flex flex-wrap align-end gap-sm">
+                <FassInputText ContainerClass="parametres-adresse" @bind-Value="_adresseServeur" Disabled="@(!PeutChangerAdresse)" />
+                <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Loading="_test" OnClick="TesterServeurAsync">Tester</FassButton>
+                @if (PeutChangerAdresse)
+                {
+                    <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Save" IconSize="16" OnClick="EnregistrerAdresse">Enregistrer</FassButton>
+                }
+            </div>
+            @if (_resultatTest is not null)
+            {
+                <p class="@(_testReussi ? "text-success" : "text-danger") mt-sm mb-0">@_resultatTest</p>
+            }
+            @if (AdresseServeur.EstNonChiffree(Reglages.Lire().AdresseServeur))
+            {
+                <p class="text-warning mt-sm mb-0">@AdresseServeur.MessageNonChiffree</p>
+            }
+            <p class="text-muted mt-sm mb-0">
+                @(PeutChangerAdresse
+                    ? "La nouvelle adresse sert dès la prochaine connexion au serveur."
+                    : "Seul un administrateur des postes peut changer cette adresse ici. Vous pouvez la tester.")
+            </p>
+        </div>
+
+        <div class="glass-panel mb-md">
+            <h4>Connexion automatique</h4>
+            @if (_seSouvenir)
+            {
+                <p>« Se souvenir de moi » est activé : l'application vous reconnecte seule au démarrage.</p>
+                <FassButton Variant="ButtonVariant.Warning" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small"
+                            OnClick="NePlusSeSouvenir">Ne plus me reconnecter seul</FassButton>
+            }
+            else
+            {
+                <p class="mb-0 text-muted">Désactivée : il faudra taper votre mot de passe au prochain démarrage.
+                    Pour la remettre, cochez « Se souvenir de moi » à la connexion.</p>
+            }
+        </div>
+
+        <div class="glass-panel mb-md">
+            <h4>Informations</h4>
+            <dl class="parametres-infos">
+                <dt>Nom de l'ordinateur</dt>
+                <dd>@Poste.Nom</dd>
+                <dt>Identifiant du poste</dt>
+                <dd><code>@_idPoste</code></dd>
+                <dt>Version de l'application</dt>
+                <dd>@Version</dd>
+                <dt>Dossier des données</dt>
+                <dd><code>@(Reglages.Dossier ?? "—")</code></dd>
+                <dt>Comptes connus sur ce poste</dt>
+                <dd>@_comptesConnus</dd>
+            </dl>
+        </div>
+        break;
+}
+
+@code {
+    private const string OngletPoste = "poste";
+    private const string OngletNotifications = "notifications";
+    private const string OngletSynchronisation = "synchronisation";
+
+    private static readonly (string Code, string Libelle)[] Onglets =
+        [(OngletPoste, "Ce poste"), (OngletNotifications, "Notifications"), (OngletSynchronisation, "Synchronisation")];
+
+    /// <summary>Onglet ouvert directement par l'adresse (ex. /parametres/synchronisation).</summary>
+    [Parameter] public string? Onglet { get; set; }
+
+    private string? _onglet;
+    private string OngletActif
+    {
+        get => _onglet ?? (Onglets.Any(o => o.Code == Onglet) ? Onglet! : OngletPoste);
+        set => _onglet = value;
+    }
+
+    private bool _bullesWindows;
+    private bool _seSouvenir;
+    private string _adresseServeur = "";
+    private bool _test;
+    private bool _testReussi;
+    private string? _resultatTest;
+    private Guid _idPoste;
+    private int _comptesConnus;
+    private int _enAttente;
+    private int _refusees;
+    private string? _derniereSynchro;
+
+    private bool PeutChangerAdresse => Session.APermission(Eupfass.Domaine.Administration.CatalogueDroits.Admin.GererPostes);
+
+    private static string Version =>
+        System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "inconnue";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = Reglages.Lire();
+        _bullesWindows = p.BullesWindows;
+        _seSouvenir = p.SeSouvenir;
+        _adresseServeur = p.AdresseServeur;
+        _idPoste = await Poste.ObtenirIdAsync();
+        _comptesConnus = await Db.ProfilsLocaux.CountAsync();
+        await ChargerFileAsync();
+        Etat.Changement += Redessiner;
+        Planificateur.SynchroTerminee += SurSynchroTerminee;
+    }
+
+    private async Task ChargerFileAsync()
+    {
+        var file = await Moteur.EtatAsync();
+        _refusees = file.Operations.Count(o => o.Refus is not null);
+        _enAttente = file.Operations.Count - _refusees;
+        _derniereSynchro = file.DerniereSynchro?.ToLocalTime().ToString("dd/MM/yyyy à HH:mm");
+    }
+
+    private void ChangerBulles(bool valeur)
+    {
+        _bullesWindows = valeur;
+        var p = Reglages.Lire();
+        p.BullesWindows = valeur;
+        Reglages.Enregistrer(p);
+        Toasts.ShowSuccess(valeur ? "Les notifications s'afficheront aussi dans Windows." : "Les notifications restent dans l'application.", "Paramètres");
+    }
+
+    private async Task SynchroniserAsync()
+    {
+        AffichageSynchro.Annoncer(Toasts, await Planificateur.SynchroniserAsync(DeclencheurSynchro.Manuel));
+        await ChargerFileAsync();
+    }
+
+    private async Task TesterServeurAsync()
+    {
+        _resultatTest = null;
+        if (AdresseServeur.Normaliser(_adresseServeur) is not { } adresse)
+        {
+            (_testReussi, _resultatTest) = (false, AdresseServeur.Probleme(_adresseServeur));
+            return;
+        }
+        _test = true;
+        _testReussi = await Connexion.TesterAsync(adresse);
+        _test = false;
+        _resultatTest = _testReussi ? "Le serveur répond." : "Le serveur ne répond pas à cette adresse.";
+    }
+
+    private void EnregistrerAdresse()
+    {
+        if (AdresseServeur.Normaliser(_adresseServeur) is not { } adresse)
+        {
+            (_testReussi, _resultatTest) = (false, AdresseServeur.Probleme(_adresseServeur));
+            return;
+        }
+        var p = Reglages.Lire();
+        p.AdresseServeur = _adresseServeur = adresse;
+        Reglages.Enregistrer(p);
+        Toasts.ShowSuccess("Adresse du serveur enregistrée.", "Paramètres");
+    }
+
+    private void NePlusSeSouvenir()
+    {
+        var p = Reglages.Lire();
+        p.SeSouvenir = false;
+        Reglages.Enregistrer(p);
+        _seSouvenir = false;
+        Toasts.ShowInfo("Il faudra taper votre mot de passe au prochain démarrage.", "Connexion automatique");
+    }
+
+    private void Redessiner() => InvokeAsync(StateHasChanged);
+
+    private void SurSynchroTerminee(ResultatSynchro _) => InvokeAsync(async () => { await ChargerFileAsync(); StateHasChanged(); });
+
+    public void Dispose()
+    {
+        Etat.Changement -= Redessiner;
+        Planificateur.SynchroTerminee -= SurSynchroTerminee;
+    }
+}

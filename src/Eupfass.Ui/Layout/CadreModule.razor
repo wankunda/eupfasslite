@@ -62,6 +62,7 @@
                     @if (_menuUtilisateur)
                     {
                         <div class="drawer-user-menu" @onclick:stopPropagation="true">
+                            <a href="parametres" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Settings" Width="18" Height="18" /> Paramètres</a>
                             <a href="mot-de-passe" @onclick="FermerMenus"><Icone Nom="@Icones.Lock" Taille="18" /> Changer mon mot de passe</a>
                             <a href="synchronisation" @onclick="FermerMenus"><Icone Nom="@Icones.Sync" Taille="18" /> Synchronisation</a>
                             <a href="notifications" @onclick="FermerMenus">
@@ -113,6 +114,7 @@
                             @if (_nonLues > 0) { <span class="badge badge-danger appbar-icone-badge">@_nonLues</span> }
                         </a>
                         <a class="appbar-icone" href="synchronisation" title="Synchronisation" aria-label="Synchronisation"><Icone Nom="@Icones.Sync" /></a>
+                        <a class="appbar-icone" href="parametres" title="Paramètres" aria-label="Paramètres"><Icon IconName="@Icons.Material.Filled.Settings" /></a>
                         <button type="button" class="appbar-icone" @onclick="SeDeconnecter" title="Se déconnecter" aria-label="Se déconnecter"><Icone Nom="@Icones.Logout" /></button>
                     }
                     <a class="admin-user-badge" href="mot-de-passe" title="Changer mon mot de passe">

@@ -16,6 +16,9 @@ public sealed class ParametresLocaux
 
     /// <summary>Le dernier compte connecté (celui que l'on reconnecte au lancement).</summary>
     public Guid? DernierUtilisateurId { get; set; }
+
+    /// <summary>Paramètres › Notifications : les rappels et alertes s'affichent aussi en bulle Windows.</summary>
+    public bool BullesWindows { get; set; } = true;
 }
 
 /// <summary>
@@ -61,6 +64,9 @@ public sealed class StockageParametresLocaux
         }
     }
 
+    /// <summary>Le dossier des données du poste (base locale, parametres.json), affiché dans Paramètres.</summary>
+    public string? Dossier => _chemin is null ? null : Path.GetDirectoryName(_chemin);
+
     /// <summary>L'adresse à utiliser pour parler au serveur (celle du fichier si elle est valable, sinon celle par défaut).</summary>
     public Uri Adresse() => new(Lire().AdresseServeur);
 
@@ -82,6 +88,7 @@ public sealed class StockageParametresLocaux
     {
         AdresseServeur = p.AdresseServeur,
         SeSouvenir = p.SeSouvenir,
-        DernierUtilisateurId = p.DernierUtilisateurId
+        DernierUtilisateurId = p.DernierUtilisateurId,
+        BullesWindows = p.BullesWindows
     };
 }

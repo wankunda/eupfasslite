@@ -36,13 +36,29 @@ public class NotificationLocale
 }
 
 /// <summary>
+/// Affichage d'une bulle Windows (implémentée par l'application, voir Platforms/Windows/BullesWindowsNatives.cs).
+/// Règle de la Suite : jamais de donnée sensible dans le texte, seulement un résumé.
+/// </summary>
+public interface IBullesWindows
+{
+    void Afficher(string titre, string texte);
+}
+
+/// <summary>Pas de bulle (tests, ou systèmes autres que Windows).</summary>
+public sealed class AucuneBulle : IBullesWindows
+{
+    public void Afficher(string titre, string texte) { }
+}
+
+/// <summary>
 /// Point unique pour notifier l'utilisateur, repris de la Suite (Fass.Client.Core/Notifications/CentreNotifications.cs) :
 /// les modules ne parlent jamais directement à l'écran. Chaque notification est d'abord écrite dans l'historique
 /// local du compte connecté, puis annoncée (événement <see cref="NotificationAjoutee"/> : toast et compteur de la cloche).
 /// Un seul objet pour toute l'application (Singleton) : il ouvre la base dans son propre « scope » à chaque appel.
-/// Lite : pas de bulle Windows pour l'instant (elles viendront avec l'écran Paramètres).
+/// Les rappels, alertes et erreurs s'affichent aussi en bulle Windows, sauf si Paramètres › Notifications les coupe.
 /// </summary>
-public sealed class CentreNotifications(IServiceScopeFactory scopes, SessionPoste session)
+public sealed class CentreNotifications(IServiceScopeFactory scopes, SessionPoste session, IBullesWindows bulles,
+    StockageParametresLocaux parametres)
 {
     /// <summary>Une notification LUE et plus touchée depuis ce nombre de jours est effacée (une fois par lancement).</summary>
     public const int JoursConservationLues = 90;
@@ -83,6 +99,11 @@ public sealed class CentreNotifications(IServiceScopeFactory scopes, SessionPost
             await db.SaveChangesAsync(ct);
         }
         NotificationAjoutee?.Invoke(notification);
+
+        // Bulle Windows si le niveau le justifie (Rappel, Alerte, Erreur), comme la Suite
+        if (niveau >= NiveauNotification.Rappel && parametres.Lire().BullesWindows)
+            bulles.Afficher(notification.Titre,
+                notification.Nombre > 1 ? $"{notification.Message} ({notification.Nombre})" : notification.Message);
     }
 
     /// <summary>
