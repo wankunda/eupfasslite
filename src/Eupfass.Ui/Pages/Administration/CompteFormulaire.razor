@@ -1,0 +1,97 @@
+@attribute [ModalTaille(ModalSize.Large)]
+@inject ClientAdministration Api
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Création ou modification d'un compte, dans la fenêtre (comme CompteNouveau et la fiche de la Suite).
+    Création : identifiant, nom, mot de passe provisoire (à changer à la première connexion) et rôles.
+    Modification : nom, actif ou non, rôles (l'identifiant ne change pas). Envoyé tout de suite au serveur.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputText Label="Identifiant" Required Disabled="@(Compte is not null)" HelpText="Ce que la personne tape pour se connecter, sans espace." @bind-Value="_identifiant" autocomplete="off" />
+    <FassInputText Label="Nom complet" Required HelpText="Affiché dans la barre du haut et dans les écrans." @bind-Value="_nom" />
+    @if (Compte is null)
+    {
+        <FassInputText Label="Mot de passe provisoire" Required Type="password" autocomplete="new-password" @bind-Value="_motDePasse"
+                       HelpText="Au moins 8 caractères, avec un chiffre, une minuscule et une majuscule. À remettre à la personne : elle le changera à sa première connexion." />
+    }
+    else
+    {
+        <FassCheckbox Id="compte-actif" ContainerClass="mt-lg" Label="Compte actif" HelpText="Un compte désactivé ne peut plus se connecter, ses données restent." @bind-Value="_actif" />
+    }
+</div>
+
+<h4 class="mt-md mb-sm">Rôles</h4>
+@if (Roles.Count == 0)
+{
+    <p class="text-muted">Aucun rôle : créez-en d'abord dans Administration › Rôles.</p>
+}
+else
+{
+    <div class="grid grid-3 gap-sm">
+        @foreach (var role in Roles.OrderBy(r => r.Nom))
+        {
+            var nom = role.Nom;
+            <FassCheckbox Id="@($"role-{role.Id}")" Label="@nom" HelpText="@role.Description"
+                          Value="@_roles.Contains(nom)" ValueChanged="@((bool v) => Cocher(nom, v))" ValueExpression="@(() => _faux)" />
+        }
+    </div>
+}
+
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Compte modifié ; null pour un nouveau compte.</summary>
+    [Parameter] public CompteResume? Compte { get; set; }
+    [Parameter] public List<RoleResume> Roles { get; set; } = [];
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private string? _identifiant, _nom, _motDePasse;
+    private bool _actif = true;
+    private readonly HashSet<string> _roles = [];
+    private bool _occupe;
+    private bool _faux; // seulement pour ValueExpression des cases à cocher
+
+    protected override void OnInitialized()
+    {
+        if (Compte is { } c)
+        {
+            (_identifiant, _nom, _actif) = (c.Identifiant, c.NomComplet, c.EstActif);
+            _roles.UnionWith(c.Roles);
+        }
+    }
+
+    private void Cocher(string role, bool coche)
+    {
+        if (coche) _roles.Add(role); else _roles.Remove(role);
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        // Même règle que le serveur : message immédiat, sans aller-retour
+        if (ReglesAdministration.RaisonRefusCompte(_identifiant ?? "", _nom ?? "") is { } refus)
+        {
+            Toasts.ShowWarning(refus, "Comptes");
+            return;
+        }
+        _occupe = true;
+        var resultat = Compte is { } c
+            ? await Api.ModifierCompteAsync(c.Id, new DemandeModificationCompte(_nom!, _actif, [.. _roles]))
+            : await Api.CreerCompteAsync(new DemandeCreationCompte(_identifiant!, _nom!, _motDePasse ?? "", [.. _roles]));
+        _occupe = false;
+        _motDePasse = null;
+        if (!resultat.EstReussi)
+        {
+            Toasts.ShowWarning(resultat.Erreur!, "Comptes"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess(Compte is null ? "Compte créé. Remettez le mot de passe provisoire à la personne." : "Compte enregistré.", "Comptes");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}

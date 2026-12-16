@@ -1,0 +1,42 @@
+@attribute [ModalTaille(ModalSize.Medium)]
+@inject ClientAdministration Api
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Donner un nouveau mot de passe provisoire à un compte (personne qui a oublié le sien), dans la fenêtre.
+    Envoyé tout de suite au serveur ; la personne devra se reconnecter en ligne sur ses postes.
+*@
+
+<p class="text-muted">Vérifiez que c'est bien la personne (téléphone, en personne) avant de lui remettre un mot de passe.</p>
+<FassInputText Label="Nouveau mot de passe" Required Type="password" autocomplete="new-password" @bind-Value="_motDePasse"
+               HelpText="Au moins 8 caractères, avec un chiffre, une minuscule et une majuscule." />
+
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Lock" Loading="_occupe" OnClick="EnregistrerAsync">Changer le mot de passe</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CompteResume Compte { get; set; } = default!;
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private string? _motDePasse;
+    private bool _occupe;
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        var resultat = await Api.ChangerMotDePasseAsync(Compte.Id, _motDePasse ?? "");
+        _occupe = false;
+        _motDePasse = null; // rien ne reste en mémoire de l'écran
+        if (!resultat.EstReussi)
+        {
+            Toasts.ShowWarning(resultat.Erreur!, "Comptes");
+            return;
+        }
+        Toasts.ShowSuccess("Mot de passe changé. La personne devra se reconnecter en ligne sur ses postes.", "Comptes");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}
