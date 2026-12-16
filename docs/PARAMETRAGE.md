@@ -1,8 +1,8 @@
 # Paramétrage de départ d'EUPFASS Lite (lot 7)
 
 La Suite n'a jamais servi en production : **aucune donnée n'est reprise**. La base Lite démarre vide et on la
-remplit dans l'ordre ci-dessous. L'écran **Administration › Vue d'ensemble** montre la « Mise en route » :
-ce qui est déjà saisi, étape par étape, avec un lien vers chaque écran.
+remplit dans l'ordre ci-dessous. Le **tableau de bord de l'Administration** montre ce qui est déjà saisi
+(comptes, rôles, agents, structures, contrats...), avec un lien vers chaque écran.
 
 ## 1. Le premier administrateur (sur le serveur, une seule fois)
 

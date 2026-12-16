@@ -42,36 +42,6 @@ public static class RolesTypes
     }
 }
 
-/// <summary>Une étape de la mise en route. Nombre null : inconnu (hors ligne pour les comptes, rôles et postes).</summary>
-public sealed record EtapeMiseEnRoute(int Ordre, string Titre, string Explication, string Lien, int? Nombre, bool Faite, bool Facultative = false);
-
 /// <summary>Ce que contient la base, compté sur le poste (le socle) ou demandé au serveur (comptes, rôles, postes).</summary>
 public sealed record EtatParametrage(int? Roles, int? Comptes, int? PostesAutorises, int Projets, int ZonesSante, int Succursales,
     int Structures, int Agents, int Contrats, int Tarifs, int Gardiens, int GardesPlanifiees);
-
-public static class ReglesMiseEnRoute
-{
-    /// <summary>
-    /// Les étapes dans l'ordre où il faut les faire : les structures font référence aux projets et zones de santé,
-    /// les agents aux succursales, les tarifs aux contrats, les contrats aux structures. Le rôle Administrateur
-    /// existe toujours : « rôles » est fait dès qu'il y en a un autre ; « comptes » dès qu'il y a un autre compte.
-    /// </summary>
-    public static List<EtapeMiseEnRoute> Etapes(EtatParametrage e) =>
-    [
-        new(1, "Rôles", "Créez les rôles types en un clic, puis ajustez leurs permissions.", "administration/roles", e.Roles, e.Roles > 1),
-        new(2, "Projets", "Les projets financés (taux du fonds d'équité).", "administration/projets", e.Projets, e.Projets > 0),
-        new(3, "Zones de santé", "Les zones de santé couvertes.", "administration/zones", e.ZonesSante, e.ZonesSante > 0),
-        new(4, "Succursales", "Les bureaux où travaillent les agents.", "administration/succursales", e.Succursales, e.Succursales > 0),
-        new(5, "Structures", "Les formations sanitaires (projet et zone de santé).", "administration/structures", e.Structures, e.Structures > 0),
-        new(6, "Agents", "Le personnel suivi par la Présence (gardiens : fonction « gardien » ou « sentinelle »).", "administration/agents", e.Agents, e.Agents > 0),
-        new(7, "Contrats", "Les contrats des structures, avant les premières factures.", "administration/contrats", e.Contrats, e.Contrats > 0),
-        new(8, "Tarifs", "Les tarifs des contrats d'achat de prestations (TP et TM par service).", "administration/contrats", e.Tarifs, e.Tarifs > 0),
-        new(9, "Comptes", "Un compte par utilisateur, avec un mot de passe provisoire.", "administration/comptes", e.Comptes, e.Comptes > 1),
-        new(10, "Postes", "Autorisez chaque ordinateur à sa première connexion.", "administration/postes", e.PostesAutorises, e.PostesAutorises > 0),
-        new(11, "Planning de garde", "Facultatif : sans planning, un gardien n'est jamais « hors planning ».", "presence/planning",
-            e.GardesPlanifiees, e.GardesPlanifiees > 0 || e.Gardiens == 0, Facultative: true),
-    ];
-
-    /// <summary>La mise en route est finie quand toutes les étapes obligatoires sont faites.</summary>
-    public static bool Terminee(IEnumerable<EtapeMiseEnRoute> etapes) => etapes.Where(x => !x.Facultative).All(x => x.Faite);
-}

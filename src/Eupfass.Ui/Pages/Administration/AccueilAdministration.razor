@@ -1,7 +1,7 @@
 @page "/administration"
 @inject ServiceParametragePoste Parametrage
 
-<h1>Administration</h1>
+<h1>Tableau de bord</h1>
 <p>
     Comptes, rôles, postes autorisés et données du socle. Les comptes, rôles et postes se gèrent
     <strong>en ligne</strong> (le serveur répond tout de suite). Les données du socle se saisissent même
@@ -23,33 +23,6 @@
     </div>
 }
 
-@*
-    Mise en route (lot 7) : la Lite démarre vide. Cette liste dit ce qui est déjà saisi, dans l'ordre où il faut
-    le faire (les structures citent les projets et zones, les agents les succursales, les tarifs les contrats).
-*@
-@if (_etapes is not null)
-{
-    <h2>Mise en route @if (ReglesMiseEnRoute.Terminee(_etapes)) { <span class="badge vert">terminée</span> }</h2>
-    <table>
-        <thead><tr><th></th><th>Étape</th><th>Déjà saisi</th><th>À faire</th></tr></thead>
-        <tbody>
-            @foreach (var e in _etapes)
-            {
-                <tr>
-                    <td>@e.Ordre</td>
-                    <td><a href="@e.Lien">@e.Titre</a> @if (e.Facultative) { <span class="discret">(facultatif)</span> }</td>
-                    <td>
-                        @if (e.Nombre is null) { <span class="discret">inconnu (hors ligne ou sans droit)</span> }
-                        else { <span class="badge @(e.Faite ? "vert" : "orange")">@e.Nombre</span> }
-                    </td>
-                    <td class="discret">@e.Explication</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    <p class="discret">Les fichiers Excel du socle se préparent avec les modèles de la page <a href="administration/import">Import Excel</a>.</p>
-}
-
 <h2>Catalogue des permissions</h2>
 @foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre))
 {
@@ -64,11 +37,9 @@
 
 @code {
     private TableauDeBordAdministration? _tableau;
-    private List<EtapeMiseEnRoute>? _etapes;
 
     protected override async Task OnInitializedAsync()
     {
         _tableau = await Parametrage.TableauDeBordAsync();
-        _etapes = ReglesMiseEnRoute.Etapes(_tableau.Parametrage);
     }
 }

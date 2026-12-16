@@ -1,18 +1,20 @@
 @inherits LayoutComponentBase
 
-@* Layout du module Achat de prestations : un lien par rubrique dans le menu de gauche. *@
+@* Layout du module Achat de prestations : thème « Ardoise ». Un lien (icône + texte) par rubrique. *@
 <CadreModule Titre="Achat de prestations" Theme="ardoise" Permission="@CatalogueDroits.Achat.Acceder">
     <Menu>
-        <NavLink href="prestations" Match="NavLinkMatch.All">Vue d'ensemble</NavLink>
-        <NavLink href="prestations/verification" Match="NavLinkMatch.All">Mes factures à vérifier</NavLink>
-        <NavLink href="prestations/verification/import">Import des factures</NavLink>
-        <NavLink href="prestations/verification/affectation">Affectation des factures</NavLink>
-        <NavLink href="prestations/validation">Validation et paiement</NavLink>
-        <NavLink href="prestations/missions">Missions de vérification</NavLink>
-        <NavLink href="prestations/enquetes">Enquêtes</NavLink>
-        <NavLink href="prestations/contrats">Suivi de contrats</NavLink>
-        <NavLink href="prestations/indicateurs">Indicateurs de performance</NavLink>
-        <NavLink href="prestations/plaintes">Plaintes</NavLink>
+        <LienMenu Href="prestations" Texte="Tableau de bord" Icone="@Icones.Dashboard" Match="NavLinkMatch.All" />
+        <div class="drawer-section-title">Vérification</div>
+        <LienMenu Href="prestations/verification" Texte="Mes factures à vérifier" Icone="@Icones.Receipt" Match="NavLinkMatch.All" />
+        <LienMenu Href="prestations/verification/import" Texte="Import des factures" Icone="@Icones.UploadFile" />
+        <LienMenu Href="prestations/verification/affectation" Texte="Affectation des factures" Icone="@Icones.AssignmentInd" />
+        <LienMenu Href="prestations/validation" Texte="Validation et paiement" Icone="@Icones.Payments" />
+        <LienMenu Href="prestations/missions" Texte="Missions de vérification" Icone="@Icones.DirectionsCar" />
+        <div class="drawer-section-title">Suivi</div>
+        <LienMenu Href="prestations/contrats" Texte="Suivi de contrats" Icone="@Icones.Handshake" />
+        <LienMenu Href="prestations/indicateurs" Texte="Indicateurs de performance" Icone="@Icones.TrendingUp" />
+        <LienMenu Href="prestations/enquetes" Texte="Enquêtes" Icone="@Icones.Poll" />
+        <LienMenu Href="prestations/plaintes" Texte="Plaintes" Icone="@Icones.Feedback" />
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>

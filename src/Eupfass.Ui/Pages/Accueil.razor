@@ -7,18 +7,8 @@
 <p>Choisissez un module. Tout fonctionne hors ligne ; synchronisez quand le réseau revient.</p>
 
 <div class="tuiles">
-    @foreach (var module in CatalogueDroits.Modules.OrderBy(m => m.Ordre).Where(m => Session.APermission(m.Code + ".Acceder")))
+    @foreach (var module in ModulesUi.Accessibles(Session.APermission))
     {
-        <a class="tuile" href="@Adresses[module.Code]">@module.Nom</a>
+        <a class="tuile" href="@module.Adresse"><Icone Nom="@module.Icone" Taille="28" /> @module.Nom</a>
     }
 </div>
-
-@code {
-    // L'adresse d'accueil de chaque module
-    private static readonly Dictionary<string, string> Adresses = new()
-    {
-        [Eupfass.Domaine.Commun.Modules.AchatPrestations] = "prestations",
-        [Eupfass.Domaine.Commun.Modules.Presence] = "presence",
-        [Eupfass.Domaine.Commun.Modules.Administration] = "administration",
-    };
-}

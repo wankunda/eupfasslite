@@ -3,16 +3,16 @@
 @* Layout du module Présence : thème « Clinique » de la Suite (vert d'eau, menu vert foncé). Règles de la Suite. *@
 <CadreModule Titre="Présence" Theme="clinique" Permission="@CatalogueDroits.Presence.Acceder">
     <Menu>
-        <NavLink href="presence" Match="NavLinkMatch.All">Tableau de bord</NavLink>
-        <div class="section">Registre de l'accueil</div>
-        <NavLink href="presence/jour">Présences du jour</NavLink>
-        <NavLink href="presence/sorties">Sorties</NavLink>
-        <NavLink href="presence/visites">Visites</NavLink>
-        <NavLink href="presence/pointages">Journal des pointages</NavLink>
-        <div class="section">Ressources humaines</div>
-        <NavLink href="presence/absences">Absences</NavLink>
-        <NavLink href="presence/planning">Planning de garde</NavLink>
-        <NavLink href="presence/arbitrage">Arbitrage des journées</NavLink>
+        <LienMenu Href="presence" Texte="Tableau de bord" Icone="@Icones.Dashboard" Match="NavLinkMatch.All" />
+        <div class="drawer-section-title">Registre de l'accueil</div>
+        <LienMenu Href="presence/jour" Texte="Présences du jour" Icone="@Icones.Today" />
+        <LienMenu Href="presence/sorties" Texte="Sorties" Icone="@Icones.ExitToApp" />
+        <LienMenu Href="presence/visites" Texte="Visites" Icone="@Icones.Badge" />
+        <LienMenu Href="presence/pointages" Texte="Journal des pointages" Icone="@Icones.History" />
+        <div class="drawer-section-title">Ressources humaines</div>
+        <LienMenu Href="presence/absences" Texte="Absences" Icone="@Icones.EventBusy" />
+        <LienMenu Href="presence/planning" Texte="Planning de garde" Icone="@Icones.CalendarMonth" />
+        <LienMenu Href="presence/arbitrage" Texte="Arbitrage des journées" Icone="@Icones.Balance" />
     </Menu>
     <ChildContent>@Body</ChildContent>
 </CadreModule>

@@ -1,63 +1,130 @@
-/* Mise en page commune des modules. Aucune couleur en dur : tout vient des jetons du thème
-   (wwwroot/themes.css). La classe « theme-xxx » posée sur .cadre choisit le thème du module. */
-.cadre { display: flex; flex-direction: column; min-height: 100vh; font-family: var(--font-sans); color: var(--text-primary); background: var(--bg-color); }
+/* Mise en page des modules, reprise du layout de la Suite (Style.css : .admin-layout, .admin-drawer,
+   .drawer-*, .admin-appbar...). Aucune couleur en dur : tout vient des jetons du thème (wwwroot/themes.css).
+   La classe « theme-xxx » posée sur .admin-layout choisit le thème du module.
+   « ::deep » : la règle atteint aussi les composants enfants (LienMenu, Icone, liens du menu, pages). */
+.admin-layout { display: flex; min-height: 100vh; font-family: var(--font-sans); color: var(--text-primary); background: var(--bg-color); }
+.admin-layout ::deep .icone { flex: none; }
 
-/* Barre du haut : blanche, avec le nom du module souligné de la couleur d'accent */
-.barre { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-sm); }
-.barre a, .barre .lien { color: var(--text-secondary); text-decoration: none; background: none; border: none; cursor: pointer; font: inherit; }
-.barre a:hover, .barre .lien:hover { color: var(--accent-color); }
-.marque { font-weight: 700; color: var(--navy) !important; }
-.marque::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--gold); }
-.titre { font-weight: 600; color: var(--accent-color); padding-left: 16px; border-left: 1px solid var(--border); }
-.espace { flex: 1; }
+/* ===== Menu latéral (couleurs « sidebar » du thème : marine, blanc, vert foncé ou lavande) ===== */
+.admin-drawer { width: 256px; background: var(--sidebar-bg); border-right: 1px solid var(--sidebar-border); color: var(--sidebar-text); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 30; transition: transform .2s ease, width .2s ease; }
+.admin-main { flex: 1; display: flex; flex-direction: column; min-width: 0; margin-left: 256px; transition: margin-left .2s ease; }
+.drawer-header { height: 60px; box-sizing: border-box; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--sidebar-border); flex-shrink: 0; }
+.drawer-brand { font-size: 1.15rem; font-weight: 700; letter-spacing: .06em; color: var(--sidebar-title); text-decoration: none; white-space: nowrap; }
+.drawer-brand::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sidebar-active-text); vertical-align: middle; }
+.drawer-nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px; }
+.drawer-nav::-webkit-scrollbar { width: 4px; }
+.drawer-nav::-webkit-scrollbar-thumb { background: var(--sidebar-border); }
+.admin-layout ::deep .drawer-link { display: flex; align-items: center; gap: 12px; padding: .55rem .75rem; margin-bottom: 1px; border-radius: var(--radius-md); color: var(--sidebar-text); text-decoration: none; font-size: .92rem; font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
+.admin-layout ::deep .drawer-link:hover { background: var(--sidebar-hover-bg); color: var(--sidebar-title); }
+.admin-layout ::deep .drawer-link.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); font-weight: 600; }
+.admin-layout ::deep .drawer-section-title { padding: 1.25rem .75rem .4rem; font-size: .7rem; font-weight: 600; color: var(--sidebar-muted); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Menu de gauche : couleurs « sidebar » du thème (marine, vert foncé, blanc ou lavande) */
-.corps { display: flex; flex: 1; }
-.menu { width: 240px; padding: 16px 12px; background: var(--sidebar-bg); border-right: 1px solid var(--sidebar-border); display: flex; flex-direction: column; gap: 2px; }
-.menu ::deep a { color: var(--sidebar-text); text-decoration: none; padding: 8px 12px; border-radius: var(--radius-md); font-size: 0.92em; }
-.menu ::deep a:hover { background: var(--sidebar-hover-bg); }
-.menu ::deep a.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); font-weight: 600; }
-.menu ::deep .section { margin: 14px 12px 4px; font-size: 0.72em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sidebar-muted); }
-.contenu { flex: 1; padding: 24px 28px; min-width: 0; }
-.contenu ::deep h1 { margin-top: 0; font-size: 1.6em; }
+/* Bloc utilisateur en bas du menu */
+.drawer-user { position: relative; border-top: 1px solid var(--sidebar-border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; color: var(--sidebar-title); flex-shrink: 0; cursor: pointer; }
+.user-avatar { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); background: var(--accent-color); color: var(--accent-contrast); font-weight: 600; font-size: .85rem; }
+.drawer-user .user-avatar { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); border-radius: 50%; }
+.drawer-user-textes { min-width: 0; flex: 1; }
+.drawer-user-nom { font-weight: 600; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-user-role { color: var(--sidebar-muted); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-user-bouton { background: none; border: 0; color: var(--sidebar-text); cursor: pointer; padding: 4px; border-radius: var(--radius-md); display: flex; }
+.drawer-user-bouton:hover { background: var(--sidebar-hover-bg); }
+.drawer-user-menu { position: absolute; left: 12px; bottom: calc(100% + 4px); min-width: 232px; width: max-content; white-space: nowrap; z-index: 30; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); cursor: default; }
+.drawer-user-menu a { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); color: inherit; text-decoration: none; font-weight: 500; font-size: .92rem; }
+.drawer-user-menu a:hover { background: var(--hover-bg); }
+.drawer-user-menu a.deconnexion { color: var(--danger-color); font-weight: 600; }
+.drawer-user-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+.drawer-user-fond { position: fixed; inset: 0; z-index: 29; background: transparent; }
+
+/* ===== Barre du haut : blanche, nom du module en couleur d'accent, badge de l'utilisateur ===== */
+.admin-appbar { height: 60px; box-sizing: border-box; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 1.75rem; position: sticky; top: 0; z-index: 20; }
+.appbar-gauche { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.appbar-brand { font-weight: 700; letter-spacing: .06em; color: var(--text-primary); text-decoration: none; white-space: nowrap; }
+.appbar-titre { font-weight: 600; font-size: 1.05rem; color: var(--accent-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-brand + .appbar-titre { padding-left: 12px; border-left: 1px solid var(--border); }
+.appbar-actions { display: flex; align-items: center; gap: 12px; }
+.appbar-icone { display: inline-flex; padding: 8px; border: 0; background: none; border-radius: var(--radius-md); color: var(--text-muted); cursor: pointer; text-decoration: none; }
+.appbar-icone:hover { background: var(--hover-bg); color: var(--text-primary); }
+.admin-user-badge { display: flex; align-items: center; gap: 10px; padding: .3rem .6rem; border-radius: var(--radius-md); border: 1px solid transparent; color: inherit; text-decoration: none; }
+.admin-user-badge:hover { background: var(--hover-bg); border-color: var(--border); }
+.badge-textes { display: flex; flex-direction: column; line-height: 1.2; }
+.badge-nom { font-weight: 600; font-size: .9rem; }
+.badge-role { color: var(--text-muted); font-size: .78rem; }
+.drawer-toggle-btn, .drawer-reduire-btn { display: none; background: none; border: none; color: var(--text-primary); cursor: pointer; padding: 8px; border-radius: var(--radius-md); }
+.drawer-toggle-btn:hover, .drawer-reduire-btn:hover { background: var(--hover-bg); }
+
+/* ===== Contenu ===== */
+.admin-content-body { flex: 1; padding: 24px 1.75rem; min-width: 0; }
+.admin-content-body ::deep h1 { margin-top: 0; font-size: 1.6em; }
+
+/* Accueil : pas de menu latéral, le contenu prend toute la largeur */
+.admin-layout.sans-menu .admin-main { margin-left: 0; }
+
+/* Grand écran : bouton « réduire » ; menu réduit à 64 px, seules les icônes restent (nom au survol) */
+@media (min-width: 1200px) {
+    .drawer-reduire-btn { display: flex; }
+    .admin-layout.menu-reduit .admin-drawer { width: 64px; }
+    .admin-layout.menu-reduit .admin-main { margin-left: 64px; }
+    .admin-layout.menu-reduit ::deep .drawer-link { justify-content: center; padding-left: 0; padding-right: 0; }
+    .admin-layout.menu-reduit ::deep .drawer-link > span { display: none; }
+    .admin-layout.menu-reduit ::deep .drawer-section-title { font-size: 0; padding: 8px 0; border-bottom: 1px solid var(--sidebar-border); margin: 0 8px 8px; }
+    .admin-layout.menu-reduit .drawer-header { padding: 0; justify-content: center; }
+    .admin-layout.menu-reduit .drawer-brand { font-size: 0; }
+    .admin-layout.menu-reduit .drawer-brand::before { content: "EL"; font-size: .95rem; }
+    .admin-layout.menu-reduit .drawer-brand::after { display: none; }
+    .admin-layout.menu-reduit .drawer-user-textes, .admin-layout.menu-reduit .drawer-user-bouton { display: none; }
+    .admin-layout.menu-reduit .drawer-user { justify-content: center; padding-left: 0; padding-right: 0; }
+}
+
+/* Petit écran : le menu est caché à gauche ; le bouton ☰ le fait glisser par-dessus la page */
+@media (max-width: 1199px) {
+    .admin-drawer { left: -256px; }
+    .admin-drawer.open { transform: translateX(256px); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+    .admin-main { margin-left: 0; }
+    .drawer-toggle-btn { display: flex; }
+    .admin-appbar { padding: 0 16px; }
+    .admin-content-body { padding: 20px 16px; }
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 25; display: none; }
+    .drawer-overlay.open { display: block; }
+}
+@media (max-width: 700px) { .badge-textes { display: none; } }
 
 /* Éléments communs des écrans (tableaux, formulaires, messages). « ::deep » : s'applique aux pages
    affichées dans le cadre, pas seulement au cadre lui-même. */
-.contenu ::deep table { border-collapse: collapse; width: 100%; background: var(--surface); margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.contenu ::deep th, .contenu ::deep td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
-.contenu ::deep th { background: var(--surface-2); font-weight: 600; font-size: 0.85em; color: var(--text-secondary); }
-.contenu ::deep tr:hover td { background: var(--hover-bg); }
-.contenu ::deep .formulaire { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 16px; margin: 12px 0; display: grid; gap: 10px; max-width: 620px; }
-.contenu ::deep .formulaire label, .contenu ::deep .formulaire .groupe { display: grid; gap: 4px; font-weight: 600; }
-.contenu ::deep input:not([type=checkbox]):not([type=radio]), .contenu ::deep select, .contenu ::deep textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: inherit; background: var(--surface); color: var(--text-primary); }
-.contenu ::deep input:focus, .contenu ::deep select:focus, .contenu ::deep textarea:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--focus-ring); }
-.contenu ::deep button { padding: 7px 14px; border: 1px solid var(--accent-color); background: var(--accent-color); color: var(--accent-contrast); border-radius: var(--bouton-rayon, var(--radius-md)); cursor: pointer; font: inherit; font-weight: 600; }
-.contenu ::deep button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.contenu ::deep button.secondaire { background: var(--surface); color: var(--accent-color); }
-.contenu ::deep button.secondaire:hover { background: var(--accent-soft); }
-.contenu ::deep button.danger { background: var(--danger-solid); border-color: var(--danger-solid); }
-.contenu ::deep button:disabled { opacity: 0.5; cursor: default; }
-.contenu ::deep .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.contenu ::deep .alerte { padding: 10px 12px; border-radius: var(--radius-md); background: var(--warning-bg); color: var(--warning-color); border: 1px solid currentColor; }
-.contenu ::deep .succes { padding: 10px 12px; border-radius: var(--radius-md); background: var(--success-bg); color: var(--success-color); border: 1px solid currentColor; }
-.contenu ::deep .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.82em; font-weight: 600; background: var(--surface-2); color: var(--text-secondary); }
-.contenu ::deep .badge.vert { background: var(--success-bg); color: var(--success-color); }
-.contenu ::deep .badge.rouge { background: var(--danger-bg); color: var(--danger-color); }
-.contenu ::deep .badge.orange { background: var(--warning-bg); color: var(--warning-color); }
-.contenu ::deep .badge.bleu { background: var(--info-bg); color: var(--info-color); }
-.contenu ::deep .discret { color: var(--text-muted); font-size: 0.9em; }
-.contenu ::deep .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; font-weight: normal; }
-.contenu ::deep .cases label { display: flex; gap: 6px; font-weight: normal; }
-.contenu ::deep .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
-.contenu ::deep .carte-chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
-.contenu ::deep .carte-chiffre strong { display: block; font-size: 1.8em; color: var(--accent-color); }
-.contenu ::deep .carte-chiffre span { color: var(--text-muted); font-size: 0.9em; }
-.contenu ::deep a.carte-chiffre { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
-.contenu ::deep a.carte-chiffre:hover { border-color: var(--accent-color); transform: translateY(-1px); }
-.contenu ::deep .carte-chiffre.attention { border-left: 4px solid var(--warning-color); }
-.contenu ::deep .carte-chiffre.attention strong { color: var(--warning-color); }
-.contenu ::deep .carte-chiffre.alerte { border-left: 4px solid var(--danger-color); }
-.contenu ::deep .carte-chiffre.alerte strong { color: var(--danger-color); }
-.contenu ::deep h2.groupe-chiffres { font-size: 1em; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin: 20px 0 0; }
-.contenu ::deep td button { padding: 4px 10px; font-size: 0.88em; }
-.contenu ::deep td .actions { gap: 6px; }
+.admin-content-body ::deep table { border-collapse: collapse; width: 100%; background: var(--surface); margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.admin-content-body ::deep th, .admin-content-body ::deep td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.admin-content-body ::deep th { background: var(--surface-2); font-weight: 600; font-size: 0.85em; color: var(--text-secondary); }
+.admin-content-body ::deep tr:hover td { background: var(--hover-bg); }
+.admin-content-body ::deep .formulaire { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 16px; margin: 12px 0; display: grid; gap: 10px; max-width: 620px; }
+.admin-content-body ::deep .formulaire label, .admin-content-body ::deep .formulaire .groupe { display: grid; gap: 4px; font-weight: 600; }
+.admin-content-body ::deep input:not([type=checkbox]):not([type=radio]), .admin-content-body ::deep select, .admin-content-body ::deep textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: inherit; background: var(--surface); color: var(--text-primary); }
+.admin-content-body ::deep input:focus, .admin-content-body ::deep select:focus, .admin-content-body ::deep textarea:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--focus-ring); }
+.admin-content-body ::deep button { padding: 7px 14px; border: 1px solid var(--accent-color); background: var(--accent-color); color: var(--accent-contrast); border-radius: var(--bouton-rayon, var(--radius-md)); cursor: pointer; font: inherit; font-weight: 600; }
+.admin-content-body ::deep button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.admin-content-body ::deep button.secondaire { background: var(--surface); color: var(--accent-color); }
+.admin-content-body ::deep button.secondaire:hover { background: var(--accent-soft); }
+.admin-content-body ::deep button.danger { background: var(--danger-solid); border-color: var(--danger-solid); }
+.admin-content-body ::deep button:disabled { opacity: 0.5; cursor: default; }
+.admin-content-body ::deep .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-content-body ::deep .alerte { padding: 10px 12px; border-radius: var(--radius-md); background: var(--warning-bg); color: var(--warning-color); border: 1px solid currentColor; }
+.admin-content-body ::deep .succes { padding: 10px 12px; border-radius: var(--radius-md); background: var(--success-bg); color: var(--success-color); border: 1px solid currentColor; }
+.admin-content-body ::deep .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.82em; font-weight: 600; background: var(--surface-2); color: var(--text-secondary); }
+.admin-content-body ::deep .badge.vert { background: var(--success-bg); color: var(--success-color); }
+.admin-content-body ::deep .badge.rouge { background: var(--danger-bg); color: var(--danger-color); }
+.admin-content-body ::deep .badge.orange { background: var(--warning-bg); color: var(--warning-color); }
+.admin-content-body ::deep .badge.bleu { background: var(--info-bg); color: var(--info-color); }
+.admin-content-body ::deep .discret { color: var(--text-muted); font-size: 0.9em; }
+.admin-content-body ::deep .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; font-weight: normal; }
+.admin-content-body ::deep .cases label { display: flex; gap: 6px; font-weight: normal; }
+.admin-content-body ::deep .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
+.admin-content-body ::deep .carte-chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.admin-content-body ::deep .carte-chiffre strong { display: block; font-size: 1.8em; color: var(--accent-color); }
+.admin-content-body ::deep .carte-chiffre span { color: var(--text-muted); font-size: 0.9em; }
+.admin-content-body ::deep a.carte-chiffre { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.admin-content-body ::deep a.carte-chiffre:hover { border-color: var(--accent-color); transform: translateY(-1px); }
+.admin-content-body ::deep .carte-chiffre.attention { border-left: 4px solid var(--warning-color); }
+.admin-content-body ::deep .carte-chiffre.attention strong { color: var(--warning-color); }
+.admin-content-body ::deep .carte-chiffre.alerte { border-left: 4px solid var(--danger-color); }
+.admin-content-body ::deep .carte-chiffre.alerte strong { color: var(--danger-color); }
+.admin-content-body ::deep h2.groupe-chiffres { font-size: 1em; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin: 20px 0 0; }
+.admin-content-body ::deep td button { padding: 4px 10px; font-size: 0.88em; }
+.admin-content-body ::deep td .actions { gap: 6px; }
