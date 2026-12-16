@@ -5,56 +5,77 @@
 @inject NavigationManager Navigation
 
 @*
-    Changer son mot de passe. Obligatoire après un mot de passe provisoire (création du compte ou oubli) ;
-    sinon, on y arrive en cliquant sur son nom dans la barre du haut. Demande le réseau.
+    Changer son mot de passe, au style de la Suite (ChoixMotDePasseObligatoire). Obligatoire après un mot de passe
+    provisoire (création du compte ou oubli) ; sinon, on y arrive par le menu de son nom. Demande le réseau :
+    c'est le serveur qui vérifie l'ancien mot de passe et les règles.
 *@
 
-<div class="carte">
-    <h1>Mot de passe</h1>
-    @if (Session.Utilisateur?.DoitChangerMotDePasse == true)
-    {
-        <p class="sous-titre">Votre mot de passe est provisoire. Choisissez-en un nouveau pour continuer.</p>
-    }
-    else
-    {
-        <p class="sous-titre">Changer mon mot de passe</p>
-    }
+<div class="login-container">
+    <div class="card login-card">
+        <div class="mb-lg">
+            @if (Provisoire)
+            {
+                <h3 class="text-center mb-sm">Choisissez votre mot de passe</h3>
+                <p class="text-center text-muted mb-0">
+                    Vous utilisez un mot de passe provisoire donné par l'administrateur.
+                    Remplacez-le par un mot de passe que vous seul connaissez.
+                </p>
+            }
+            else
+            {
+                <h3 class="text-center mb-sm">Changer mon mot de passe</h3>
+                <p class="text-center text-muted mb-0">Le changement demande une connexion au serveur.</p>
+            }
+        </div>
 
-    <EditForm Model="_saisie" OnValidSubmit="ChangerAsync" FormName="mot-de-passe">
-        <DataAnnotationsValidator />
+        <EditForm Model="this" OnValidSubmit="ChangerAsync" FormName="mot-de-passe">
+            <FassInputText HelpText="@(Provisoire ? "Le mot de passe reçu de l'administrateur." : "Votre mot de passe d'aujourd'hui.")" Id="mdp-ancien"
+                           Label="@(Provisoire ? "Mot de passe provisoire" : "Mot de passe actuel")" Type="password" ContainerClass="mb-md"
+                           autocomplete="current-password" @bind-Value="_ancien" />
+            <FassInputText HelpText="Au moins 8 caractères, avec un chiffre, une minuscule et une majuscule. Une phrase courte est facile à retenir."
+                           Id="mdp-nouveau" Label="Nouveau mot de passe" Type="password" Immediate ContainerClass="mb-md"
+                           autocomplete="new-password" @bind-Value="_nouveau" />
+            <FassInputText HelpText="Retapez exactement le même mot de passe, pour éviter une faute de frappe." Id="mdp-confirmation" Label="Confirmation"
+                           Type="password" Immediate ContainerClass="mb-md" autocomplete="new-password" @bind-Value="_confirmation" />
 
-        <label>Mot de passe actuel
-            <InputText type="password" @bind-Value="_saisie.Ancien" autocomplete="current-password" />
-        </label>
-        <ValidationMessage For="() => _saisie.Ancien" />
+            @if (Probleme is { } probleme)
+            {
+                <p class="text-warning">@probleme</p>
+            }
 
-        <label>Nouveau mot de passe (8 caractères au moins, avec un chiffre, une minuscule et une majuscule)
-            <InputText type="password" @bind-Value="_saisie.Nouveau" autocomplete="new-password" />
-        </label>
-        <ValidationMessage For="() => _saisie.Nouveau" />
+            @if (_erreur is not null)
+            {
+                <div class="alert alert-danger">
+                    <Icon IconName="@Icons.Material.Filled.ErrorOutline" />
+                    <p>@_erreur</p>
+                </div>
+            }
 
-        <label>Confirmer le nouveau mot de passe
-            <InputText type="password" @bind-Value="_saisie.Confirmation" autocomplete="new-password" />
-        </label>
+            <FassButton Type="submit" Class="w-100" Loading="_enCours" Icon="@Icons.Material.Filled.Lock">Enregistrer mon mot de passe</FassButton>
+        </EditForm>
 
-        @if (_erreur is not null)
+        @if (!Provisoire)
         {
-            <p class="erreur">@_erreur</p>
+            <div class="mt-md text-center">
+                <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.ArrowBack" IconSize="16" Href="">Retour à l'accueil</FassButton>
+            </div>
         }
-
-        <button type="submit" disabled="@_enCours">@(_enCours ? "Enregistrement..." : "Enregistrer")</button>
-    </EditForm>
-
-    @if (Session.Utilisateur?.DoitChangerMotDePasse == false)
-    {
-        <p><a href="">Retour à l'accueil</a></p>
-    }
+    </div>
 </div>
 
 @code {
-    private readonly SaisieMotDePasse _saisie = new();
-    private string? _erreur;
+    private string? _ancien, _nouveau, _confirmation, _erreur;
     private bool _enCours;
+
+    private bool Provisoire => Session.Utilisateur?.DoitChangerMotDePasse == true;
+
+    /// <summary>Aide pendant la frappe (le serveur refait le contrôle) : longueur, chiffre, minuscule, majuscule, confirmation.</summary>
+    private string? Probleme =>
+        string.IsNullOrEmpty(_nouveau) ? null
+        : _nouveau.Length < 8 ? "8 caractères au moins."
+        : !_nouveau.Any(char.IsDigit) || !_nouveau.Any(char.IsLower) || !_nouveau.Any(char.IsUpper) ? "Mettez au moins un chiffre, une minuscule et une majuscule."
+        : !string.IsNullOrEmpty(_confirmation) && _confirmation != _nouveau ? "Les deux mots de passe ne sont pas identiques."
+        : null;
 
     protected override void OnInitialized()
     {
@@ -63,25 +84,17 @@
 
     private async Task ChangerAsync()
     {
+        if (string.IsNullOrEmpty(_ancien) || string.IsNullOrEmpty(_nouveau))
+        {
+            _erreur = "Saisissez l'ancien et le nouveau mot de passe.";
+            return;
+        }
         _enCours = true;
-        _erreur = await MotsDePasse.ChangerAsync(_saisie.Ancien, _saisie.Nouveau, _saisie.Confirmation);
+        _erreur = await MotsDePasse.ChangerAsync(_ancien, _nouveau, _confirmation ?? "");
         _enCours = false;
+        (_ancien, _nouveau, _confirmation) = (null, null, null); // rien ne reste en mémoire de l'écran
 
         if (_erreur is null)
             Navigation.NavigateTo("");
-        else
-            (_saisie.Ancien, _saisie.Nouveau, _saisie.Confirmation) = ("", "", "");
-    }
-
-    private sealed class SaisieMotDePasse
-    {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre mot de passe actuel.")]
-        public string Ancien { get; set; } = "";
-
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez le nouveau mot de passe.")]
-        [System.ComponentModel.DataAnnotations.MinLength(8, ErrorMessage = "8 caractères au moins.")]
-        public string Nouveau { get; set; } = "";
-
-        public string Confirmation { get; set; } = "";
     }
 }

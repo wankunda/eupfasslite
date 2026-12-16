@@ -4,31 +4,45 @@
 @inject SessionPoste Session
 @inject NavigationManager Navigation
 
-<div class="carte">
-    <h1>EUPFASS Lite</h1>
-    <p class="sous-titre">Connectez-vous pour continuer</p>
+@*
+    Écran de connexion au style de la Suite (login-container / login-card de Fass.Components), thème Institution.
+    Fonctionne aussi hors ligne si le compte s'est déjà connecté sur ce poste.
+    Lite : pas de « Mot de passe oublié ? » ni de réglage de l'adresse du serveur ; un mot de passe oublié se
+    règle avec l'administrateur, qui donne un mot de passe provisoire.
+*@
 
-    @* EditForm relie le formulaire à l'objet _saisie et appelle SeConnecterAsync à l'envoi *@
-    <EditForm Model="_saisie" OnValidSubmit="SeConnecterAsync" FormName="connexion">
-        <DataAnnotationsValidator />
+<div class="login-container">
+    <div class="card login-card">
+        <div class="mb-lg">
+            <h3 class="text-center mb-sm">EUPFASS Lite</h3>
+            <p class="text-center text-muted mb-0">Connectez-vous avec votre compte EUPFASS.</p>
+        </div>
 
-        <label>Identifiant
-            <InputText @bind-Value="_saisie.Identifiant" autocomplete="username" />
-        </label>
-        <ValidationMessage For="() => _saisie.Identifiant" />
+        @* EditForm relie le formulaire à l'objet _saisie et appelle SeConnecterAsync à l'envoi *@
+        <EditForm Model="_saisie" OnValidSubmit="SeConnecterAsync" FormName="connexion">
+            <FassInputText HelpText="Votre nom d'utilisateur ou l'adresse e-mail de votre compte." Id="identifiant" Label="Identifiant ou e-mail" ContainerClass="mb-md"
+                           @bind-Value="_saisie.Identifiant" autocomplete="username" placeholder="exemple@email.com" />
 
-        <label>Mot de passe
-            <InputText type="password" @bind-Value="_saisie.MotDePasse" autocomplete="current-password" />
-        </label>
-        <ValidationMessage For="() => _saisie.MotDePasse" />
+            <FassInputText HelpText="Respectez les majuscules et les minuscules." Id="motdepasse" Label="Mot de passe" Type="password" ContainerClass="mb-md"
+                           @bind-Value="_saisie.MotDePasse" autocomplete="current-password" />
 
-        @if (_erreur is not null)
-        {
-            <p class="erreur">@_erreur</p>
-        }
+            @if (_erreur is not null)
+            {
+                <div class="alert alert-danger">
+                    <Icon IconName="@Icons.Material.Filled.ErrorOutline" />
+                    <p>@_erreur</p>
+                </div>
+            }
 
-        <button type="submit" disabled="@_enCours">@(_enCours ? "Connexion..." : "Se connecter")</button>
-    </EditForm>
+            <FassButton Type="submit" Class="w-100" Loading="_enCours" Icon="@Icons.Material.Filled.Login">
+                @(_enCours ? "Connexion en cours…" : "Se connecter")
+            </FassButton>
+        </EditForm>
+
+        <p class="text-muted text-center mt-md mb-0" style="font-size:.85rem">
+            Mot de passe oublié ? Demandez à l'administrateur un mot de passe provisoire, à changer dès votre connexion.
+        </p>
+    </div>
 </div>
 
 @code {
@@ -38,15 +52,22 @@
 
     private async Task SeConnecterAsync()
     {
+        // Contrôle simple des cases vides (comme la Suite, le message s'affiche dans l'encadré rouge)
+        if (string.IsNullOrWhiteSpace(_saisie.Identifiant) || string.IsNullOrEmpty(_saisie.MotDePasse))
+        {
+            _erreur = "Saisissez votre identifiant et votre mot de passe.";
+            return;
+        }
+
         _enCours = true;
         _erreur = null;
         var resultat = await Authentification.ConnecterAsync(_saisie.Identifiant, _saisie.MotDePasse);
         _enCours = false;
+        _saisie.MotDePasse = ""; // le mot de passe ne reste pas en mémoire de l'écran
 
         if (resultat.Utilisateur is null)
         {
             _erreur = resultat.Erreur;
-            _saisie.MotDePasse = ""; // on n'affiche jamais à nouveau un mot de passe refusé
             return;
         }
 
@@ -55,13 +76,9 @@
         Navigation.NavigateTo(resultat.Utilisateur.DoitChangerMotDePasse ? "mot-de-passe" : "");
     }
 
-    /// <summary>Les champs du formulaire. [Required] affiche un message si la case est vide.</summary>
     private sealed class SaisieConnexion
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre identifiant.")]
-        public string Identifiant { get; set; } = "";
-
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre mot de passe.")]
-        public string MotDePasse { get; set; } = "";
+        public string? Identifiant { get; set; }
+        public string? MotDePasse { get; set; }
     }
 }
