@@ -249,8 +249,20 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Adresse")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("EstActive")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("IdAgentResponsable")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("ModifieLe")
                         .HasColumnType("datetime2");
@@ -259,8 +271,17 @@ namespace Eupfass.Serveur.Donnees.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Telephone")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
                     b.Property<long>("Version")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("Ville")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 

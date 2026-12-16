@@ -1,79 +1,117 @@
 @page "/presence/referentiel/succursales"
 @inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+@inject DialogService Dialogue
 
 @*
-    Succursales (données du socle). Fonctionne HORS LIGNE : l'enregistrement est immédiat sur ce poste,
-    puis part au serveur à la prochaine synchronisation (même modèle que la rubrique Vérification).
+    Succursales de l'EUPFASS : le siège (direction) et les antennes. Écran repris de la Suite
+    (Administration › Succursales, SuccursalesPage.razor) : liste paginée, fenêtre modale pour saisir
+    (SuccursaleFormulaire), clic sur une ligne = agents affectés (SuccursaleAffectations).
+    Différence : la Lite enregistre hors ligne ; les engins (module Parc) viendront avec ce module.
 *@
 
-<h1>Succursales</h1>
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm mt-sm" Href="presence"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Présence</FassButton>
+<div class="bloc-list mb-md p-sm justify-space-between">
+    <h2 class="mb-0">Succursales</h2>
+    <FassButton Disabled="@(!PeutModifier)" Icon="@Icons.Material.Filled.DomainAdd" OnClick="Nouvelle">Nouvelle succursale</FassButton>
+</div>
+<p class="text-muted">
+    Chaque agent est affecté à une succursale (fiche de l'agent). Cliquez sur une succursale pour voir ses agents.
+</p>
 
-@if (_message is not null)
+@if (_succursales == null)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
 }
-
-<button @onclick="() => _saisie = new Succursale()">Nouvelle succursale</button>
-
-@if (_saisie is not null)
+else if (_succursales.Count == 0)
 {
-    <div class="formulaire">
-        <label>Nom <input @bind="_saisie.Nom" /></label>
-        <div class="actions">
-            <button @onclick="EnregistrerAsync">Enregistrer</button>
-            <button class="secondaire" @onclick="AnnulerAsync">Annuler</button>
-        </div>
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Business" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucune succursale</div>
+        <div class="empty-state-description">Commencez par le siège (la direction), puis ajoutez les antennes.</div>
     </div>
 }
-
-<table>
-    <thead><tr><th>Nom</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var e in _lignes)
-        {
-            <tr>
-                <td>@e.Nom</td>
-                <td class="actions">
-                    <button class="secondaire" @onclick="() => _saisie = e">Modifier</button>
-                    <button class="secondaire" @onclick="() => SupprimerAsync(e)">Supprimer</button>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+else
+{
+    <FassListePaginee Items="_succursales" Context="succursalesPage">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Code</th><th>Désignation</th><th>Type</th><th>Ville</th><th>Responsable</th><th>État</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var s in succursalesPage)
+                    {
+                        <tr @onclick="() => VoirAffectations(s)" style="cursor:pointer">
+                            <td data-label="Code"><strong>@(s.Code ?? "—")</strong></td>
+                            <td data-label="Désignation">@s.Nom</td>
+                            <td data-label="Type">
+                                <span class="badge @(s.Type == TypeSuccursale.Siege ? "badge-primary" : "badge-info")">@(s.Type == TypeSuccursale.Siege ? "Siège (direction)" : "Antenne")</span>
+                            </td>
+                            <td data-label="Ville">@(s.Ville ?? "—")</td>
+                            <td data-label="Responsable">
+                                @if (NomAgent(s.IdAgentResponsable) is string responsable) { @responsable }
+                                else if (s.EstActive) { <span class="text-warning">À désigner</span> }
+                                else { <span>—</span> }
+                            </td>
+                            <td data-label="État"><span class="badge @(s.EstActive ? "badge-success" : "badge-secondary")">@(s.EstActive ? "active" : "désactivée")</span></td>
+                            <td class="action-buttons" @onclick:stopPropagation>
+                                <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Edit" IconSize="16"
+                                            Disabled="@(!PeutModifier)" OnClick="() => Modifier(s)">Modifier</FassButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
 
 @code {
-    private List<Succursale> _lignes = [];
-    private Succursale? _saisie;
-    private string? _message;
-    private bool _succes;
+    private List<Succursale>? _succursales;
+    private List<Agent> _agents = [];
 
-    protected override Task OnInitializedAsync() => ChargerAsync();
+    private bool PeutModifier => Session.APermission(CatalogueDroits.Presence.GererReferentiel);
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
 
     private async Task ChargerAsync()
     {
-        // Les objets de la liste ne sont pas suivis par la base : on peut les modifier dans le formulaire
-        // sans rien enregistrer tant qu'on ne clique pas sur « Enregistrer ».
-        _lignes = await Socle.ListerAsync<Succursale>();
+        _agents = await Socle.ListerAsync<Agent>();
+        // Le siège d'abord, puis les antennes par code (comme la Suite)
+        _succursales = (await Socle.ListerAsync<Succursale>()).OrderBy(s => s.Type).ThenBy(s => s.Code ?? s.Nom).ToList();
     }
 
-    private async Task EnregistrerAsync()
+    private string? NomAgent(Guid? id) => _agents.FirstOrDefault(a => a.Id == id)?.NomComplet;
+
+    private void Nouvelle()
     {
-        var refus = await Socle.EnregistrerAsync(_saisie!);
-        (_message, _succes) = (refus ?? "Enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
-        if (refus is null) { _saisie = null; await ChargerAsync(); }
+        // La première succursale créée est en général le siège
+        var saisie = new Succursale
+        {
+            Type = _succursales?.Any(s => s.Type == TypeSuccursale.Siege && s.EstActive) == true ? TypeSuccursale.Antenne : TypeSuccursale.Siege
+        };
+        OuvrirFormulaire("Nouvelle succursale", saisie);
     }
 
-    private async Task AnnulerAsync()
+    private void Modifier(Succursale s)
     {
-        _saisie = null;
-        await ChargerAsync(); // oublie les changements faits dans le formulaire
+        // Copie des valeurs : la ligne du tableau ne change pas tant que la modification n'est pas enregistrée
+        var saisie = new Succursale
+        {
+            Id = s.Id, Nom = s.Nom, Code = s.Code, Type = s.Type, Ville = s.Ville, Adresse = s.Adresse,
+            Telephone = s.Telephone, IdAgentResponsable = s.IdAgentResponsable, EstActive = s.EstActive
+        };
+        OuvrirFormulaire("Modifier la succursale", saisie);
     }
 
-    private async Task SupprimerAsync(Succursale e)
-    {
-        var refus = await Socle.SupprimerAsync<Succursale>(e.Id);
-        (_message, _succes) = (refus ?? "Supprimé.", refus is null);
-        await ChargerAsync();
-    }
+    private void OuvrirFormulaire(string titre, Succursale saisie) =>
+        Dialogue.Show<SuccursaleFormulaire>(titre, new Dictionary<string, object>
+        {
+            [nameof(SuccursaleFormulaire.Saisie)] = saisie,
+            [nameof(SuccursaleFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+        });
+
+    private void VoirAffectations(Succursale s)
+        => Dialogue.Show<SuccursaleAffectations>($"Affectations : {ReglesSocle.Affichage(s)}",
+            new Dictionary<string, object> { [nameof(SuccursaleAffectations.IdSuccursale)] = s.Id });
 }

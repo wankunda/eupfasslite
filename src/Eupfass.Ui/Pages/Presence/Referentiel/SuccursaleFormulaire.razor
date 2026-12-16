@@ -1,0 +1,103 @@
+@attribute [ModalTaille(ModalSize.Large)]
+@inject ServiceSoclePoste Socle
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Formulaire d'ajout ou de modification d'une succursale, affiché dans la fenêtre modale, repris de la Suite
+    (SuccursaleFormulaire). Le responsable est un agent actif, choisi dans la liste. Différence : dans la Lite, un
+    nouveau responsable se crée d'abord dans Agents (pas de saisie rapide ici).
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputText Label="Code" Required placeholder="DIR, KAB..." HelpText="Court et unique, en majuscules" @bind-Value="Saisie.Code" />
+    <FassInputText HelpText="Nom du siège ou de l'antenne (ex. Antenne de Kananga)." Label="Désignation" Required placeholder="Antenne de Kabinda" @bind-Value="Saisie.Nom" />
+    <FassInputSelect HelpText="Siège (direction) ou antenne (bureau local)." Label="Type" Required Items="Enum.GetValues<TypeSuccursale>()" @bind-Value="Saisie.Type" />
+    <FassInputText HelpText="Ville où se trouve la succursale." Label="Ville" @bind-Value="Saisie.Ville" />
+    <FassInputText HelpText="Adresse physique : numéro, avenue, quartier, commune, ville." Label="Adresse" @bind-Value="Saisie.Adresse" />
+    <FassInputText HelpText="Numéro de contact de la succursale." Label="Téléphone" @bind-Value="Saisie.Telephone" />
+    <FassCheckbox Id="succursale-active" ContainerClass="mt-md" Label="Active"
+                  HelpText="Désactivable seulement quand plus aucun agent actif n'y est affecté" @bind-Value="Saisie.EstActive" />
+</div>
+
+<div class="glass-panel mt-md">
+    <h4 class="mb-sm">Responsable</h4>
+    <FassInputSelect HelpText="L'agent qui dirige la succursale (un agent ne dirige qu'une seule succursale)." Label="Agent responsable"
+                     Searchable="true" Required="@Saisie.EstActive" @bind-Value="AgentChoisi">
+        <FassSelectOption Value="@string.Empty">-- Choisir un agent --</FassSelectOption>
+        @foreach (var a in Possibles)
+        {
+            <FassSelectOption Value="@a.Id.ToString()">@a.NomComplet@(string.IsNullOrEmpty(a.Fonction) ? "" : $" · {a.Fonction}")</FassSelectOption>
+        }
+    </FassInputSelect>
+    <p class="text-muted mt-sm mb-0">Pas encore dans la liste ? Créez d'abord sa fiche dans Présence › Agents.</p>
+</div>
+
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Valeurs du formulaire (une copie : la liste de la page ne change pas tant qu'on n'a pas enregistré).</summary>
+    [Parameter] public Succursale Saisie { get; set; } = new();
+
+    /// <summary>Appelé après un enregistrement réussi, pour que la page recharge sa liste.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private bool _occupe;
+    private List<Agent> _agents = [];
+    private List<Succursale> _succursales = [];
+
+    /// <summary>Agents proposés : les agents actifs qui ne dirigent pas déjà une AUTRE succursale.</summary>
+    private IEnumerable<Agent> Possibles => _agents.Where(a => a.EstActif
+        && !_succursales.Any(s => s.Id != Saisie.Id && s.IdAgentResponsable == a.Id));
+
+    /// <summary>La liste déroulante travaille avec du texte : identifiant de l'agent ↔ texte.</summary>
+    private string AgentChoisi
+    {
+        get => Saisie.IdAgentResponsable?.ToString() ?? string.Empty;
+        set => Saisie.IdAgentResponsable = Guid.TryParse(value, out var id) ? id : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _agents = await Socle.ListerAsync<Agent>();
+        _succursales = await Socle.ListerAsync<Succursale>();
+    }
+
+    /// <summary>Les contrôles de la Suite (ReglesSuccursales.Controler) avant d'enregistrer.</summary>
+    private string? Controler()
+    {
+        var code = Saisie.Code?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (code.Length == 0) return "Le code de la succursale est obligatoire (ex. DIR, KAB).";
+        if (_succursales.Any(s => s.Id != Saisie.Id && string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase)))
+            return $"Le code {code} est déjà utilisé par une autre succursale.";
+        if (Saisie.EstActive && Saisie.IdAgentResponsable == null) return "Choisissez le responsable de la succursale.";
+        if (!Saisie.EstActive && _agents.Any(a => a.EstActif && a.IdSuccursale == Saisie.Id))
+            return "Des agents actifs sont encore affectés à cette succursale : affectez-les ailleurs avant de la désactiver.";
+        return null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var refus = Controler();
+        _occupe = true;
+        refus ??= await Socle.EnregistrerAsync(Saisie);
+        // Comme dans la Suite : le responsable est affecté à cette succursale
+        if (refus is null && _agents.FirstOrDefault(a => a.Id == Saisie.IdAgentResponsable) is { } responsable && responsable.IdSuccursale != Saisie.Id)
+        {
+            responsable.IdSuccursale = Saisie.Id;
+            await Socle.EnregistrerAsync(responsable);
+        }
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Succursales"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess("Succursale enregistrée sur ce poste. Envoi au serveur à la prochaine synchronisation.", "Succursales");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}

@@ -1,0 +1,52 @@
+@attribute [ModalTaille(ModalSize.Small)]
+@inject ServiceSoclePoste Socle
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@* Formulaire « fonction » (nouvelle ou modification), affiché dans la fenêtre modale, repris de la Suite.
+   Ouvert depuis Fonctions. Se ferme après l'enregistrement ; en cas de refus il reste ouvert. *@
+
+<div class="grid grid-1 gap-md">
+    <FassInputText HelpText="Nom de la fonction (ex. Comptable). « Gardien » ou « Sentinelle » : l'agent tient les gardes." Placeholder="Désignation" Label="Désignation" @bind-Value="_designation" />
+</div>
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer</FassButton>
+    <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    /// <summary>Fonction modifiée ; null pour en créer une nouvelle.</summary>
+    [Parameter] public Fonction? Existant { get; set; }
+
+    /// <summary>Appelé après un enregistrement réussi, pour que la page recharge sa liste.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private string? _designation;
+    private bool _occupe;
+
+    protected override void OnInitialized() => _designation = Existant?.Nom;
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        // Nouvelle ligne, ou copie de l'existante : la liste ne change pas si on annule
+        var fonction = new Fonction { Id = Existant?.Id ?? Guid.NewGuid(), Nom = _designation?.Trim() ?? string.Empty };
+        var refus = await Socle.EnregistrerAsync(fonction);
+        // Changement de nom : les agents gardent le NOM de leur fonction, on le change aussi sur leur fiche
+        if (refus is null && Existant is not null && Existant.Nom != fonction.Nom)
+            foreach (var agent in (await Socle.ListerAsync<Agent>()).Where(a => string.Equals(a.Fonction, Existant.Nom, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                agent.Fonction = fonction.Nom;
+                await Socle.EnregistrerAsync(agent);
+            }
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Fonctions"); // la fenêtre reste ouverte pour corriger
+            return;
+        }
+        Toasts.ShowSuccess("Fonction enregistrée sur ce poste. Envoi au serveur à la prochaine synchronisation.", "Fonctions");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}

@@ -32,7 +32,9 @@ public static class ReglesSocle
         Projet p when p.TauxFondsEquite is < 0 or > 100 => "Le taux du fonds d'équité doit être entre 0 et 100 %.",
         ZoneSante z when string.IsNullOrWhiteSpace(z.Nom) => "Donnez un nom à la zone de santé.",
         Structure s when string.IsNullOrWhiteSpace(s.Nom) => "Donnez un nom à la structure.",
-        Succursale s when string.IsNullOrWhiteSpace(s.Nom) => "Donnez un nom à la succursale.",
+        Succursale s when string.IsNullOrWhiteSpace(s.Nom) => "La désignation de la succursale est obligatoire.",
+        Succursale s when (s.Code?.Length ?? 0) > 20 => "Le code ne doit pas dépasser 20 caractères.",
+        Succursale s when !Enum.IsDefined(s.Type) => "Type de succursale inconnu (Siège ou Antenne).",
         Agent a when string.IsNullOrWhiteSpace(NomCompletDe(a)) => "Saisissez le nom de l'agent.",
         Contrat c when string.IsNullOrWhiteSpace(c.Numero) => "Saisissez le numéro du contrat.",
         Contrat c when c.IdStructure == Guid.Empty => "Choisissez la structure du contrat.",
@@ -64,6 +66,9 @@ public static class ReglesSocle
         _ => Administration.CatalogueDroits.Achat.GererReferentiel,
     };
 
+    /// <summary>Texte affiché dans les listes : « Antenne de Kabinda (KAB) » (ReglesSuccursales.Affichage de la Suite).</summary>
+    public static string Affichage(Succursale s) => string.IsNullOrWhiteSpace(s.Code) ? s.Nom : $"{s.Nom} ({s.Code})";
+
     /// <summary>
     /// « Nom Postnom Prénom » comme dans la Suite (ApplicationUser.NomComplet). Une fiche ancienne ou importée
     /// sans ces trois champs garde son NomComplet.
@@ -80,6 +85,8 @@ public static class ReglesSocle
     /// </summary>
     public static void Preparer(Entite entite)
     {
+        // Code de succursale normalisé comme dans la Suite : « kab » devient « KAB »
+        if (entite is Succursale s) s.Code = string.IsNullOrWhiteSpace(s.Code) ? null : s.Code.Trim().ToUpperInvariant();
         if (entite is not Agent a) return;
         a.NomComplet = NomCompletDe(a);
         if (a.EtatCivil != EtatCivil.Marie) a.NomConjoint = null;
