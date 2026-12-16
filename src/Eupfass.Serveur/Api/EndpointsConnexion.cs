@@ -25,6 +25,16 @@ public static class EndpointsConnexion
         groupe.MapPost("/renouveler", async (DemandeRenouvellement demande, ServiceConnexion service, CancellationToken ct) =>
             EnReponse(await service.RenouvelerAsync(demande, ct)));
 
+        // « Mot de passe oublié ? » : la demande part aux administrateurs ; la réponse ne dit jamais si le compte existe
+        groupe.MapPost("/mot-de-passe-oublie", async (DemandeMotDePasseOublie demande, ServiceMotDePasseOublie service,
+                HttpContext http, CancellationToken ct) =>
+            {
+                var (acceptee, message) = await service.DemanderAsync(demande, http.Connection.RemoteIpAddress?.ToString(), ct);
+                return acceptee
+                    ? Results.Ok(new ErreurApi(message))
+                    : Results.Json(new ErreurApi(message), statusCode: StatusCodes.Status429TooManyRequests);
+            });
+
         // Changer son propre mot de passe : il faut un badge, même « provisoire » (c'est justement son usage)
         routes.MapPost("/api/connexion/mot-de-passe", async (DemandeChangementMotDePasse demande, ServiceConnexion service,
                 HttpContext http, CancellationToken ct) =>

@@ -44,6 +44,19 @@ public class ClientConnexion(HttpClient http)
         }
     }
 
+    /// <summary>« Mot de passe oublié ? » : renvoie le message du serveur, ou null si le serveur est injoignable.</summary>
+    public virtual async Task<string?> DemanderMotDePasseOublieAsync(DemandeMotDePasseOublie demande, CancellationToken ct = default)
+    {
+        try
+        {
+            using var reponse = await http.PostAsJsonAsync("api/connexion/mot-de-passe-oublie", demande, ct);
+            if (!reponse.IsSuccessStatusCode && (int)reponse.StatusCode != 429) return null; // serveur en panne
+            return (await reponse.Content.ReadFromJsonAsync<ErreurApi>(ct))?.Message;
+        }
+        catch (HttpRequestException) { return null; }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return null; }
+    }
+
     private async Task<ReponseServeurConnexion> EnvoyerAsync<T>(string adresse, T demande, CancellationToken ct, string? badge = null)
     {
         try

@@ -68,6 +68,7 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
     // Connexion (les comptes et rôles viennent d'IdentityDbContext)
     public DbSet<PosteTravail> Postes => Set<PosteTravail>();
     public DbSet<JetonRenouvellement> JetonsRenouvellement => Set<JetonRenouvellement>();
+    public DbSet<DemandeReinitialisation> DemandesReinitialisation => Set<DemandeReinitialisation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

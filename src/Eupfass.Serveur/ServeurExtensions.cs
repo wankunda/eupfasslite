@@ -161,6 +161,7 @@ public static class ServeurExtensions
 
         services.AddScoped<ServiceJetons>();
         services.AddScoped<ServiceConnexion>();
+        services.AddScoped<ServiceMotDePasseOublie>();
         services.AddScoped<ServiceInitialisation>();
         services.AddScoped<ServiceAdministration>();
 
