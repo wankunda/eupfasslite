@@ -168,12 +168,28 @@ public sealed class PlanificateurSynchro(IServiceScopeFactory scopes, SessionPos
             {
                 using var scope = scopes.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<Notifications.RappelsPoste>().VerifierAsync(ct);
+                await NotifierDemandesMotDePasseAsync(scope.ServiceProvider, ct);
             }
         }
         catch (Exception)
         {
             // Une notification manquée ne doit jamais faire échouer la synchronisation
         }
+    }
+
+    /// <summary>
+    /// Comme la Suite : les administrateurs des comptes sont prévenus de chaque demande « Mot de passe oublié »
+    /// (une notification par demande). Les demandes ne sont que sur le serveur : on les lit en ligne.
+    /// </summary>
+    private async Task NotifierDemandesMotDePasseAsync(IServiceProvider services, CancellationToken ct)
+    {
+        if (!session.APermission(Domaine.Administration.CatalogueDroits.Admin.GererComptes)) return;
+        var demandes = await services.GetRequiredService<Modules.Administration.ClientAdministration>().DemandesMotDePasseAsync();
+        foreach (var d in demandes.Valeur ?? [])
+            await notifications.NotifierUneFoisAsync($"mdp.demande.{d.Id:N}", Notifications.NiveauNotification.Alerte,
+                "Mot de passe oublié",
+                $"{(string.IsNullOrWhiteSpace(d.NomComplet) ? d.NomUtilisateur : d.NomComplet)} ({d.NomUtilisateur}) demande un mot de passe provisoire.",
+                "ADMIN", "administration/comptes", ct);
     }
 
     /// <summary>Les derniers passages, le plus récent d'abord (panneau « Historique »).</summary>

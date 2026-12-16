@@ -1,6 +1,7 @@
 using Eupfass.Domaine.Administration;
 using Eupfass.Domaine.Connexion;
 using Eupfass.Domaine.Site;
+using Eupfass.Serveur.Connexion;
 using Eupfass.Serveur.Modules.Administration;
 using Eupfass.Serveur.Modules.Site;
 using Microsoft.AspNetCore.Builder;
@@ -25,8 +26,20 @@ public static class EndpointsAdministration
             Reponse(await s.CreerCompteAsync(d, ct)));
         comptes.MapPut("/{id:guid}", async (Guid id, DemandeModificationCompte d, ServiceAdministration s, HttpContext http, CancellationToken ct) =>
             Reponse(await s.ModifierCompteAsync(id, d, IdConnecte(http), ct)));
-        comptes.MapPut("/{id:guid}/mot-de-passe", async (Guid id, DemandeMotDePasse d, ServiceAdministration s, CancellationToken ct) =>
-            Reponse(await s.ChangerMotDePasseAsync(id, d.NouveauMotDePasse, ct)));
+        comptes.MapPut("/{id:guid}/mot-de-passe", async (Guid id, DemandeMotDePasse d, ServiceAdministration s,
+            ServiceMotDePasseOublie oublis, HttpContext http, CancellationToken ct) =>
+        {
+            var refus = await s.ChangerMotDePasseAsync(id, d.NouveauMotDePasse, ct);
+            // Mot de passe provisoire donné : les demandes « Mot de passe oublié » de ce compte sont traitées
+            if (refus is null) await oublis.MarquerTraiteesAsync(id, IdConnecte(http), ct);
+            return Reponse(refus);
+        });
+
+        // Demandes « Mot de passe oublié » en attente (comme la Suite : notifiées aux administrateurs des comptes)
+        var demandes = admin.MapGroup("/demandes-mot-de-passe").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererComptes));
+        demandes.MapGet("/", (ServiceMotDePasseOublie s, CancellationToken ct) => s.EnAttenteAsync(ct));
+        demandes.MapPost("/{id:guid}/refuser", async (Guid id, ServiceMotDePasseOublie s, HttpContext http, CancellationToken ct) =>
+            Reponse(await s.RefuserAsync(id, IdConnecte(http), ct)));
 
         // La liste des rôles sert aussi à l'écran des comptes (cases à cocher) : GererComptes OU GererRoles
         admin.MapGet("/roles", (ServiceAdministration s, CancellationToken ct) => s.ListerRolesAsync(ct))

@@ -10,7 +10,7 @@
     « Se souvenir de moi sur ce poste » et le réglage « Adresse du serveur ». Thème Institution.
     Fonctionne aussi hors ligne si le compte s'est déjà connecté sur ce poste.
     Au lancement, si « Se souvenir de moi » était coché, la session reprend seule (reconnexion automatique).
-    Lite : « Mot de passe oublié ? » renvoie vers l'administrateur (pas encore de demande envoyée par l'application).
+    « Mot de passe oublié ? » envoie une demande aux administrateurs des comptes, comme la Suite.
 *@
 
 <div class="login-container">
@@ -30,11 +30,25 @@
         }
         else if (_oubli)
         {
-            @* « Mot de passe oublié ? » : c'est l'administrateur qui remet un mot de passe provisoire *@
-            <div class="alert alert-info">
-                <Icon IconName="@Icons.Material.Filled.Info" />
-                <p>Prévenez l'administrateur : il vous remettra un mot de passe provisoire, à changer dès votre connexion.</p>
-            </div>
+            @* « Mot de passe oublié ? » : la demande part chez l'administrateur, qui remettra un mot de passe provisoire *@
+            <EditForm Model="_saisie" OnValidSubmit="DemanderMotDePasseAsync" FormName="oubli">
+                <p class="text-muted">Saisissez votre identifiant ou votre e-mail. L'administrateur sera prévenu et vous remettra
+                    un mot de passe provisoire, à changer dès votre connexion.</p>
+                <FassInputText HelpText="Votre nom d'utilisateur ou l'adresse e-mail de votre compte." Id="identifiant-oubli" Label="Identifiant ou e-mail"
+                               ContainerClass="mb-md" @bind-Value="_saisie.Identifiant" autocomplete="username" />
+
+                @if (_messageOubli is not null)
+                {
+                    <div class="alert @(_demandeEnvoyee ? "alert-info" : "alert-danger")">
+                        <Icon IconName="@(_demandeEnvoyee ? Icons.Material.Filled.Info : Icons.Material.Filled.ErrorOutline)" />
+                        <p>@_messageOubli</p>
+                    </div>
+                }
+
+                <FassButton Type="submit" Class="w-100" Loading="_enCours" Disabled="_demandeEnvoyee" Icon="@Icons.Material.Filled.Send">
+                    Prévenir l'administrateur
+                </FassButton>
+            </EditForm>
             <div class="mt-md text-center">
                 <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.ArrowBack" IconSize="16"
                             OnClick="() => BasculerOubli(false)">Retour à la connexion</FassButton>
@@ -104,6 +118,8 @@
     private bool _enCours;
     private bool _reprise;
     private bool _oubli;
+    private bool _demandeEnvoyee;   // une demande par ouverture de l'écran suffit
+    private string? _messageOubli;
     private bool _reglageOuvert;
     private string _adresseServeur = string.Empty;
     private string? _problemeAdresse;
@@ -170,7 +186,22 @@
     {
         _oubli = ouvert;
         _erreur = null;
+        _messageOubli = null;
+        _demandeEnvoyee = false;
         _saisie.MotDePasse = "";
+    }
+
+    private async Task DemanderMotDePasseAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_saisie.Identifiant))
+        {
+            _messageOubli = "Saisissez votre identifiant ou votre e-mail.";
+            return;
+        }
+        _enCours = true;
+        // Le serveur répond toujours la même chose, que le compte existe ou non (on ne révèle pas les comptes)
+        (_demandeEnvoyee, _messageOubli) = await Authentification.DemanderMotDePasseOublieAsync(_saisie.Identifiant);
+        _enCours = false;
     }
 
     private void EnregistrerAdresse()

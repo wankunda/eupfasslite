@@ -1768,6 +1768,38 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("StatProjets");
                 });
 
+            modelBuilder.Entity("Eupfass.Serveur.Connexion.DemandeReinitialisation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DateDemande")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("IdPoste")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdUtilisateur")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NomPoste")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TraiteeLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("TraiteePar")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DemandesReinitialisation");
+                });
+
             modelBuilder.Entity("Eupfass.Serveur.Connexion.JetonRenouvellement", b =>
                 {
                     b.Property<Guid>("Id")
