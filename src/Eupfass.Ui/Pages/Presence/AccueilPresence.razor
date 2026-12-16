@@ -2,53 +2,113 @@
 @inject ServicePresencePoste Presence
 @inject ServiceRegistrePoste Registre
 @inject ServiceGardePoste Gardes
+@inject MoteurSynchro Moteur
+@inject ToastService Toasts
+@inject NavigationManager Navigation
 
 @*
-    Tableau de bord du module Présence : les chiffres du jour et les journées passées à compléter.
-    Tout est calculé sur le poste (hors ligne), à partir des pointages synchronisés.
+    Tableau de bord du module Présence : port de l'écran PresenceAccueil de la Suite (en-tête avec
+    « Synchroniser », cartes chiffrées avec jauge et clic vers la liste, raccourcis vers les écrans du module).
+    Lite : pas de « Ma présence » ni de « Je suis arrivé » (les comptes ne sont pas liés aux agents, c'est
+    l'accueil qui tient le registre). Tout est calculé sur le poste, même hors ligne.
 *@
 
-<h1>Tableau de bord</h1>
-<p class="discret">@Presence.Aujourdhui.ToString("dddd d MMMM yyyy") · registre tenu par l'accueil</p>
+<FassEnTetePage Titre="Présence" Icone="@Icons.Material.Filled.HowToReg" SousTitre="@SousTitre" RetourHref="" RetourTexte="Accueil">
+    <Actions>
+        <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Sync" IconSize="16" Loading="_synchro" OnClick="SynchroniserAsync">Synchroniser</FassButton>
+    </Actions>
+</FassEnTetePage>
 
-@if (_lignes is not null)
+@if (_lignes is null)
 {
-    @* Les chiffres de l'accueil Présence de la Suite ; chaque carte ouvre l'écran où l'on agit *@
-    <h2 class="groupe-chiffres">Aujourd'hui</h2>
-    <div class="cartes">
-        <CarteChiffre Valeur="@(Compter(EtatJourAgent.Present) + Compter(EtatJourAgent.EnSortie))" Libelle="au bureau ou en sortie" Lien="presence/jour?etat=pointes" />
-        <CarteChiffre Valeur="@Compter(EtatJourAgent.Present)" Libelle="physiquement au bureau" Lien="presence/jour?etat=bureau" />
-        <CarteChiffre Valeur="@Compter(EtatJourAgent.EnSortie)" Libelle="en sortie" Lien="presence/sorties" />
-        <CarteChiffre Valeur="@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos)" Libelle="pas encore arrivés" Lien="presence/jour?etat=nonarrives" Ton="attention" />
-        <CarteChiffre Valeur="@Compter(EtatJourAgent.Parti)" Libelle="partis pour la journée" Lien="presence/jour?etat=partis" />
-        <CarteChiffre Valeur="@_lignes.Count(l => l.DansAbsentsDuJour)" Libelle="absents ou en mission" Lien="presence/absences" />
-        <CarteChiffre Valeur="@_lignes.Count(l => l.DeGarde == true)" Libelle="gardien(s) de garde" Lien="presence/planning" />
-        <CarteChiffre Valeur="@_visiteurs" Libelle="visiteur(s) encore présent(s)" Lien="presence/visites" />
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else
+{
+    @* Cartes de chiffres : un clic ouvre la liste correspondante ; la jauge donne la part de l'effectif attendu *@
+    <div class="cartes-chiffres">
+        <FassCarteChiffre Valeur="@((Compter(EtatJourAgent.Present) + Compter(EtatJourAgent.EnSortie)).ToString())" Libelle="Au bureau ou en sortie" Icone="@Icons.Material.Filled.HowToReg"
+                          Ton="TonCarte.Succes" Pourcentage="@Part(Compter(EtatJourAgent.Present) + Compter(EtatJourAgent.EnSortie))" OnClick="@(() => Ouvrir("presence/jour?etat=pointes"))" />
+        <FassCarteChiffre Valeur="@Compter(EtatJourAgent.Present).ToString()" Libelle="Physiquement au bureau" Icone="@Icons.Material.Filled.Business"
+                          Ton="TonCarte.Succes" Pourcentage="@Part(Compter(EtatJourAgent.Present))" OnClick="@(() => Ouvrir("presence/jour?etat=bureau"))" />
+        <FassCarteChiffre Valeur="@Compter(EtatJourAgent.EnSortie).ToString()" Libelle="En sortie" Icone="@Icons.Material.Filled.DirectionsWalk"
+                          Ton="TonCarte.Info" Pourcentage="@Part(Compter(EtatJourAgent.EnSortie))" OnClick="@(() => Ouvrir("presence/jour?etat=sortie"))" />
+        <FassCarteChiffre Valeur="@NonArrives.ToString()" Libelle="Pas encore arrivés" Icone="@Icons.Material.Filled.Schedule"
+                          Ton="TonCarte.Alerte" Pourcentage="@Part(NonArrives)" OnClick="@(() => Ouvrir("presence/jour?etat=nonarrives"))" />
+        <FassCarteChiffre Valeur="@Compter(EtatJourAgent.Parti).ToString()" Libelle="Partis pour la journée" Icone="@Icons.Material.Filled.Logout"
+                          Ton="TonCarte.Info" Pourcentage="@Part(Compter(EtatJourAgent.Parti))" OnClick="@(() => Ouvrir("presence/jour?etat=partis"))" />
+        <FassCarteChiffre Valeur="@_lignes.Count(l => l.DansAbsentsDuJour).ToString()" Libelle="Absents ou en mission" Icone="@Icons.Material.Filled.EventBusy"
+                          Ton="TonCarte.Info" OnClick="@(() => Ouvrir("presence/absences"))" />
+        <FassCarteChiffre Valeur="@_lignes.Count(l => l.DeGarde == true).ToString()" Libelle="Gardien(s) de garde" Icone="@Icons.Material.Filled.Security"
+                          Ton="TonCarte.Info" OnClick="@(() => Ouvrir("presence/planning"))" />
+        <FassCarteChiffre Valeur="@_visiteurs.ToString()" Libelle="Visiteur(s) encore présent(s)" Icone="@Icons.Material.Filled.PersonAdd"
+                          Ton="TonCarte.Info" OnClick="@(() => Ouvrir("presence/visites"))" />
+        @if (Registre.PeutDecider)
+        {
+            <FassCarteChiffre Valeur="@_aDecider.ToString()" Libelle="Absences à approuver" Icone="@Icons.Material.Filled.PendingActions"
+                              Ton="@(_aDecider > 0 ? TonCarte.Alerte : TonCarte.Info)" OnClick="@(() => Ouvrir("presence/absences?vue=adecider"))" />
+        }
+        @if (Gardes.PeutArbitrer)
+        {
+            <FassCarteChiffre Valeur="@_aArbitrer.ToString()" Libelle="Journées de moins de 8 h à arbitrer" Icone="@Icons.Material.Filled.Balance"
+                              Ton="@(_aArbitrer > 0 ? TonCarte.Alerte : TonCarte.Info)" OnClick="@(() => Ouvrir("presence/arbitrage"))" />
+        }
+        <FassCarteChiffre Valeur="@_incompletes.ToString()" Libelle="Journées incomplètes" Icone="@Icons.Material.Filled.ErrorOutline"
+                          Ton="@(_incompletes > 0 ? TonCarte.Danger : TonCarte.Info)" OnClick="@(() => Ouvrir("presence/pointages"))" />
     </div>
 
-    <h2 class="groupe-chiffres">À traiter</h2>
-    <div class="cartes">
-        <CarteChiffre Valeur="@_aDecider" Libelle="absence(s) à décider" Lien="presence/absences?vue=adecider" Ton="attention" />
-        <CarteChiffre Valeur="@_aArbitrer" Libelle="journée(s) de moins de 8 h à arbitrer" Lien="presence/arbitrage" Ton="attention" />
-        <CarteChiffre Valeur="@_incompletes" Libelle="journée(s) passée(s) sans départ" Lien="presence/pointages" Ton="alerte" />
-    </div>
-
-    <div class="actions">
-        <a href="presence/jour"><button>Ouvrir les présences du jour</button></a>
-        <a href="presence/absences"><button class="secondaire">Absences</button></a>
-        <a href="presence/pointages"><button class="secondaire">Journal des pointages</button></a>
-        <a href="presence/arbitrage"><button class="secondaire">Arbitrage des journées</button></a>
+    <div class="quick-links-grid">
+        <a class="quick-link-card" href="presence/jour">
+            <Icon IconName="@Icons.Material.Filled.HowToReg" Width="40" Height="40" />
+            <span class="fw-bold">Présences du jour</span>
+            <span class="text-muted text-center">Qui est là, qui est sorti, qui est absent</span>
+        </a>
+        <a class="quick-link-card" href="presence/absences">
+            <Icon IconName="@Icons.Material.Filled.EventBusy" Width="40" Height="40" />
+            <span class="fw-bold">Absences</span>
+            <span class="text-muted text-center">Suivre, saisir (RH), approuver</span>
+        </a>
+        <a class="quick-link-card" href="presence/pointages">
+            <Icon IconName="@Icons.Material.Filled.Schedule" Width="40" Height="40" />
+            <span class="fw-bold">Pointages</span>
+            <span class="text-muted text-center">Journal et journées incomplètes</span>
+        </a>
+        @if (Gardes.PeutArbitrer)
+        {
+            <a class="quick-link-card" href="presence/arbitrage">
+                <Icon IconName="@Icons.Material.Filled.Gavel" Width="40" Height="40" />
+                <span class="fw-bold">Arbitrage</span>
+                <span class="text-muted text-center">Journées de moins de 8 heures</span>
+            </a>
+        }
+        <a class="quick-link-card" href="presence/planning">
+            <Icon IconName="@Icons.Material.Filled.CalendarMonth" Width="40" Height="40" />
+            <span class="fw-bold">Planning de garde</span>
+            <span class="text-muted text-center">Qui garde quel jour</span>
+        </a>
+        <a class="quick-link-card" href="presence/visites">
+            <Icon IconName="@Icons.Material.Filled.PersonAdd" Width="40" Height="40" />
+            <span class="fw-bold">Visites</span>
+            <span class="text-muted text-center">Registre des visiteurs</span>
+        </a>
+        <a class="quick-link-card" href="presence/sorties">
+            <Icon IconName="@Icons.Material.Filled.DirectionsWalk" Width="40" Height="40" />
+            <span class="fw-bold">Sorties</span>
+            <span class="text-muted text-center">Agents sortis pendant le service</span>
+        </a>
     </div>
 }
 
 @code {
     private List<LignePresence>? _lignes;
-    private int _incompletes;
-    private int _aDecider;
-    private int _aArbitrer;
-    private int _visiteurs;
+    private int _incompletes, _aDecider, _aArbitrer, _visiteurs;
+    private bool _synchro;
 
-    protected override async Task OnInitializedAsync()
+    private string SousTitre => Presence.Aujourdhui.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
     {
         _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui);
         _incompletes = (await Presence.JourneesIncompletesAsync()).Count;
@@ -58,4 +118,40 @@
     }
 
     private int Compter(EtatJourAgent etat) => _lignes!.Count(l => l.Etat == etat);
+
+    private int NonArrives => _lignes!.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos);
+
+    /// <summary>Effectif attendu aujourd'hui : ni absent, ni en mission, ni gardien au repos.</summary>
+    private int EffectifAttendu => _lignes!.Count(l => !l.DansAbsentsDuJour && !(l.AuRepos && l.Etat == EtatJourAgent.NonArrive));
+
+    /// <summary>Part (en %) de l'effectif attendu, pour la jauge des cartes.</summary>
+    private int Part(int nombre) => EffectifAttendu > 0 ? (int)Math.Round(100.0 * nombre / EffectifAttendu) : 0;
+
+    private void Ouvrir(string adresse) => Navigation.NavigateTo(adresse);
+
+    private async Task SynchroniserAsync()
+    {
+        _synchro = true;
+        try
+        {
+            var bilan = await Moteur.SynchroniserAsync();
+            if (bilan.Refusees == 0)
+                Toasts.ShowSuccess($"{bilan.Envoyees} envoi(s), {bilan.Recues} changement(s) reçu(s).", "Synchronisation");
+            else
+                Toasts.ShowWarning($"{bilan.Refusees} opération(s) refusée(s) par le serveur : voir l'écran Synchronisation.", "Synchronisation");
+        }
+        catch (SessionExpireeException e)
+        {
+            Toasts.ShowWarning(e.Message, "Synchronisation");
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowWarning("Serveur injoignable. Votre travail est gardé sur ce poste ; réessayez plus tard.", "Synchronisation");
+        }
+        finally
+        {
+            _synchro = false;
+        }
+        await ChargerAsync();
+    }
 }
