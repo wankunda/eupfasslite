@@ -33,7 +33,7 @@ public static class ReglesSocle
         ZoneSante z when string.IsNullOrWhiteSpace(z.Nom) => "Donnez un nom à la zone de santé.",
         Structure s when string.IsNullOrWhiteSpace(s.Nom) => "Donnez un nom à la structure.",
         Succursale s when string.IsNullOrWhiteSpace(s.Nom) => "Donnez un nom à la succursale.",
-        Agent a when string.IsNullOrWhiteSpace(a.NomComplet) => "Saisissez le nom complet de l'agent.",
+        Agent a when string.IsNullOrWhiteSpace(NomCompletDe(a)) => "Saisissez le nom de l'agent.",
         Contrat c when string.IsNullOrWhiteSpace(c.Numero) => "Saisissez le numéro du contrat.",
         Contrat c when c.IdStructure == Guid.Empty => "Choisissez la structure du contrat.",
         Contrat c when c.ValeurContrat < 0 => "La valeur du contrat ne peut pas être négative.",
@@ -63,4 +63,26 @@ public static class ReglesSocle
         nameof(Agent) or nameof(Fonction) or nameof(Succursale) => Administration.CatalogueDroits.Presence.GererReferentiel,
         _ => Administration.CatalogueDroits.Achat.GererReferentiel,
     };
+
+    /// <summary>
+    /// « Nom Postnom Prénom » comme dans la Suite (ApplicationUser.NomComplet). Une fiche ancienne ou importée
+    /// sans ces trois champs garde son NomComplet.
+    /// </summary>
+    public static string NomCompletDe(Agent a)
+    {
+        var noms = string.Join(' ', new[] { a.Nom, a.Postnom, a.Prenom }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()));
+        return noms.Length > 0 ? noms : a.NomComplet.Trim();
+    }
+
+    /// <summary>
+    /// Met la fiche en forme avant de l'enregistrer (poste et serveur) : NomComplet recalculé, champs cachés vidés
+    /// (pas de conjoint si l'agent n'est pas marié, pas de numéro sans pièce), comme le formulaire de la Suite.
+    /// </summary>
+    public static void Preparer(Entite entite)
+    {
+        if (entite is not Agent a) return;
+        a.NomComplet = NomCompletDe(a);
+        if (a.EtatCivil != EtatCivil.Marie) a.NomConjoint = null;
+        if (a.TypePieceIdentite == TypePieceIdentite.Aucune) (a.NumeroPieceIdentite, a.ExpirationPieceIdentite) = (null, null);
+    }
 }

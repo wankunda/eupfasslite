@@ -32,6 +32,7 @@ public sealed class GestionnaireEnregistrerSocle : IGestionnaireOperation
         if (JsonSerializer.Deserialize(donnees.EntiteJson, type) is not Entite recue)
             return "Contenu de l'opération illisible.";
 
+        ReglesSocle.Preparer(recue);
         var refus = ReglesSocle.RaisonRefus(recue);
         if (refus is not null) return refus;
 

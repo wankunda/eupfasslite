@@ -1,0 +1,44 @@
+@namespace Fass.Components.Shared
+
+@*
+    Carte « montant » pour le haut d'une fiche : petit libellé en capitales, grand montant qui ne se coupe jamais,
+    texte d'explication dessous, et au choix une jauge (Pied). Un filet de couleur en haut donne le ton.
+
+        <FassCarteMontant Libelle="Échu à ce jour" Valeur="3 600,00 $" Detail="25 % de la valeur" Ton="TonCarte.Succes">
+            <Pied><BarreConsommation Taux="25" /></Pied>
+        </FassCarteMontant>
+
+    Pour afficher autre chose qu'un texte à la place du montant (un badge « OK »), mettez-le dans <ChildContent>.
+    Différence avec FassCarteChiffre : celle-ci est horizontale (icône + nombre + jauge ronde) pour les listes ;
+    celle-ci est faite pour de grands montants dans une fiche.
+*@
+<div class="carte-montant carte-montant-@Ton.ToString().ToLowerInvariant() @Class">
+    <div class="carte-montant-libelle">@Libelle</div>
+    <div class="carte-montant-valeur">
+        @if (ChildContent != null) { @ChildContent } else { @Valeur }
+    </div>
+    @if (!string.IsNullOrEmpty(Detail)) { <div class="carte-montant-detail">@Detail</div> }
+    @Pied
+</div>
+
+@code {
+    /// <summary>Ce que mesure le montant (« Échu à ce jour »).</summary>
+    [Parameter, EditorRequired] public string Libelle { get; set; } = "";
+
+    /// <summary>Le montant, déjà formaté (« 14 400,00 $ »).</summary>
+    [Parameter] public string? Valeur { get; set; }
+
+    /// <summary>Petite explication sous le montant.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    /// <summary>Couleur du filet du haut.</summary>
+    [Parameter] public TonCarte Ton { get; set; } = TonCarte.Info;
+
+    /// <summary>Remplace le texte du montant (un badge, par exemple).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Zone du bas : jauge ou barre de progression.</summary>
+    [Parameter] public RenderFragment? Pied { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

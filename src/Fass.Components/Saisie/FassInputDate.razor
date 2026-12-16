@@ -1,0 +1,325 @@
+@namespace Fass.Components.Saisie
+@typeparam TValue
+@inherits FassInputBase<TValue>
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Champ date EUPFASS, repris de UiDatePicker (WaesesUI) : un bouton qui ouvre un calendrier dans une petite fenêtre.
+   Types acceptés : DateTime, DateTimeOffset, DateOnly et leurs versions « ? ».
+   Exemples :
+     <FassInputDate Label="Engagé le" @bind-Value="_saisie.DateEngagement" />
+     <FassInputDate Label="Du" Max="_fin" Format="dd MMMM yyyy" @bind-Value="_debut" />
+     <FassInputDate Label="Jour" IsDateDisabled="@(d => d.DayOfWeek == DayOfWeek.Sunday)" @bind-Value="_jour" />
+   Pour une date + heure, un mois ou une heure, le champ natif du navigateur est utilisé :
+     <FassInputDate Label="Retour prévu" Type="InputDateType.DateTimeLocal" @bind-Value="_retourPrevu" /> *@
+
+<FassField Label="@Label" For="@IdChamp" HelpText="@HelpText" Required="IsRequired" Class="@ContainerClass" Enveloppe="AvecEnveloppe"
+           Error="@PremiereErreur" ErrorId="@IdErreur" HelpId="@IdAide">
+    @if (ChampNatif)
+    {
+        <input id="@IdChamp"
+               type="@TypeHtml"
+               class="@ClasseChamp"
+               value="@CurrentValueAsString"
+               disabled="@Disabled"
+               readonly="@ReadOnly"
+               min="@FormaterBorne(Min)"
+               max="@FormaterBorne(Max)"
+               aria-invalid="@AriaInvalid"
+               aria-required="@AriaRequired"
+               aria-describedby="@DescribedBy"
+               @onchange="SurChangementNatif"
+               @attributes="AdditionalAttributes" />
+    }
+    else
+    {
+        <div class="fass-datepicker" @ref="_racine">
+            <div class="fass-input-wrapper">
+                <button type="button"
+                        id="@IdChamp"
+                        @ref="_declencheur"
+                        class="@ClasseChamp fass-datepicker-trigger @(DateChoisie is null ? "fass-datepicker-empty" : null) @(_ouvert ? "fass-datepicker-open" : null) @(PeutEffacer ? "fass-has-suffix" : null)"
+                        disabled="@(Disabled || ReadOnly)"
+                        aria-haspopup="dialog"
+                        aria-expanded="@(_ouvert ? "true" : "false")"
+                        aria-invalid="@AriaInvalid"
+                        aria-required="@AriaRequired"
+                        aria-describedby="@DescribedBy"
+                        @onclick="BasculerAsync"
+                        @attributes="AdditionalAttributes">
+                    <span class="fass-datepicker-badge" aria-hidden="true">
+                        <Icon IconName="@Icons.Material.Filled.CalendarMonth" Width="16" Height="16" />
+                    </span>
+                    <span class="fass-datepicker-text">@TexteAffiche</span>
+                </button>
+
+                @if (PeutEffacer)
+                {
+                    <span class="fass-input-actions">
+                        <FassTooltip Texte="Effacer la date">
+                            <button type="button" class="fass-input-btn fass-datepicker-clear" aria-label="Effacer la date" @onclick="Effacer">
+                                <Icon IconName="@Icons.Material.Filled.Close" Width="14" Height="14" />
+                            </button>
+                        </FassTooltip>
+                    </span>
+                }
+            </div>
+
+            @if (_ouvert)
+            {
+                <div @ref="_fenetre" class="fass-datepicker-popup" role="dialog" aria-label="@(Label ?? "Choisir une date")" popover="manual"
+                     @onkeydown="SurToucheFenetre">
+                    <FassCalendar @ref="_calendrier"
+                                  Value="DateChoisie"
+                                  ValueChanged="ChoisirAsync"
+                                  Min="Min"
+                                  Max="Max"
+                                  IsDateDisabled="IsDateDisabled"
+                                  FirstDayOfWeek="FirstDayOfWeek"
+                                  ShowToday="ShowToday"
+                                  OnClear="@(PeutEffacer ? EventCallback.Factory.Create(this, EffacerEtFermer) : default)" />
+                </div>
+            }
+        </div>
+    }
+</FassField>
+
+@code {
+    /// <summary>Date (défaut, calendrier EUPFASS), DateTimeLocal (date + heure), Month ou Time : ces trois derniers utilisent le champ natif.</summary>
+    [Parameter] public InputDateType Type { get; set; } = InputDateType.Date;
+
+    /// <summary>Vrai : utilise le champ date natif du navigateur au lieu du calendrier EUPFASS.</summary>
+    [Parameter] public bool Native { get; set; }
+
+    /// <summary>Texte affiché tant qu'aucune date n'est choisie.</summary>
+    [Parameter] public string Placeholder { get; set; } = "Choisir une date";
+
+    /// <summary>Format d'affichage .NET (ex. "dd MMMM yyyy"). Défaut : date longue de la langue (dimanche 18 octobre 2026).</summary>
+    [Parameter] public string? Format { get; set; }
+
+    /// <summary>Affiche une croix pour effacer la date (types « ? » seulement). Vrai par défaut.</summary>
+    [Parameter] public bool Clearable { get; set; } = true;
+
+    /// <summary>Première et dernière dates sélectionnables.</summary>
+    [Parameter] public DateTime? Min { get; set; }
+    [Parameter] public DateTime? Max { get; set; }
+
+    /// <summary>Rend certaines dates non sélectionnables (dimanches, jours fériés…).</summary>
+    [Parameter] public Func<DateTime, bool>? IsDateDisabled { get; set; }
+
+    /// <summary>Premier jour de la semaine (défaut : celui de la langue, lundi en français).</summary>
+    [Parameter] public DayOfWeek? FirstDayOfWeek { get; set; }
+
+    /// <summary>Affiche le bouton « Aujourd'hui » dans le calendrier.</summary>
+    [Parameter] public bool ShowToday { get; set; } = true;
+
+    /// <summary>Message affiché quand la date saisie (champ natif) n'est pas valide ({0} = libellé du champ).</summary>
+    [Parameter] public string ParsingErrorMessage { get; set; } = "Le champ {0} doit être une date valide.";
+
+    private static readonly Type TypeDeBase = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
+    private static readonly bool AccepteVide = default(TValue) is null;
+
+    private ElementReference _racine;
+    private ElementReference _declencheur;
+    private ElementReference _fenetre;
+    private FassCalendar? _calendrier;
+    private DotNetObjectReference<FassInputDate<TValue>>? _refDotNet;
+    private bool _ouvert;
+    private bool _vientDOuvrir;
+    private bool _rendreFocus;
+    private bool _jsPret;
+
+    private bool ChampNatif => Native || Type != InputDateType.Date;
+
+    private DateTime? DateChoisie => VersDateTime(CurrentValue);
+
+    private string TexteAffiche => DateChoisie is { } date
+        ? date.ToString(Format ?? "D", CultureInfo.CurrentCulture)
+        : Placeholder;
+
+    private bool PeutEffacer => Clearable && AccepteVide && DateChoisie is not null && !Disabled && !ReadOnly;
+
+    private string TypeHtml => Type switch
+    {
+        InputDateType.DateTimeLocal => "datetime-local",
+        InputDateType.Month => "month",
+        InputDateType.Time => "time",
+        _ => "date"
+    };
+
+    private string FormatHtml => Type switch
+    {
+        InputDateType.DateTimeLocal => "yyyy-MM-ddTHH:mm:ss",
+        InputDateType.Month => "yyyy-MM",
+        InputDateType.Time => "HH:mm:ss",
+        _ => "yyyy-MM-dd"
+    };
+
+    // ---------- Conversions entre TValue et DateTime ----------
+    private static DateTime? VersDateTime(TValue? valeur) => valeur switch
+    {
+        DateTime d => d,
+        DateTimeOffset o => o.DateTime,
+        DateOnly j => j.ToDateTime(TimeOnly.MinValue),
+        _ => null
+    };
+
+    private static TValue DepuisDateTime(DateTime date)
+    {
+        object valeur = TypeDeBase == typeof(DateTimeOffset) ? new DateTimeOffset(date)
+            : TypeDeBase == typeof(DateOnly) ? DateOnly.FromDateTime(date)
+            : date;
+        return (TValue)valeur;
+    }
+
+    private string? FormaterBorne(DateTime? borne) => borne?.ToString(FormatHtml, CultureInfo.InvariantCulture);
+
+    // Champ natif : le navigateur envoie toujours le format ISO (2026-10-18), quelle que soit la langue
+    protected override string? FormatValueAsString(TValue? value) => value switch
+    {
+        null => null,
+        TimeOnly t => t.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+        _ => VersDateTime(value)?.ToString(FormatHtml, CultureInfo.InvariantCulture)
+    };
+
+    protected override bool TryParseValueFromString(string? value, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(value) && AccepteVide)
+        {
+            result = default!;
+            validationErrorMessage = null;
+            return true;
+        }
+
+        if (Type == InputDateType.Month
+            && DateTime.TryParseExact(value, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var mois))
+        {
+            result = DepuisDateTime(mois);
+            validationErrorMessage = null;
+            return true;
+        }
+
+        if (BindConverter.TryConvertTo<TValue>(value, CultureInfo.InvariantCulture, out result))
+        {
+            validationErrorMessage = null;
+            return true;
+        }
+
+        validationErrorMessage = string.Format(CultureInfo.CurrentCulture, ParsingErrorMessage, Label ?? DisplayName ?? FieldIdentifier.FieldName);
+        return false;
+    }
+
+    private void SurChangementNatif(ChangeEventArgs e) => AppliquerTexte(e.Value?.ToString());
+
+    // ---------- Fenêtre du calendrier ----------
+    private Task BasculerAsync()
+    {
+        if (Disabled || ReadOnly) return Task.CompletedTask;
+
+        _ouvert = !_ouvert;
+        _vientDOuvrir = _ouvert;
+        return Task.CompletedTask;
+    }
+
+    private void Effacer() => AppliquerValeur(default);
+
+    private void EffacerEtFermer()
+    {
+        AppliquerValeur(default);
+        Fermer(rendreFocus: true);
+    }
+
+    private Task ChoisirAsync(DateTime? date)
+    {
+        if (date is { } jour)
+        {
+            // On garde l'heure déjà présente (un DateTime avec heure reste cohérent) ; sinon minuit
+            var heure = DateChoisie?.TimeOfDay ?? TimeSpan.Zero;
+            AppliquerValeur(DepuisDateTime(jour.Date + heure));
+        }
+        Fermer(rendreFocus: true);
+        return Task.CompletedTask;
+    }
+
+    private void SurToucheFenetre(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Fermer(rendreFocus: true);
+    }
+
+    private void Fermer(bool rendreFocus)
+    {
+        _ouvert = false;
+        _rendreFocus = rendreFocus;
+    }
+
+    /// <summary>Appelé par Script.js (fassOverlay) : clic en dehors de la fenêtre ou touche Échap.</summary>
+    [JSInvokable]
+    public Task CloseOverlay()
+    {
+        if (!_ouvert) return Task.CompletedTask;
+
+        Fermer(rendreFocus: false);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ChampNatif) return;
+
+        try
+        {
+            if (!_jsPret)
+            {
+                _refDotNet = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("fassOverlay.setup", _racine, _refDotNet);
+                _jsPret = true;
+            }
+
+            if (_ouvert)
+            {
+                // Place la fenêtre sous le champ (au-dessus s'il manque de place) et la garde alignée au défilement
+                await JS.InvokeVoidAsync("fassOverlay.show", _racine, _declencheur, _fenetre);
+
+                if (_vientDOuvrir)
+                {
+                    _vientDOuvrir = false;
+                    if (_calendrier is not null) await _calendrier.FocusAsync();
+                }
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("fassOverlay.hide", _racine);
+
+                if (_rendreFocus)
+                {
+                    _rendreFocus = false;
+                    await JS.InvokeVoidAsync("fassOverlay.focusElement", _declencheur);
+                }
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // Site web : connexion au serveur perdue
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_jsPret)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("fassOverlay.teardown", _racine);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        _refDotNet?.Dispose();
+        _refDotNet = null;
+
+        // Blazor n'appelle que DisposeAsync quand les deux existent : on libère aussi la base (InputBase)
+        Dispose(true);
+    }
+}

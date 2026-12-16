@@ -1,0 +1,42 @@
+@namespace Fass.Components.Shared
+
+@*
+    Panneau qui s'ouvre à droite d'une liste (fiche rapide) à la place d'une fenêtre modale :
+    on garde la liste sous les yeux. Sur petit écran il passe par-dessus la page.
+
+        <FassPanneauLateral Ouvert="_agent != null" Titre="Fiche agent" OnFermer="() => _agent = null">
+            <ChildContent>...contenu...</ChildContent>
+            <Pied> <FassButton>Ouvrir la fiche</FassButton> </Pied>
+
+    ATTENTION : dès qu'on utilise <Pied>, le contenu principal doit lui aussi être entouré de <ChildContent>
+    (règle de Blazor : on ne mélange pas contenu libre et zones nommées).
+        </FassPanneauLateral>
+
+    À placer dans une grille .liste-avec-panneau (voir Style.css) à côté de la liste.
+*@
+@if (Ouvert)
+{
+    <aside class="panneau-lateral @Class" aria-label="@Titre">
+        <header class="panneau-lateral-entete">
+            <h3>@Titre</h3>
+            <button type="button" class="panneau-lateral-fermer" aria-label="Fermer" @onclick="OnFermer">
+                <Icon IconName="@Icons.Material.Filled.Close" />
+            </button>
+        </header>
+        <div class="panneau-lateral-corps">@ChildContent</div>
+        @if (Pied != null)
+        {
+            <footer class="panneau-lateral-pied">@Pied</footer>
+        }
+    </aside>
+}
+
+@code {
+    [Parameter] public bool Ouvert { get; set; }
+    [Parameter] public string? Titre { get; set; }
+    [Parameter] public EventCallback OnFermer { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Boutons en bas du panneau.</summary>
+    [Parameter] public RenderFragment? Pied { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

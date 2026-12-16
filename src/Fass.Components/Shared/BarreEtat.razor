@@ -1,0 +1,52 @@
+@namespace Fass.Components
+
+@* Barre d'état au style EUPFASS (application de bureau) : affichage seulement.
+   Les valeurs sont fournies par l'application (aucune dépendance au socle client). *@
+
+<footer class="status-bar">
+    <span class="status-bar-item @(EnLigne ? "status-bar-online network-online-badge" : "status-bar-offline")">
+        <Icon IconName="@(EnLigne ? Icons.Material.Filled.CloudDone : Icons.Material.Filled.CloudOff)" Width="16" Height="16" />
+        @(EnLigne ? "En ligne" : "Hors ligne")
+    </span>
+
+    <span class="status-bar-item">Synchro : @EtatSynchro</span>
+
+    <span class="status-bar-item">
+        Dernière synchro réussie :
+        @(DerniereSynchro is DateTime d ? d.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "jamais")
+    </span>
+
+    <span class="status-bar-item">En attente : @OperationsEnAttente</span>
+
+    @if (SessionHorsLigne)
+    {
+        <span class="badge badge-warning">Session hors ligne</span>
+    }
+
+    <span class="status-bar-actions">
+        <button class="btn btn-outline-primary btn-sm" @onclick="OnSynchroniser" disabled="@(!PeutSynchroniser)"
+                title="@InfoBulleSynchro">
+            <Icon IconName="@Icons.Material.Filled.Sync" Width="16" Height="16" /> Synchroniser
+        </button>
+    </span>
+</footer>
+
+@code {
+    /// <summary>Le serveur répond-il ?</summary>
+    [Parameter] public bool EnLigne { get; set; }
+
+    /// <summary>Libellé de l'état de synchronisation (« à jour », « en cours »...).</summary>
+    [Parameter] public string EtatSynchro { get; set; } = string.Empty;
+
+    /// <summary>Date (UTC) de la dernière synchronisation réussie.</summary>
+    [Parameter] public DateTime? DerniereSynchro { get; set; }
+
+    [Parameter] public int OperationsEnAttente { get; set; }
+
+    /// <summary>Vrai si la session a été ouverte sans joindre le serveur.</summary>
+    [Parameter] public bool SessionHorsLigne { get; set; }
+
+    [Parameter] public bool PeutSynchroniser { get; set; }
+    [Parameter] public string? InfoBulleSynchro { get; set; }
+    [Parameter] public EventCallback OnSynchroniser { get; set; }
+}

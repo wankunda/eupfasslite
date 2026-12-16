@@ -1,0 +1,47 @@
+@namespace Fass.Components.Saisie
+@inherits FassInputBase<bool>
+
+@* Case à cocher EUPFASS. Le libellé est affiché à droite de la case.
+   Exemples :
+     <FassCheckbox Label="Actif" @bind-Value="_saisie.EstActif" />
+     <FassCheckbox Label="Mes missions" @bind-Value="_filtre.MesMissions" @bind-Value:after="ChargerAsync" /> *@
+
+<div class="form-check @ContainerClass">
+    <input id="@IdChamp"
+           type="checkbox"
+           class="@ClasseChamp"
+           checked="@CurrentValue"
+           disabled="@Disabled"
+           aria-invalid="@AriaInvalid"
+           aria-describedby="@DescribedBy"
+           @onchange="SurChangement"
+           @attributes="AdditionalAttributes" />
+    @if (!string.IsNullOrEmpty(Label) || ChildContent is not null)
+    {
+        <label class="form-check-label" for="@IdChamp">@Label@ChildContent</label>
+    }
+    @* Texte d'aide : bouton « i » + info-bulle, comme pour les autres champs (voir FassInfoAide) *@
+    <FassInfoAide Texte="@HelpText" Sujet="@Label" IdTexte="@IdAide" />
+</div>
+@if (PremiereErreur is string erreur)
+{
+    <div id="@IdErreur" class="validation-message fass-error-text" role="alert">@erreur</div>
+}
+
+@code {
+    /// <summary>Contenu libre du libellé (à la place de Label, par exemple avec une icône).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override string ClasseDeBase => "form-check-input";
+
+    protected override bool TryParseValueFromString(string? value, out bool result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
+        => throw new NotSupportedException("La case à cocher ne lit pas de texte.");
+
+    private void SurChangement(ChangeEventArgs e)
+    {
+        if (!ReadOnly)
+        {
+            AppliquerValeur(e.Value is bool coche && coche);
+        }
+    }
+}

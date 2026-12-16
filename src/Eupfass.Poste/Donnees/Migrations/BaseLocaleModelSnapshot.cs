@@ -23,23 +23,86 @@ namespace Eupfass.Poste.Donnees.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Adresse")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DateEngagement")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DateNaissance")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("EstActif")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("EtatCivil")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ExpirationPieceIdentite")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Fonction")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Grade")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("IdSuccursale")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LieuNaissance")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Matricule")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nationalite")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nom")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("NomComplet")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomConjoint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NumeroPieceIdentite")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Postnom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Prenom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Sexe")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Telephone")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TypePieceIdentite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UrgenceLien")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UrgenceNom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UrgenceTelephone")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("Version")

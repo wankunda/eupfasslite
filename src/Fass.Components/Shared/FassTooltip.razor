@@ -1,0 +1,48 @@
+@namespace Fass.Components.Shared
+
+@* Info-bulle EUPFASS : un petit texte qui apparaît au survol de la souris ou quand l'élément reçoit le focus (touche Tab).
+   Elle sert surtout aux boutons qui n'affichent qu'une icône, pour dire ce que fait le bouton.
+
+   Exemples :
+     <FassTooltip Texte="Fermer">
+         <button class="modal-btn-close" aria-label="Fermer" @onclick="Close"><Icon IconName="@Icons.Material.Filled.Close" /></button>
+     </FassTooltip>
+
+     <FassTooltip Texte="Page suivante" Position="PositionInfoBulle.Bas"> ... </FassTooltip>
+
+   Pour un FassButton, inutile d'écrire <FassTooltip> : il suffit de donner Tooltip="..." au bouton
+   (un bouton qui n'a qu'une icône reçoit alors aussi aria-label automatiquement).
+
+   Accessibilité :
+     - l'info-bulle s'affiche au survol ET au focus clavier, et se ferme avec la touche Échap ;
+     - elle est seulement visuelle (aria-hidden) : l'élément enveloppé doit porter lui-même aria-label="même texte",
+       c'est ce nom que lisent les lecteurs d'écran.
+
+   Fonctionnement : l'enveloppe <span class="fass-tooltip"> est en « display: contents », elle ne change donc pas
+   la mise en page (flex, grilles…). La bulle est placée par window.fassTooltip (Script.js) en position fixe :
+   elle n'est jamais coupée par un tableau qui défile, et elle passe de l'autre côté s'il manque de place. *@
+
+<span class="fass-tooltip @Class" data-position="@PositionCss">
+    @ChildContent
+    @if (!string.IsNullOrWhiteSpace(Texte))
+    {
+        <span class="fass-tooltip-bulle" aria-hidden="true">@Texte</span>
+    }
+</span>
+
+@code {
+    /// <summary>Texte de l'info-bulle. Vide : rien n'est affiché.</summary>
+    [Parameter] public string? Texte { get; set; }
+
+    /// <summary>Côté préféré de l'élément (Haut par défaut). La bulle passe de l'autre côté s'il manque de place.</summary>
+    [Parameter] public PositionInfoBulle Position { get; set; } = PositionInfoBulle.Haut;
+
+    /// <summary>L'élément qui déclenche l'info-bulle (un bouton, un lien…).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Classes CSS supplémentaires sur l'enveloppe.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    // Valeur lue par Script.js et par Style.css (data-position="haut"…)
+    private string PositionCss => Position.ToString().ToLowerInvariant();
+}

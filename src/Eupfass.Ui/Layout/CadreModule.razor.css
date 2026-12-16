@@ -88,26 +88,29 @@
 }
 @media (max-width: 700px) { .badge-textes { display: none; } }
 
+/* ATTENTION : depuis l'arrivée des composants de la Suite (Fass.Components, Style.css), les règles ci-dessous ne
+   visent que les éléments SANS classe des anciens écrans de la Lite (« :not([class]) »). Les composants de la Suite
+   (FassButton, FassInputText, glass-table, badge-success...) gardent ainsi exactement leur style de la Suite. */
 /* Éléments communs des écrans (tableaux, formulaires, messages). « ::deep » : s'applique aux pages
    affichées dans le cadre, pas seulement au cadre lui-même. */
-.admin-content-body ::deep table { border-collapse: collapse; width: 100%; background: var(--surface); margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.admin-content-body ::deep th, .admin-content-body ::deep td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
-.admin-content-body ::deep th { background: var(--surface-2); font-weight: 600; font-size: 0.85em; color: var(--text-secondary); }
-.admin-content-body ::deep tr:hover td { background: var(--hover-bg); }
+.admin-content-body ::deep table:not([class]) { border-collapse: collapse; width: 100%; background: var(--surface); margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.admin-content-body ::deep table:not([class]) th, .admin-content-body ::deep table:not([class]) td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.admin-content-body ::deep table:not([class]) th { background: var(--surface-2); font-weight: 600; font-size: 0.85em; color: var(--text-secondary); }
+.admin-content-body ::deep table:not([class]) tr:hover td { background: var(--hover-bg); }
 .admin-content-body ::deep .formulaire { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 16px; margin: 12px 0; display: grid; gap: 10px; max-width: 620px; }
 .admin-content-body ::deep .formulaire label, .admin-content-body ::deep .formulaire .groupe { display: grid; gap: 4px; font-weight: 600; }
-.admin-content-body ::deep input:not([type=checkbox]):not([type=radio]), .admin-content-body ::deep select, .admin-content-body ::deep textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: inherit; background: var(--surface); color: var(--text-primary); }
-.admin-content-body ::deep input:focus, .admin-content-body ::deep select:focus, .admin-content-body ::deep textarea:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--focus-ring); }
-.admin-content-body ::deep button { padding: 7px 14px; border: 1px solid var(--accent-color); background: var(--accent-color); color: var(--accent-contrast); border-radius: var(--bouton-rayon, var(--radius-md)); cursor: pointer; font: inherit; font-weight: 600; }
-.admin-content-body ::deep button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.admin-content-body ::deep input:not([class]):not([type=checkbox]):not([type=radio]), .admin-content-body ::deep select:not([class]), .admin-content-body ::deep textarea:not([class]) { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: inherit; background: var(--surface); color: var(--text-primary); }
+.admin-content-body ::deep input:not([class]):focus, .admin-content-body ::deep select:not([class]):focus, .admin-content-body ::deep textarea:not([class]):focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--focus-ring); }
+.admin-content-body ::deep button:is(:not([class]), .secondaire, .danger) { padding: 7px 14px; border: 1px solid var(--accent-color); background: var(--accent-color); color: var(--accent-contrast); border-radius: var(--bouton-rayon, var(--radius-md)); cursor: pointer; font: inherit; font-weight: 600; }
+.admin-content-body ::deep button:not([class]):hover, .admin-content-body ::deep button.danger:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .admin-content-body ::deep button.secondaire { background: var(--surface); color: var(--accent-color); }
 .admin-content-body ::deep button.secondaire:hover { background: var(--accent-soft); }
 .admin-content-body ::deep button.danger { background: var(--danger-solid); border-color: var(--danger-solid); }
-.admin-content-body ::deep button:disabled { opacity: 0.5; cursor: default; }
+.admin-content-body ::deep button:is(:not([class]), .secondaire, .danger):disabled { opacity: 0.5; cursor: default; }
 .admin-content-body ::deep .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-content-body ::deep .alerte { padding: 10px 12px; border-radius: var(--radius-md); background: var(--warning-bg); color: var(--warning-color); border: 1px solid currentColor; }
 .admin-content-body ::deep .succes { padding: 10px 12px; border-radius: var(--radius-md); background: var(--success-bg); color: var(--success-color); border: 1px solid currentColor; }
-.admin-content-body ::deep .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.82em; font-weight: 600; background: var(--surface-2); color: var(--text-secondary); }
+.admin-content-body ::deep .badge:not([class*="badge-"]) { padding: 2px 8px; border-radius: 999px; font-size: 0.82em; font-weight: 600; background: var(--surface-2); color: var(--text-secondary); }
 .admin-content-body ::deep .badge.vert { background: var(--success-bg); color: var(--success-color); }
 .admin-content-body ::deep .badge.rouge { background: var(--danger-bg); color: var(--danger-color); }
 .admin-content-body ::deep .badge.orange { background: var(--warning-bg); color: var(--warning-color); }
@@ -116,15 +119,15 @@
 .admin-content-body ::deep .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; font-weight: normal; }
 .admin-content-body ::deep .cases label { display: flex; gap: 6px; font-weight: normal; }
 .admin-content-body ::deep .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
-.admin-content-body ::deep .carte-chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
-.admin-content-body ::deep .carte-chiffre strong { display: block; font-size: 1.8em; color: var(--accent-color); }
-.admin-content-body ::deep .carte-chiffre span { color: var(--text-muted); font-size: 0.9em; }
-.admin-content-body ::deep a.carte-chiffre { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
-.admin-content-body ::deep a.carte-chiffre:hover { border-color: var(--accent-color); transform: translateY(-1px); }
-.admin-content-body ::deep .carte-chiffre.attention { border-left: 4px solid var(--warning-color); }
-.admin-content-body ::deep .carte-chiffre.attention strong { color: var(--warning-color); }
-.admin-content-body ::deep .carte-chiffre.alerte { border-left: 4px solid var(--danger-color); }
-.admin-content-body ::deep .carte-chiffre.alerte strong { color: var(--danger-color); }
+.admin-content-body ::deep .cartes .carte-chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.admin-content-body ::deep .cartes .carte-chiffre strong { display: block; font-size: 1.8em; color: var(--accent-color); }
+.admin-content-body ::deep .cartes .carte-chiffre span { color: var(--text-muted); font-size: 0.9em; }
+.admin-content-body ::deep .cartes a.carte-chiffre { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.admin-content-body ::deep .cartes a.carte-chiffre:hover { border-color: var(--accent-color); transform: translateY(-1px); }
+.admin-content-body ::deep .cartes .carte-chiffre.attention { border-left: 4px solid var(--warning-color); }
+.admin-content-body ::deep .cartes .carte-chiffre.attention strong { color: var(--warning-color); }
+.admin-content-body ::deep .cartes .carte-chiffre.alerte { border-left: 4px solid var(--danger-color); }
+.admin-content-body ::deep .cartes .carte-chiffre.alerte strong { color: var(--danger-color); }
 .admin-content-body ::deep h2.groupe-chiffres { font-size: 1em; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin: 20px 0 0; }
-.admin-content-body ::deep td button { padding: 4px 10px; font-size: 0.88em; }
+.admin-content-body ::deep td button:is(:not([class]), .secondaire, .danger) { padding: 4px 10px; font-size: 0.88em; }
 .admin-content-body ::deep td .actions { gap: 6px; }

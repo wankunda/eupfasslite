@@ -1,0 +1,52 @@
+@namespace Fass.Components.Saisie
+@inherits FassInputBase<string?>
+
+@* Zone de texte sur plusieurs lignes, avec le style EUPFASS.
+   Exemple : <FassInputTextArea Label="Compte rendu" Rows="4" MaxLength="2000" ShowCounter @bind-Value="_texte" /> *@
+
+<FassField Label="@Label" For="@IdChamp" HelpText="@HelpText" Required="IsRequired" Class="@ContainerClass" Enveloppe="AvecEnveloppe || ShowCounter"
+           Error="@PremiereErreur" ErrorId="@IdErreur" HelpId="@IdAide">
+    <textarea id="@IdChamp"
+              rows="@Rows"
+              class="@ClasseChamp"
+              placeholder="@Placeholder"
+              disabled="@Disabled"
+              readonly="@ReadOnly"
+              maxlength="@MaxLength"
+              aria-invalid="@AriaInvalid"
+              aria-required="@AriaRequired"
+              aria-describedby="@DescribedBy"
+              @oninput="SurFrappe"
+              @onchange="SurChangement"
+              @attributes="AdditionalAttributes">@CurrentValueAsString</textarea>
+    @if (ShowCounter && MaxLength is int max)
+    {
+        <small class="fass-field-help fass-counter">@(CurrentValueAsString?.Length ?? 0) / @max</small>
+    }
+</FassField>
+
+@code {
+    /// <summary>Nombre de lignes visibles.</summary>
+    [Parameter] public int Rows { get; set; } = 3;
+
+    /// <summary>Texte grisé affiché tant que la zone est vide.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Nombre maximal de caractères.</summary>
+    [Parameter] public int? MaxLength { get; set; }
+
+    /// <summary>Avec MaxLength : affiche le compteur « 120 / 2000 ».</summary>
+    [Parameter] public bool ShowCounter { get; set; }
+
+    protected override bool TryParseValueFromString(string? value, out string? result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = null;
+        return true;
+    }
+
+    // Le compteur suit la frappe même sans Immediate ; la valeur, elle, suit la règle Immediate
+    private Task SurFrappe(ChangeEventArgs e) => TraiterSaisieAsync(e.Value?.ToString(), frappe: true);
+
+    private Task SurChangement(ChangeEventArgs e) => TraiterSaisieAsync(e.Value?.ToString(), frappe: false);
+}

@@ -1,0 +1,213 @@
+﻿@namespace Fass.Components
+
+<svg class="icon @Class @GetSizeClass() @GetRotationClass()" 
+     width="@ActualWidth" 
+     height="@ActualHeight" 
+     viewBox="@ViewBox" 
+     fill="@(UseFill ? FillColor : "currentColor")"
+     stroke="@(UseStroke ? StrokeColor : "none")" 
+     stroke-width="@StrokeWidth" 
+     stroke-linecap="@StrokeLinecap" 
+     stroke-linejoin="@StrokeLinejoin"
+     style="@GetInlineStyle()"
+     aria-label="@AriaLabel"
+     role="@(AriaLabel != null ? "img" : "presentation")"
+     aria-hidden="@(AriaLabel == null ? "true" : "false")">
+    @if (!string.IsNullOrWhiteSpace(IconName))
+    {
+        @((MarkupString)IconName)
+    }
+    else if (ChildContent != null)
+    {
+        @ChildContent
+    }
+</svg>
+
+@code {
+    /// <summary>
+    /// Le contenu SVG de l'icône (chemin SVG ou markup)
+    /// </summary>
+    [Parameter]
+    public string? IconName { get; set; }
+
+    /// <summary>
+    /// Contenu personnalisé pour l'icône (alternative à IconName)
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// Largeur de l'icône en pixels
+    /// </summary>
+    [Parameter]
+    public int? Width { get; set; }
+
+    /// <summary>
+    /// Hauteur de l'icône en pixels
+    /// </summary>
+    [Parameter]
+    public int? Height { get; set; }
+
+    /// <summary>
+    /// Taille prédéfinie (xs, sm, md, lg, xl)
+    /// </summary>
+    [Parameter]
+    public IconSize Size { get; set; } = IconSize.Medium;
+
+    /// <summary>
+    /// Classes CSS additionnelles
+    /// </summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>
+    /// ViewBox personnalisé (par défaut: "0 0 24 24")
+    /// </summary>
+    [Parameter]
+    public string ViewBox { get; set; } = "0 0 24 24";
+
+    /// <summary>
+    /// Couleur de remplissage (fill)
+    /// </summary>
+    [Parameter]
+    public string FillColor { get; set; } = "currentColor";
+
+    /// <summary>
+    /// Utiliser le fill au lieu de stroke
+    /// </summary>
+    [Parameter]
+    public bool UseFill { get; set; } = false;
+
+    /// <summary>
+    /// Couleur du contour (stroke)
+    /// </summary>
+    [Parameter]
+    public string StrokeColor { get; set; } = "currentColor";
+
+    /// <summary>
+    /// Utiliser le stroke
+    /// </summary>
+    [Parameter]
+    public bool UseStroke { get; set; } = false;
+
+    /// <summary>
+    /// Épaisseur du trait (stroke-width)
+    /// </summary>
+    [Parameter]
+    public int StrokeWidth { get; set; } = 1;
+
+    /// <summary>
+    /// Style de fin de ligne (stroke-linecap)
+    /// </summary>
+    [Parameter]
+    public string StrokeLinecap { get; set; } = "round";
+
+    /// <summary>
+    /// Style de jointure (stroke-linejoin)
+    /// </summary>
+    [Parameter]
+    public string StrokeLinejoin { get; set; } = "round";
+
+    /// <summary>
+    /// Rotation de l'icône (0, 90, 180, 270 degrés)
+    /// </summary>
+    [Parameter]
+    public int Rotation { get; set; } = 0;
+
+    /// <summary>
+    /// Animation de spin (rotation continue)
+    /// </summary>
+    [Parameter]
+    public bool Spin { get; set; } = false;
+
+    /// <summary>
+    /// Vitesse du spin en secondes
+    /// </summary>
+    [Parameter]
+    public double SpinDuration { get; set; } = 1.0;
+
+    /// <summary>
+    /// Label pour l'accessibilité
+    /// </summary>
+    [Parameter]
+    public string? AriaLabel { get; set; }
+
+    /// <summary>
+    /// Couleur personnalisée (appliquée via style)
+    /// </summary>
+    [Parameter]
+    public string? Color { get; set; }
+
+    /// <summary>
+    /// Opacité de l'icône (0-1)
+    /// </summary>
+    [Parameter]
+    public double Opacity { get; set; } = 1.0;
+
+    private int ActualWidth => Width ?? GetSizeValue();
+    private int ActualHeight => Height ?? GetSizeValue();
+
+    private int GetSizeValue() => Size switch
+    {
+        IconSize.ExtraSmall => 16,
+        IconSize.Small => 20,
+        IconSize.Medium => 24,
+        IconSize.Large => 32,
+        IconSize.ExtraLarge => 48,
+        _ => 24
+    };
+
+    private string GetSizeClass() => Size switch
+    {
+        IconSize.ExtraSmall => "icon-xs",
+        IconSize.Small => "icon-sm",
+        IconSize.Medium => "icon-md",
+        IconSize.Large => "icon-lg",
+        IconSize.ExtraLarge => "icon-xl",
+        _ => ""
+    };
+
+    private string GetRotationClass()
+    {
+        if (Spin) return "icon-spin";
+        
+        return Rotation switch
+        {
+            90 => "icon-rotate-90",
+            180 => "icon-rotate-180",
+            270 => "icon-rotate-270",
+            _ => ""
+        };
+    }
+
+    private string GetInlineStyle()
+    {
+        var styles = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(Color))
+        {
+            styles.Add($"color: {Color}");
+        }
+
+        if (Opacity < 1.0)
+        {
+            styles.Add($"opacity: {Opacity}");
+        }
+
+        if (Spin)
+        {
+            styles.Add($"animation: icon-spin {SpinDuration}s linear infinite");
+        }
+
+        return styles.Any() ? string.Join("; ", styles) : string.Empty;
+    }
+
+    public enum IconSize
+    {
+        ExtraSmall,
+        Small,
+        Medium,
+        Large,
+        ExtraLarge
+    }
+}

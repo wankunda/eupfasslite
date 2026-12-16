@@ -1,0 +1,26 @@
+@namespace Fass.Components.Shared
+
+@*
+    Grille d'informations « libellé au-dessus, valeur dessous », avec un titre de section optionnel.
+    S'utilise avec <FassInfo> pour chaque information :
+
+        <FassGrilleInfos Titre="Parties et nature">
+            <FassInfo Libelle="Projet">PADS</FassInfo>
+            <FassInfo Libelle="Bailleur">BM</FassInfo>
+        </FassGrilleInfos>
+
+    3 colonnes sur grand écran, moins quand la place manque (la grille s'adapte seule).
+*@
+<section class="grille-infos-section @Class">
+    @if (!string.IsNullOrEmpty(Titre)) { <h6 class="grille-infos-titre">@Titre</h6> }
+    <div class="grille-infos">@ChildContent</div>
+</section>
+
+@code {
+    /// <summary>Titre de la section (affiché en petites capitales).</summary>
+    [Parameter] public string? Titre { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

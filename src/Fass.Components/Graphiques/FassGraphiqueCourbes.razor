@@ -1,0 +1,180 @@
+@namespace Fass.Components.Graphiques
+
+@* Graphique en courbes, dessiné en SVG (aucune bibliothèque), pour des valeurs CUMULÉES mois après mois (ex. « prévu cumulé »
+   et « payé cumulé »). Mêmes teintes que les barres (--viz-serie-N, clair et sombre). Une ligne de référence en pointillés
+   peut marquer un plafond (ex. la valeur du contrat). Une valeur nulle arrête la courbe (le réel d'un mois à venir).
+   Survol d'un mois = info-bulle ; « Voir les chiffres » donne le même contenu en tableau. *@
+
+<figure class="viz-graphique">
+    @if (!string.IsNullOrEmpty(Titre))
+    {
+        <figcaption class="viz-titre">@Titre</figcaption>
+    }
+    @if (Categories.Count == 0 || Series.Count == 0)
+    {
+        <p class="text-muted mb-0">@TexteVide</p>
+    }
+    else
+    {
+        <svg class="viz-svg" viewBox="0 0 @CalculsGraphiques.Svg(Largeur) @CalculsGraphiques.Svg(Hauteur)" role="img" aria-label="@(Titre ?? "Graphique")">
+            @for (var i = 0; i <= _graduations; i++)
+            {
+                var valeur = _pas * i;
+                var y = Y(valeur);
+                <line class="viz-grille" x1="@CalculsGraphiques.Svg(MargeGauche)" x2="@CalculsGraphiques.Svg(Largeur - MargeDroite)"
+                      y1="@CalculsGraphiques.Svg(y)" y2="@CalculsGraphiques.Svg(y)" />
+                @Texte(MargeGauche - 6, y + 4, "end", CalculsGraphiques.Court(valeur))
+            }
+
+            @if (Reference is decimal reference)
+            {
+                <line class="viz-reference" x1="@CalculsGraphiques.Svg(MargeGauche)" x2="@CalculsGraphiques.Svg(Largeur - MargeDroite)"
+                      y1="@CalculsGraphiques.Svg(Y(reference))" y2="@CalculsGraphiques.Svg(Y(reference))">
+                    <title>@(LibelleReference ?? "Référence") : @Format(reference)</title>
+                </line>
+            }
+
+            @for (var s = 0; s < Series.Count; s++)
+            {
+                var serie = Series[s];
+                @* Un tracé par suite de valeurs non nulles *@
+                foreach (var morceau in Morceaux(serie))
+                {
+                    <path class="viz-courbe viz-courbe-@serie.Couleur" d="@morceau" />
+                }
+                for (var c = 0; c < Categories.Count; c++)
+                {
+                    if (Valeur(serie, c) is decimal v)
+                    {
+                        <circle class="viz-serie-@serie.Couleur" cx="@CalculsGraphiques.Svg(X(c))" cy="@CalculsGraphiques.Svg(Y(v))" r="3" />
+                    }
+                }
+            }
+
+            @for (var c = 0; c < Categories.Count; c++)
+            {
+                var categorie = c;
+                <g class="viz-groupe">
+                    <title>@InfoBulle(categorie)</title>
+                    <rect class="viz-fond" x="@CalculsGraphiques.Svg(X(categorie) - LargeurColonne / 2)" y="@CalculsGraphiques.Svg(MargeHaut)"
+                          width="@CalculsGraphiques.Svg(LargeurColonne)" height="@CalculsGraphiques.Svg(HauteurTrace)" />
+                    @if (AfficherEtiquette(categorie))
+                    {
+                        @Texte(X(categorie), Hauteur - 6, "middle", Categories[categorie])
+                    }
+                </g>
+            }
+            <line class="viz-base" x1="@CalculsGraphiques.Svg(MargeGauche)" x2="@CalculsGraphiques.Svg(Largeur - MargeDroite)"
+                  y1="@CalculsGraphiques.Svg(Y(0))" y2="@CalculsGraphiques.Svg(Y(0))" />
+        </svg>
+
+        <div class="viz-legende">
+            @foreach (var serie in Series)
+            {
+                <span class="viz-legende-element"><span class="viz-pastille viz-serie-@serie.Couleur"></span>@serie.Nom</span>
+            }
+            @if (Reference != null)
+            {
+                <span class="viz-legende-element">- - @(LibelleReference ?? "Référence")</span>
+            }
+        </div>
+
+        <details class="viz-chiffres">
+            <summary>Voir les chiffres</summary>
+            <table class="glass-table">
+                <thead>
+                    <tr>
+                        <th></th>
+                        @foreach (var serie in Series)
+                        {
+                            <th class="text-right">@serie.Nom</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var c = 0; c < Categories.Count; c++)
+                    {
+                        var categorie = c;
+                        <tr>
+                            <td>@Categories[categorie]</td>
+                            @foreach (var serie in Series)
+                            {
+                                <td class="text-right">@(Valeur(serie, categorie) is decimal v ? Format(v) : "—")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </details>
+    }
+</figure>
+
+@code {
+    private static MarkupString Texte(double x, double y, string ancrage, string contenu)
+        => new($"<text class=\"viz-axe\" x=\"{CalculsGraphiques.Svg(x)}\" y=\"{CalculsGraphiques.Svg(y)}\" text-anchor=\"{ancrage}\">{System.Net.WebUtility.HtmlEncode(contenu)}</text>");
+
+    /// <summary>Libellés sous l'axe horizontal (ex. « sept. 26 »).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Categories { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<SerieCourbe> Series { get; set; } = [];
+
+    /// <summary>Ligne en pointillés (ex. la valeur du contrat) et son nom dans la légende.</summary>
+    [Parameter] public decimal? Reference { get; set; }
+    [Parameter] public string? LibelleReference { get; set; }
+
+    [Parameter] public string? Titre { get; set; }
+    [Parameter] public Func<decimal, string>? FormatValeur { get; set; }
+    [Parameter] public string TexteVide { get; set; } = "Aucune donnée pour cette période.";
+
+    private const double Hauteur = 240, MargeHaut = 12, MargeBas = 26, MargeGauche = 52, MargeDroite = 12;
+    private const double LargeurColonne = 48;
+    private const int Graduations = 4;
+
+    private decimal _maximum = 1, _pas = 1;
+    private int _graduations = Graduations;
+
+    private double HauteurTrace => Hauteur - MargeHaut - MargeBas;
+    private double Largeur => MargeGauche + Categories.Count * LargeurColonne + MargeDroite;
+
+    protected override void OnParametersSet()
+    {
+        var plusGrand = Series.SelectMany(s => s.Valeurs).Where(v => v != null).Select(v => v!.Value).Append(Reference ?? 0).DefaultIfEmpty(0).Max();
+        (_maximum, _pas) = CalculsGraphiques.Echelle(plusGrand, Graduations);
+        _graduations = (int)Math.Round(_maximum / _pas);
+    }
+
+    private static decimal? Valeur(SerieCourbe serie, int categorie) => categorie < serie.Valeurs.Count ? serie.Valeurs[categorie] : null;
+
+    private double X(int categorie) => MargeGauche + categorie * LargeurColonne + LargeurColonne / 2;
+
+    private double Y(decimal valeur) => MargeHaut + HauteurTrace * (1 - (double)(valeur / _maximum));
+
+    /// <summary>Contours « M x,y L x,y … » de chaque suite ininterrompue de valeurs.</summary>
+    private IEnumerable<string> Morceaux(SerieCourbe serie)
+    {
+        var courant = new List<string>();
+        for (var c = 0; c < Categories.Count; c++)
+        {
+            if (Valeur(serie, c) is decimal v)
+                courant.Add($"{(courant.Count == 0 ? "M" : "L")}{CalculsGraphiques.Svg(X(c))},{CalculsGraphiques.Svg(Y(v))}");
+            else if (courant.Count > 0)
+            {
+                yield return string.Join(' ', courant);
+                courant = [];
+            }
+        }
+        if (courant.Count > 0)
+            yield return string.Join(' ', courant);
+    }
+
+    private bool AfficherEtiquette(int categorie)
+    {
+        var saut = (int)Math.Ceiling(Categories.Count / 12.0);
+        return categorie % saut == 0;
+    }
+
+    private string Format(decimal valeur) => FormatValeur?.Invoke(valeur) ?? CalculsGraphiques.Complet(valeur);
+
+    private string InfoBulle(int categorie)
+        => Categories[categorie] + string.Concat(Series.Select(s => $"\n{s.Nom} : {(Valeur(s, categorie) is decimal v ? Format(v) : "—")}"));
+}

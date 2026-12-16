@@ -1,0 +1,460 @@
+/* ===========================
+   Styles au choix de Fass.App : Ardoise, Clinique, Lavande
+   ===========================
+   Le style de base (Institution : marine + or) est entièrement défini dans Style.css.
+   Ce fichier ajoute trois autres styles que chaque utilisateur peut choisir dans
+   Paramètres › Mes préférences. Il n'est chargé QUE par Fass.App (wwwroot/index.html) :
+   le site public reste donc toujours en Institution.
+
+   Comment ça marche :
+   - Theme.js pose data-style="ardoise|clinique|lavande" sur <html> (rien pour Institution) ;
+   - chaque style a deux blocs :
+       :root[data-style="x"]                    -> mode clair (+ police et coins)
+       :root[data-style="x"][data-theme="dark"] -> mode sombre
+     Le bloc sombre a deux attributs : il est « plus précis » et l'emporte sur le bloc clair.
+   - RÈGLE : un bloc sombre redéfinit TOUS les jetons de couleur de son bloc clair,
+     sinon la couleur claire resterait affichée en mode sombre.
+   - On ne change que des jetons (variables CSS) : aucune règle de Style.css n'est réécrite,
+     sauf les boutons ronds de Lavande à la fin du fichier.
+   - Les couleurs d'état en aplat (--success-solid…), l'or et le marine des logos restent
+     les mêmes dans tous les styles : ce sont les couleurs officielles de l'EUP FASS.
+
+   Couleurs reprises des maquettes du 23 octobre 2026, contrastes texte/fond vérifiés (≥ 4,5:1). */
+
+/* Polices (licence SIL OFL, fichiers fonts/*-OFL.txt). Polices « variables » : un seul fichier
+   couvre toutes les graisses (400 à 800). Le navigateur ne télécharge que celle du style affiché. */
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Inter';
+    font-style: italic;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('fonts/inter-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url('fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: italic;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url('fonts/plus-jakarta-sans-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Manrope';
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url('fonts/manrope-latin-wght-normal.woff2') format('woff2');
+}
+
+/* ===========================
+   A · Ardoise : gris neutre et bleu, menu blanc, coins 8 px, police Inter
+   =========================== */
+:root[data-style="ardoise"] {
+    --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+    --radius-xs: 3px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+    --radius-xl: 12px;
+
+    --bg-color: #F7F8FA;
+    --surface: #FFFFFF;
+    --surface-2: #F2F4F7;
+    --border: #E4E7EC;
+    --border-strong: #D0D5DD;
+
+    --text-primary: #101828;
+    --text-secondary: #475467;
+    --text-muted: #5D6676;
+    --text-light: #5D6676;
+    --text-disabled: #98A2B3;
+
+    --accent-color: #2563EB;
+    --accent-hover: #1D4ED8;
+    --accent-contrast: #FFFFFF;
+    --accent-soft: #EFF4FF;
+    --accent-soft-text: #1D4ED8;
+    --gold-text: #B54708;
+    --focus-ring: rgba(37, 99, 235, 0.20);
+
+    --sidebar-bg: #FFFFFF;
+    --sidebar-border: #E4E7EC;
+    --sidebar-title: #101828;
+    --sidebar-text: #344054;
+    --sidebar-muted: #5D6676;
+    --sidebar-hover-bg: rgba(16, 24, 40, 0.04);
+    --sidebar-active-bg: #EFF4FF;
+    --sidebar-active-text: #1D4ED8;
+    --sidebar-scrollbar: rgba(16, 24, 40, 0.15);
+
+    --success-color: #067647;
+    --success-bg: #ECFDF3;
+    --warning-color: #B54708;
+    --warning-bg: #FFFAEB;
+    --danger-color: #B42318;
+    --danger-bg: #FEF3F2;
+    --info-color: #175CD3;
+    --info-bg: #EFF8FF;
+
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+    --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+    --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.16);
+
+    --hover-bg: rgba(16, 24, 40, 0.04);
+    --hover-bg-strong: rgba(16, 24, 40, 0.08);
+    --overlay-bg: rgba(12, 14, 18, 0.45);
+    --scrollbar-thumb: rgba(16, 24, 40, 0.22);
+    --scrollbar-thumb-hover: rgba(16, 24, 40, 0.38);
+}
+
+/* En sombre, le bleu s'éclaircit (le bleu vif serait trop peu lisible sur fond noir) :
+   les boutons principaux passent en bleu clair avec un texte foncé. */
+:root[data-style="ardoise"][data-theme="dark"] {
+    --bg-color: #0C0E12;
+    --surface: #14171C;
+    --surface-2: #1A1E25;
+    --border: #272C35;
+    --border-strong: #343B46;
+
+    --text-primary: #F2F4F7;
+    --text-secondary: #B4BCC8;
+    --text-muted: #8B95A3;
+    --text-light: #A3ACB9;
+    --text-disabled: #4A5260;
+
+    --accent-color: #60A5FA;
+    --accent-hover: #93C5FD;
+    --accent-contrast: #0B1A33;
+    --accent-soft: #172554;
+    --accent-soft-text: #A9C2FD;
+    --gold-text: #FDB022;
+    --focus-ring: rgba(96, 165, 250, 0.35);
+
+    --sidebar-bg: #0C0E12;
+    --sidebar-border: #1F242C;
+    --sidebar-title: #F2F4F7;
+    --sidebar-text: #C5CBD5;
+    --sidebar-muted: #8B95A3;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.05);
+    --sidebar-active-bg: #1A1E25;
+    --sidebar-active-text: #A9C2FD;
+    --sidebar-scrollbar: rgba(255, 255, 255, 0.15);
+
+    --success-color: #47CD89;
+    --success-bg: #0A2E1C;
+    --warning-color: #FDB022;
+    --warning-bg: #3A2508;
+    --danger-color: #F97066;
+    --danger-bg: #3D150F;
+    --info-color: #7CB4FA;
+    --info-bg: #0F2140;
+
+    --shadow-sm: none;
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+    --hover-bg: rgba(255, 255, 255, 0.04);
+    --hover-bg-strong: rgba(255, 255, 255, 0.09);
+    --overlay-bg: rgba(0, 0, 0, 0.6);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+}
+
+/* ===========================
+   B · Clinique : vert d'eau, menu vert foncé, coins 10 px, police Plus Jakarta Sans
+   =========================== */
+:root[data-style="clinique"] {
+    --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+    --radius-xs: 4px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 16px;
+
+    --bg-color: #F3F7F6;
+    --surface: #FFFFFF;
+    --surface-2: #EEF5F3;
+    --border: #DCE7E4;
+    --border-strong: #C8DAD6;
+
+    --text-primary: #0F2A2A;
+    --text-secondary: #3F5A58;
+    --text-muted: #58706E;
+    --text-light: #58706E;
+    --text-disabled: #9DB2AF;
+
+    --accent-color: #0F766E;
+    --accent-hover: #0B5852;
+    --accent-contrast: #FFFFFF;
+    --accent-soft: #DFF2EE;
+    --accent-soft-text: #0B5852;
+    --gold-text: #A15C07;
+    --focus-ring: rgba(15, 118, 110, 0.22);
+
+    --sidebar-bg: #0F3D3A;
+    --sidebar-border: #16504C;
+    --sidebar-title: #FFFFFF;
+    --sidebar-text: #CFE5E1;
+    --sidebar-muted: #93BAB5;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+    --sidebar-active-bg: #18574F;
+    --sidebar-active-text: #FFFFFF;
+    --sidebar-scrollbar: rgba(255, 255, 255, 0.15);
+
+    --success-color: #137535;
+    --success-bg: #E6F6EC;
+    --warning-color: #A15C07;
+    --warning-bg: #FDF3E1;
+    --danger-color: #B91C1C;
+    --danger-bg: #FDECEC;
+    --info-color: #1D5F8A;
+    --info-bg: #E3EFF6;
+
+    --shadow-sm: 0 1px 3px rgba(15, 42, 42, 0.06);
+    --shadow-md: 0 6px 16px rgba(15, 42, 42, 0.07);
+    --shadow-lg: 0 16px 40px rgba(15, 42, 42, 0.16);
+
+    --hover-bg: rgba(15, 42, 42, 0.04);
+    --hover-bg-strong: rgba(15, 42, 42, 0.08);
+    --overlay-bg: rgba(10, 21, 20, 0.45);
+    --scrollbar-thumb: rgba(15, 42, 42, 0.22);
+    --scrollbar-thumb-hover: rgba(15, 42, 42, 0.38);
+}
+
+:root[data-style="clinique"][data-theme="dark"] {
+    --bg-color: #0A1514;
+    --surface: #102120;
+    --surface-2: #152A28;
+    --border: #1F3A37;
+    --border-strong: #2A4744;
+
+    --text-primary: #E6F2F0;
+    --text-secondary: #A8C4C0;
+    --text-muted: #7F9E9A;
+    --text-light: #96B4B0;
+    --text-disabled: #44605C;
+
+    --accent-color: #2DD4BF;
+    --accent-hover: #5EEAD4;
+    --accent-contrast: #04302C;
+    --accent-soft: #0F3B37;
+    --accent-soft-text: #7CEBDB;
+    --gold-text: #FBBF24;
+    --focus-ring: rgba(45, 212, 191, 0.30);
+
+    --sidebar-bg: #071110;
+    --sidebar-border: #152826;
+    --sidebar-title: #E6F2F0;
+    --sidebar-text: #C2D9D5;
+    --sidebar-muted: #749591;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.05);
+    --sidebar-active-bg: #123330;
+    --sidebar-active-text: #7CEBDB;
+    --sidebar-scrollbar: rgba(255, 255, 255, 0.15);
+
+    --success-color: #4ADE80;
+    --success-bg: #0B2E1A;
+    --warning-color: #FBBF24;
+    --warning-bg: #382707;
+    --danger-color: #F87171;
+    --danger-bg: #3B1111;
+    --info-color: #7DC4E8;
+    --info-bg: #0E2633;
+
+    --shadow-sm: none;
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+    --hover-bg: rgba(255, 255, 255, 0.04);
+    --hover-bg-strong: rgba(255, 255, 255, 0.09);
+    --overlay-bg: rgba(0, 0, 0, 0.6);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+}
+
+/* ===========================
+   D · Lavande : violet doux, menu clair sans bordure, coins 12 px, boutons ronds, police Manrope
+   =========================== */
+:root[data-style="lavande"] {
+    --font-sans: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+    --radius-xs: 6px;
+    --radius-sm: 10px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 24px;
+
+    --bg-color: #F6F5FB;
+    --surface: #FFFFFF;
+    --surface-2: #F6F4FC;
+    --border: #ECE9F5;
+    --border-strong: #DCD7EC;
+
+    --text-primary: #1C1A2E;
+    --text-secondary: #4A4763;
+    --text-muted: #66637F;
+    --text-light: #66637F;
+    --text-disabled: #A8A4BD;
+
+    --accent-color: #5B3FD9;
+    --accent-hover: #4A2FC2;
+    --accent-contrast: #FFFFFF;
+    --accent-soft: #EFEBFF;
+    --accent-soft-text: #4A2FC2;
+    --gold-text: #965800;
+    --focus-ring: rgba(91, 63, 217, 0.20);
+
+    --sidebar-bg: #F6F5FB;
+    --sidebar-border: #ECE9F5;
+    --sidebar-title: #1C1A2E;
+    --sidebar-text: #3B3852;
+    --sidebar-muted: #66637F;
+    --sidebar-hover-bg: rgba(28, 26, 46, 0.05);
+    --sidebar-active-bg: #FFFFFF;
+    --sidebar-active-text: #4A2FC2;
+    --sidebar-scrollbar: rgba(28, 26, 46, 0.15);
+
+    --success-color: #157F3C;
+    --success-bg: #E7F6EC;
+    --warning-color: #965800;
+    --warning-bg: #FFF2DC;
+    --danger-color: #B4232F;
+    --danger-bg: #FDEBED;
+    --info-color: #2F5FB3;
+    --info-bg: #E8EFFC;
+
+    --shadow-sm: 0 2px 6px rgba(28, 26, 46, 0.04);
+    --shadow-md: 0 12px 32px rgba(28, 26, 46, 0.06);
+    --shadow-lg: 0 20px 48px rgba(28, 26, 46, 0.16);
+
+    --hover-bg: rgba(28, 26, 46, 0.04);
+    --hover-bg-strong: rgba(28, 26, 46, 0.08);
+    --overlay-bg: rgba(18, 16, 25, 0.45);
+    --scrollbar-thumb: rgba(28, 26, 46, 0.22);
+    --scrollbar-thumb-hover: rgba(28, 26, 46, 0.38);
+}
+
+:root[data-style="lavande"][data-theme="dark"] {
+    --bg-color: #121019;
+    --surface: #1B1825;
+    --surface-2: #221E2F;
+    --border: #2E2A3D;
+    --border-strong: #3A3552;
+
+    --text-primary: #F0EEF8;
+    --text-secondary: #BDB8D1;
+    --text-muted: #8F8AA6;
+    --text-light: #A7A2BE;
+    --text-disabled: #4D4862;
+
+    --accent-color: #A594FF;
+    --accent-hover: #C9BEFF;
+    --accent-contrast: #1A1040;
+    --accent-soft: #2A2347;
+    --accent-soft-text: #C9BEFF;
+    --gold-text: #F5B94A;
+    --focus-ring: rgba(165, 148, 255, 0.30);
+
+    --sidebar-bg: #121019;
+    --sidebar-border: #1F1B2B;
+    --sidebar-title: #F0EEF8;
+    --sidebar-text: #CFCAE0;
+    --sidebar-muted: #8F8AA6;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.05);
+    --sidebar-active-bg: #1F1B2B;
+    --sidebar-active-text: #C9BEFF;
+    --sidebar-scrollbar: rgba(255, 255, 255, 0.15);
+
+    --success-color: #5AD48A;
+    --success-bg: #10291B;
+    --warning-color: #F5B94A;
+    --warning-bg: #33240C;
+    --danger-color: #FF8A94;
+    --danger-bg: #3A1519;
+    --info-color: #8DB8F5;
+    --info-bg: #16213A;
+
+    --shadow-sm: none;
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
+
+    --hover-bg: rgba(255, 255, 255, 0.04);
+    --hover-bg-strong: rgba(255, 255, 255, 0.09);
+    --overlay-bg: rgba(0, 0, 0, 0.6);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+}
+
+/* Lavande : boutons en forme de pilule (seule règle qui n'est pas un jeton) */
+:root[data-style="lavande"] .btn {
+    border-radius: var(--radius-pill);
+}
+
+/* ===========================
+   Paramètres › Mes préférences : cartes de choix du style
+   ===========================
+   Chaque carte montre 4 pastilles aux couleurs de SON style (fond, menu, accent, texte),
+   quel que soit le style affiché : ce sont des échantillons, d'où les couleurs écrites ici. */
+.choix-cartes.choix-styles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.parametres-styles {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.pastilles-style {
+    display: inline-flex;
+    gap: 4px;
+    margin-top: 0.15rem;
+}
+
+.pastilles-style span {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+}
+
+.pastilles-style[data-apercu="ardoise"] span:nth-child(1) { background: #F7F8FA; }
+.pastilles-style[data-apercu="ardoise"] span:nth-child(2) { background: #FFFFFF; }
+.pastilles-style[data-apercu="ardoise"] span:nth-child(3) { background: #2563EB; }
+.pastilles-style[data-apercu="ardoise"] span:nth-child(4) { background: #101828; }
+
+.pastilles-style[data-apercu="clinique"] span:nth-child(1) { background: #F3F7F6; }
+.pastilles-style[data-apercu="clinique"] span:nth-child(2) { background: #0F3D3A; }
+.pastilles-style[data-apercu="clinique"] span:nth-child(3) { background: #0F766E; }
+.pastilles-style[data-apercu="clinique"] span:nth-child(4) { background: #0F2A2A; }
+
+.pastilles-style[data-apercu="institution"] span:nth-child(1) { background: #F4F5F7; }
+.pastilles-style[data-apercu="institution"] span:nth-child(2) { background: #14213D; }
+.pastilles-style[data-apercu="institution"] span:nth-child(3) { background: #1D3A6E; }
+.pastilles-style[data-apercu="institution"] span:nth-child(4) { background: #F2C14E; }
+
+.pastilles-style[data-apercu="lavande"] span:nth-child(1) { background: #F6F5FB; }
+.pastilles-style[data-apercu="lavande"] span:nth-child(2) { background: #FFFFFF; }
+.pastilles-style[data-apercu="lavande"] span:nth-child(3) { background: #5B3FD9; }
+.pastilles-style[data-apercu="lavande"] span:nth-child(4) { background: #1C1A2E; }

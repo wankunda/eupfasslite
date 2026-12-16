@@ -1,0 +1,42 @@
+@namespace Fass.Components.Saisie
+@using Fass.Components.Shared
+
+@* Petit bouton « i » qui affiche un texte d'aide dans une info-bulle (FassTooltip).
+   Utilisé par FassField (à droite du libellé de tous les champs FassInput…) et par FassCheckbox.
+   On peut aussi l'utiliser seul :
+     <FassInfoAide Texte="Le montant est en francs congolais." Sujet="Montant" />
+
+   - Survol, focus clavier (Tab) ou clic / toucher : la bulle s'affiche ; Échap la referme.
+   - Le bouton ne soumet jamais le formulaire (type="button") et ne fait rien d'autre.
+   - Lecteurs d'écran : le bouton s'appelle « Aide : <Sujet> » et le texte est lu grâce au <span> invisible
+     dont l'identifiant est IdTexte (le champ peut aussi le référencer avec aria-describedby). *@
+
+@if (!string.IsNullOrWhiteSpace(Texte))
+{
+    <FassTooltip Texte="@Texte" Position="Position">
+        <button type="button" class="fass-field-info" aria-label="@NomBouton" aria-describedby="@IdEffectif">
+            <Icon IconName="@Icons.Material.Outlined.Info" Width="16" Height="16" />
+        </button>
+    </FassTooltip>
+    <span id="@IdEffectif" class="fass-sr-only">@Texte</span>
+}
+
+@code {
+    /// <summary>Texte d'aide affiché dans la bulle. Vide : rien n'est affiché.</summary>
+    [Parameter] public string? Texte { get; set; }
+
+    /// <summary>Ce que l'aide explique (le libellé du champ), pour le nom du bouton : « Aide : Nom ».</summary>
+    [Parameter] public string? Sujet { get; set; }
+
+    /// <summary>Identifiant du texte invisible (pour aria-describedby). Vide : un identifiant est créé.</summary>
+    [Parameter] public string? IdTexte { get; set; }
+
+    /// <summary>Côté préféré de la bulle (Haut par défaut).</summary>
+    [Parameter] public PositionInfoBulle Position { get; set; } = PositionInfoBulle.Haut;
+
+    private readonly string _idAuto = "fass-aide-" + Guid.NewGuid().ToString("N")[..8];
+
+    private string IdEffectif => string.IsNullOrEmpty(IdTexte) ? _idAuto : IdTexte;
+
+    private string NomBouton => string.IsNullOrWhiteSpace(Sujet) ? "Aide" : $"Aide : {Sujet}";
+}

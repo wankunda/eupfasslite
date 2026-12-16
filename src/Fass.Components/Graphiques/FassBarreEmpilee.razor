@@ -1,0 +1,47 @@
+@namespace Fass.Components.Graphiques
+
+@* Une barre découpée en morceaux proportionnels (ex. factures du mois : non reçues, ouvertes, vérifiées, validées).
+   Un espace de 2 px sépare les morceaux ; la légende donne chaque nombre, la souris aussi (info-bulle). *@
+
+<figure class="viz-graphique">
+    @if (!string.IsNullOrEmpty(Titre))
+    {
+        <figcaption class="viz-titre">@Titre</figcaption>
+    }
+    @if (_total <= 0)
+    {
+        <p class="text-muted mb-0">@TexteVide</p>
+    }
+    else
+    {
+        <div class="viz-empilee" role="img" aria-label="@Description()">
+            @foreach (var segment in Segments.Where(s => s.Valeur > 0))
+            {
+                <div class="viz-segment @segment.ClasseCouleur" style="flex-grow:@CalculsGraphiques.Svg((double)segment.Valeur)"
+                     title="@($"{segment.Libelle} : {CalculsGraphiques.Complet(segment.Valeur)} ({Part(segment)})")"></div>
+            }
+        </div>
+    }
+    <div class="viz-legende">
+        @foreach (var segment in Segments)
+        {
+            <span class="viz-legende-element">
+                <span class="viz-pastille @segment.ClasseCouleur"></span>@segment.Libelle : <strong>@CalculsGraphiques.Complet(segment.Valeur)</strong>
+            </span>
+        }
+    </div>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SegmentGraphique> Segments { get; set; } = [];
+    [Parameter] public string? Titre { get; set; }
+    [Parameter] public string TexteVide { get; set; } = "Rien à afficher.";
+
+    private decimal _total;
+
+    protected override void OnParametersSet() => _total = Segments.Sum(s => Math.Max(0, s.Valeur));
+
+    private string Part(SegmentGraphique segment) => $"{Math.Round(segment.Valeur * 100 / _total):0} %";
+
+    private string Description() => string.Join(", ", Segments.Select(s => $"{s.Libelle} {CalculsGraphiques.Complet(s.Valeur)}"));
+}

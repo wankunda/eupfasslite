@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Eupfass.Poste\Eupfass.Poste.csproj" />
+    <!-- Les composants de la Suite (boutons, champs, modal, listes...) : les écrans restent identiques -->
+    <ProjectReference Include="..\Fass.Components\Fass.Components.csproj" />
   </ItemGroup>
 
 </Project>

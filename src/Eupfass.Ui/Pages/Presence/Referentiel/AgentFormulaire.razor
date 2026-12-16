@@ -1,0 +1,167 @@
+@attribute [ModalTaille(ModalSize.Large)]
+@inject ServiceSoclePoste Socle
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Formulaire de la fiche agent, repris de la Suite (AgentNouveau + AgentDonneesRh) : mêmes champs, mêmes aides,
+    mêmes sections. Il sert à trois endroits, comme dans la Suite :
+      - la page « Nouvel agent » (Nouveau="true") ;
+      - la fenêtre modale « Modifier la fiche » (bouton de la fiche rapide) :
+            Dialogue.Show<AgentFormulaire>("Modifier la fiche", new Dictionary<string, object>
+            {
+                [nameof(AgentFormulaire.Agent)] = agent,
+                [nameof(AgentFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, RechargerAsync)
+            });
+      - l'onglet « Données » de la fiche rapide (Integre="true" : ni fenêtre à fermer, ni bouton Annuler).
+    Différence avec la Suite : la Lite enregistre HORS LIGNE (sur le poste, envoi à la synchronisation suivante).
+    Les parties qui dépendent de modules pas encore intégrés (contrats RH, salaire, rémunération, enfants) viendront avec eux.
+*@
+
+<div class="grid grid-3 gap-md">
+    <FassInputText HelpText="Nom de famille, comme sur la pièce d'identité." Label="Nom" Required @bind-Value="_saisie.Nom" />
+    <FassInputText HelpText="Deuxième nom de la personne, écrit comme sur sa pièce d'identité." Label="Postnom" @bind-Value="_saisie.Postnom" />
+    <FassInputText HelpText="Prénom, comme sur la pièce d'identité." Label="Prénom" @bind-Value="_saisie.Prenom" />
+    <FassInputText HelpText="Numéro unique de l'agent dans l'institution (tel qu'il figure sur sa carte de service)." Label="Matricule" @bind-Value="_saisie.Matricule" />
+    <FassInputSelect HelpText="Poste occupé. « Gardien » ou « Sentinelle » : l'agent tient les gardes (Présence)." Label="Fonction" Required @bind-Value="FonctionChoisie">
+        <FassSelectOption Value="@string.Empty">-- Sélectionner une fonction --</FassSelectOption>
+        @foreach (var f in _fonctions) { <FassSelectOption Value="@f.Nom">@f.Nom</FassSelectOption> }
+        @* Fonction saisie avant la liste (ou retirée depuis) : gardée pour ne pas la perdre *@
+        @if (!string.IsNullOrEmpty(_saisie.Fonction) && !_fonctions.Any(f => f.Nom == _saisie.Fonction))
+        {
+            <FassSelectOption Value="@_saisie.Fonction">@_saisie.Fonction (hors liste)</FassSelectOption>
+        }
+    </FassInputSelect>
+    <FassInputText Label="Grade (facultatif)" HelpText="Catégorie ou échelon, distinct de la fonction" @bind-Value="_saisie.Grade" />
+    @if (!Integre)
+    {
+        <FassInputSelect HelpText="Siège ou antenne de rattachement de l'agent." Label="Succursale (siège ou antenne)" Required @bind-Value="SuccursaleChoisie">
+            <FassSelectOption Value="@string.Empty">-- Sélectionner une succursale --</FassSelectOption>
+            @foreach (var s in _succursales) { <FassSelectOption Value="@s.Id.ToString()">@s.Nom</FassSelectOption> }
+        </FassInputSelect>
+        <FassInputText HelpText="Numéro de l'agent, avec l'indicatif (ex. +243…)." Label="Téléphone" @bind-Value="_saisie.Telephone" />
+        <FassInputText HelpText="Adresse e-mail de l'agent." Label="E-mail" @bind-Value="_saisie.Email" />
+        <FassInputText HelpText="Adresse physique : numéro, avenue, quartier, commune, ville." Label="Adresse" @bind-Value="_saisie.Adresse" />
+        <FassInputDate HelpText="Date d'entrée de l'agent dans l'institution." Label="Engagé le" @bind-Value="_saisie.DateEngagement" />
+    }
+</div>
+
+@if (!Integre)
+{
+    <h4 class="mt-lg">État civil</h4>
+}
+<div class="grid grid-3 gap-md">
+    <FassInputSelect HelpText="Sexe de la personne, tel qu'indiqué sur sa pièce d'identité." Label="Sexe" Items="Enum.GetValues<Sexe>()" @bind-Value="_saisie.Sexe" />
+    <FassInputDate HelpText="Date de naissance figurant sur la pièce d'identité." Label="Date de naissance" Max="DateTime.Today" @bind-Value="_saisie.DateNaissance" />
+    <FassInputText HelpText="Ville ou territoire de naissance." Label="Lieu de naissance" @bind-Value="_saisie.LieuNaissance" />
+    <FassInputText HelpText="Nationalité figurant sur la pièce d'identité (ex. congolaise)." Label="Nationalité" @bind-Value="_saisie.Nationalite" />
+    <FassInputSelect HelpText="Situation familiale : célibataire, marié(e), divorcé(e), veuf(ve)…" Label="État civil" Items="Enum.GetValues<EtatCivil>()" @bind-Value="_saisie.EtatCivil" />
+    @if (_saisie.EtatCivil == EtatCivil.Marie)
+    {
+        <FassInputText HelpText="Nom complet de l'époux ou de l'épouse (si l'agent est marié)." Label="Nom du conjoint" @bind-Value="_saisie.NomConjoint" />
+    }
+    <FassInputSelect HelpText="Type de document d'identité présenté (carte d'électeur, passeport…)." Label="Pièce d'identité" Items="Enum.GetValues<TypePieceIdentite>()" @bind-Value="_saisie.TypePieceIdentite" />
+    @if (_saisie.TypePieceIdentite != TypePieceIdentite.Aucune)
+    {
+        <FassInputText HelpText="Numéro imprimé sur la pièce d'identité." Label="N° de la pièce" @bind-Value="_saisie.NumeroPieceIdentite" />
+        <FassInputDate HelpText="Date de fin de validité de la pièce." Label="Expire le" @bind-Value="_saisie.ExpirationPieceIdentite" />
+    }
+</div>
+
+@if (!Integre)
+{
+    <h4 class="mt-lg">Personne à prévenir en cas d'urgence</h4>
+    <div class="grid grid-3 gap-md">
+        <FassInputText HelpText="Nom de la personne à prévenir en cas d'urgence." Label="Nom" @bind-Value="_saisie.UrgenceNom" />
+        <FassInputText HelpText="Parenté ou relation avec l'agent (conjoint, frère, parent, ami…)." Label="Lien avec l'agent" Placeholder="conjoint, frère, mère..." @bind-Value="_saisie.UrgenceLien" />
+        <FassInputText HelpText="Numéro de la personne à prévenir en cas d'urgence." Label="Téléphone" @bind-Value="_saisie.UrgenceTelephone" />
+    </div>
+}
+
+@if (!Nouveau)
+{
+    <FassCheckbox HelpText="Un agent inactif n'est plus proposé dans les listes (registre, missions)." Id="actif" ContainerClass="mt-sm"
+                  Label="Agent actif (décocher pour une suspension ou un départ)" @bind-Value="_saisie.EstActif" />
+}
+
+<div class="d-flex gap-sm mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer</FassButton>
+    @if (Nouveau)
+    {
+        <FassButton Variant="ButtonVariant.Secondary" Href="presence/referentiel/agents" Icon="@Icons.Material.Filled.Cancel">Annuler</FassButton>
+    }
+    else if (!Integre)
+    {
+        <FassButton Appearance="ButtonAppearance.Text" Disabled="_occupe" OnClick="Dialogue.Close">Annuler</FassButton>
+    }
+</div>
+
+@code {
+    /// <summary>La fiche telle qu'elle est sur le poste (null pour un nouvel agent).</summary>
+    [Parameter] public Agent? Agent { get; set; }
+
+    /// <summary>Appelé après un enregistrement réussi (la liste se recharge).</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    /// <summary>Vrai dans l'onglet « Données » de la fiche rapide (pas de fenêtre à fermer).</summary>
+    [Parameter] public bool Integre { get; set; }
+
+    /// <summary>Vrai sur la page « Nouvel agent ».</summary>
+    [Parameter] public bool Nouveau { get; set; }
+
+    // On travaille sur une COPIE : « Annuler » ne laisse aucune trace dans la liste
+    private Agent _saisie = new();
+    private List<Fonction> _fonctions = [];
+    private List<Succursale> _succursales = [];
+    private bool _occupe;
+
+    // Les listes déroulantes travaillent avec du texte (vide = rien de choisi)
+    private string FonctionChoisie
+    {
+        get => _saisie.Fonction ?? string.Empty;
+        set => _saisie.Fonction = string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private string SuccursaleChoisie
+    {
+        get => _saisie.IdSuccursale?.ToString() ?? string.Empty;
+        set => _saisie.IdSuccursale = Guid.TryParse(value, out var id) ? id : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _fonctions = await Socle.ListerAsync<Fonction>();
+        _succursales = await Socle.ListerAsync<Succursale>();
+        if (Agent is not null)
+        {
+            _saisie = Agent.Copie();
+            // Fiche plus ancienne (nom complet seulement, ex. import Excel) : le nom complet sert de nom
+            if (string.IsNullOrWhiteSpace(_saisie.Nom) && string.IsNullOrWhiteSpace(_saisie.Prenom))
+                _saisie.Nom = _saisie.NomComplet;
+        }
+        // Une seule succursale : choisie d'office (comme dans la Suite)
+        else if (_succursales.Count == 1)
+            _saisie.IdSuccursale = _succursales[0].Id;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_saisie.Nom))
+        {
+            Toasts.ShowWarning("Saisissez le nom de l'agent.", "Agent");
+            return;
+        }
+        _occupe = true;
+        var refus = await Socle.EnregistrerAsync(_saisie);
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Agent");
+            return; // la fenêtre reste ouverte pour corriger
+        }
+        Toasts.ShowSuccess("Fiche enregistrée sur ce poste. Envoi au serveur à la prochaine synchronisation.", "Agent");
+        if (!Integre && !Nouveau)
+            Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}

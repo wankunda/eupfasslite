@@ -1,0 +1,75 @@
+@namespace Fass.Components
+@typeparam TItem
+@* Liste découpée en pages, avec la barre <Pagination> en dessous.
+   Usage : la liste complète dans Items ; le contenu reçoit seulement les éléments de la page affichée.
+
+     <FassListePaginee Items="_agents" Context="agentsPage">
+         <div class="glass-table-container">
+             <table> ... @foreach (var a in agentsPage) { <tr>...</tr> } ... </table>
+         </div>
+     </FassListePaginee>
+
+   La barre n'apparaît que si la liste dépasse la plus petite taille de page (10) : une courte liste reste telle quelle.
+   Les totaux éventuels se calculent toujours sur la liste complète (Items), pas sur la page. *@
+
+@ChildContent(_page)
+
+@if (_tous.Count > TaillesPage.Min())
+{
+    <Pagination CurrentPage="_numero" TotalPages="NombrePages" TotalItems="_tous.Count" PageSize="_taille"
+                PageSizeOptions="TaillesPage" OnPageChanged="AllerA" OnPageSizeChanged="ChangerTaille" />
+}
+
+@code {
+    /// <summary>Tous les éléments de la liste (déjà filtrés et triés par la page).</summary>
+    [Parameter, EditorRequired] public IEnumerable<TItem>? Items { get; set; }
+
+    /// <summary>Contenu affiché pour la page courante (reçoit les éléments de la page).</summary>
+    [Parameter, EditorRequired] public RenderFragment<IReadOnlyList<TItem>> ChildContent { get; set; } = default!;
+
+    /// <summary>Nombre d'éléments par page au départ (25 par défaut).</summary>
+    [Parameter] public int TaillePage { get; set; } = 25;
+
+    /// <summary>Choix proposés dans « par page ».</summary>
+    [Parameter] public List<int> TaillesPage { get; set; } = [10, 25, 50, 100];
+
+    private List<TItem> _tous = [];
+    private IReadOnlyList<TItem> _page = [];
+    private int _numero = 1;
+    private int _taille;
+
+    private int NombrePages => Math.Max(1, (_tous.Count + _taille - 1) / _taille);
+
+    protected override void OnParametersSet()
+    {
+        if (_taille == 0)
+            _taille = TaillePage;
+
+        var nombreAvant = _tous.Count;
+        _tous = Items?.ToList() ?? [];
+        // La liste a changé de taille (filtre, ajout, suppression) : retour à la première page.
+        // Un simple rechargement des mêmes données (synchronisation) garde la page affichée.
+        if (_tous.Count != nombreAvant)
+            _numero = 1;
+        Decouper();
+    }
+
+    private void AllerA(int numero)
+    {
+        _numero = numero;
+        Decouper();
+    }
+
+    private void ChangerTaille(int taille)
+    {
+        _taille = taille;
+        _numero = 1;
+        Decouper();
+    }
+
+    private void Decouper()
+    {
+        _numero = Math.Clamp(_numero, 1, NombrePages);
+        _page = _tous.Skip((_numero - 1) * _taille).Take(_taille).ToList();
+    }
+}

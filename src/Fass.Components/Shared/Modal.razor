@@ -1,0 +1,45 @@
+﻿@implements IDisposable
+@inject DialogService DialogService
+
+@if (DialogService.IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content @DialogService.Size.ToCssClass()" @onclick:stopPropagation>
+            <FassTooltip Texte="Fermer">
+                <button class="modal-btn-close" @onclick="Close" aria-label="Fermer">
+                    <Icon IconName="@Icons.Material.Filled.Close" Width="20" Height="20" />
+                </button>
+            </FassTooltip>
+
+            @if (!string.IsNullOrEmpty(DialogService.Title))
+            {
+                <h2 class="bloc-title">@DialogService.Title</h2>
+                <div class="separator"></div>
+            }
+
+            <div class="modal-body-wrapper">
+                @if (DialogService.ContentType != null)
+                {
+                    <DynamicComponent Type="@DialogService.ContentType" Parameters="@DialogService.Parameters" />
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        DialogService.OnChange += StateHasChanged;
+    }
+
+    private void Close()
+    {
+        DialogService.Close();
+    }
+
+    public void Dispose()
+    {
+        DialogService.OnChange -= StateHasChanged;
+    }
+}

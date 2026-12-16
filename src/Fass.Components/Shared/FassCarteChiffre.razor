@@ -1,0 +1,59 @@
+@namespace Fass.Components.Shared
+
+@*
+    Carte de chiffre pour le haut d'une page (total, actifs…) : icône, grand nombre, libellé,
+    et au choix une jauge (Pourcentage) et/ou une petite tendance (Tendance, ex. « +12 % »).
+
+        <FassCarteChiffre Valeur="114" Libelle="Actifs" Icone="@Icons.Material.Filled.CheckCircle"
+                          Ton="TonCarte.Succes" Pourcentage="89" />
+
+    Si OnClick est donné, la carte devient cliquable (par exemple pour filtrer la liste).
+*@
+<div class="carte-chiffre @(OnClick.HasDelegate ? "cliquable" : "") @(Actif ? "active" : "") @Class"
+     role="@(OnClick.HasDelegate ? "button" : null)" tabindex="@(OnClick.HasDelegate ? (int?)0 : null)" @onclick="OnClick">
+    <div class="carte-chiffre-icone ton-@Ton.ToString().ToLowerInvariant()">
+        <Icon IconName="@Icone" Width="22" Height="22" />
+    </div>
+    <div class="carte-chiffre-textes">
+        <div class="carte-chiffre-valeur">@Valeur</div>
+        <div class="carte-chiffre-libelle">@Libelle</div>
+    </div>
+    @if (Pourcentage is int p)
+    {
+        <div class="carte-chiffre-jauge ton-@Ton.ToString().ToLowerInvariant()" style="--p:@Math.Clamp(p, 0, 100)" aria-label="@p %">
+            <span>@p %</span>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Tendance))
+    {
+        <span class="carte-chiffre-tendance">@Tendance</span>
+    }
+</div>
+
+@code {
+    /// <summary>Le grand nombre (texte, pour accepter « 1 250 » ou « 12 M »).</summary>
+    [Parameter, EditorRequired] public string Valeur { get; set; } = "";
+
+    /// <summary>Ce que mesure le nombre (« Agents actifs »).</summary>
+    [Parameter, EditorRequired] public string Libelle { get; set; } = "";
+
+    /// <summary>Icône affichée dans la pastille de gauche.</summary>
+    [Parameter] public string? Icone { get; set; }
+
+    /// <summary>Couleur de l'icône et de la jauge.</summary>
+    [Parameter] public TonCarte Ton { get; set; } = TonCarte.Info;
+
+    /// <summary>De 0 à 100 : affiche une jauge ronde à droite.</summary>
+    [Parameter] public int? Pourcentage { get; set; }
+
+    /// <summary>Petit texte de tendance en haut à droite (« +12 % »). Optionnel.</summary>
+    [Parameter] public string? Tendance { get; set; }
+
+    /// <summary>Rend la carte cliquable.</summary>
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>Met la carte en évidence (filtre actif).</summary>
+    [Parameter] public bool Actif { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

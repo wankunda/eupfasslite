@@ -1,0 +1,25 @@
+@namespace Fass.Components.Saisie
+
+@* Petit élément affiché au début ou à la fin d'un champ : une icône (Icons.Material…) ou un texte court (unité, devise). *@
+
+@if (!string.IsNullOrEmpty(Contenu))
+{
+    <span class="@(Fin ? "fass-input-suffix" : "fass-input-prefix")" aria-hidden="true">
+        @if (Contenu.TrimStart().StartsWith('<'))
+        {
+            <Icon IconName="@Contenu" Width="18" Height="18" />
+        }
+        else
+        {
+            @Contenu
+        }
+    </span>
+}
+
+@code {
+    /// <summary>Icône (texte SVG de Icons.Material…) ou texte court.</summary>
+    [Parameter] public string? Contenu { get; set; }
+
+    /// <summary>Vrai : à la fin du champ ; faux : au début.</summary>
+    [Parameter] public bool Fin { get; set; }
+}
