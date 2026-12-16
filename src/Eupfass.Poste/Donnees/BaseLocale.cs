@@ -52,6 +52,7 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
     public DbSet<OperationEnAttente> OperationsEnAttente => Set<OperationEnAttente>();
     public DbSet<EtatSynchro> EtatSynchro => Set<EtatSynchro>();
     public DbSet<PassageSynchro> PassagesSynchro => Set<PassageSynchro>();
+    public DbSet<Notifications.NotificationLocale> Notifications => Set<Notifications.NotificationLocale>();
     public DbSet<ProfilLocal> ProfilsLocaux => Set<ProfilLocal>();
     public DbSet<ParametrePoste> ParametresPoste => Set<ParametrePoste>();
 
@@ -60,6 +61,8 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
         modelBuilder.Entity<Facture>().HasMany(f => f.Dossiers).WithOne().HasForeignKey(d => d.IdFacture);
         modelBuilder.Entity<Mission>().HasMany(m => m.Participants).WithOne().HasForeignKey(p => p.IdMission);
         modelBuilder.Entity<OperationEnAttente>().HasKey(o => o.OperationId);
+        // La cloche compte les non lues du compte connecté, et les rappels cherchent leur clé : un index pour les deux
+        modelBuilder.Entity<Notifications.NotificationLocale>().HasIndex(n => new { n.IdUtilisateur, n.CleRegroupement });
         modelBuilder.Entity<ProfilLocal>(p =>
         {
             p.HasKey(x => x.IdUtilisateur);
