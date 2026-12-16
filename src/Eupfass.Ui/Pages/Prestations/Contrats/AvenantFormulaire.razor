@@ -1,0 +1,133 @@
+@attribute [ModalTaille(ModalSize.Large)]
+@inject ServiceContratsPoste Contrats
+@inject ToastService Toasts
+@inject DialogService Dialogue
+
+@*
+    Avenant à un contrat (fenêtre modale, port d'AvenantFormulaire de la Suite). Il change, à partir de sa date d'effet :
+    - la valeur du contrat (jamais en dessous de ce qui est déjà engagé) ;
+    - la date de fin ;
+    - et/ou les prix de certains services (contrat d'achat de prestations) : l'ancien tarif s'arrête la veille, le nouveau
+      commence à la date d'effet (le 1er d'un mois). « Retirer » arrête un service sans le remplacer.
+    Contrat au forfait ou de performance : on voit tout de suite l'effet sur les mensualités (« étaler le reste »).
+    Lite : possible hors ligne, le serveur refait le contrôle. Un avenant ne se supprime pas.
+*@
+
+<div class="grid grid-2 gap-md">
+    <FassInputDate TValue="DateTime?" HelpText="Date de signature de l'avenant par les deux parties." Label="Signé le" Required @bind-Value="_signature" />
+    <FassInputDate TValue="DateTime?" Label="Prend effet le" Required @bind-Value="_effet"
+                   HelpText="@(Suivi.EstMensualise ? "Le mois de cette date est le premier dont la mensualité est recalculée." : "Le 1er d'un mois si l'avenant change des tarifs.")" />
+    <FassInputNumber TValue="decimal?" Label="Nouvelle valeur du contrat" Min="0" Step="0.01" @bind-Value="_valeur"
+                     HelpText="@($"Actuelle : {Suivi.Contrat.ValeurContrat:N2} · payé : {Suivi.Paye:N2}. Vide = inchangée.")" />
+    <FassInputDate TValue="DateTime?" Label="Nouvelle date de fin" @bind-Value="_fin"
+                   HelpText="@($"Actuelle : {Suivi.Contrat.DateFin:dd/MM/yyyy}. Vide = inchangée.")" />
+</div>
+<FassInputTextArea HelpText="Ce que l'avenant change et pourquoi (prolongation, augmentation de valeur…)." Class="mt-sm" Label="Motif" Required Rows="2"
+                   MaxLength="ReglesContrats.LongueurMotif" @bind-Value="_motif" />
+<FassInputText HelpText="Numéro ou référence écrite sur l'avenant papier." Class="mt-sm" Label="Référence de l'avenant signé" @bind-Value="_reference" />
+
+@if (Suivi.EstMensualise)
+{
+    <div class="glass-card p-md mt-md">
+        <div class="d-flex gap-sm align-center flex-wrap">
+            <strong>Effet sur les mensualités</strong>
+            <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Visibility" IconSize="16" OnClick="ApercuAsync">Voir l'effet</FassButton>
+        </div>
+        @if (_apercu is { } ap)
+        {
+            @if (ap.Erreur is not null)
+            {
+                <p class="text-danger mt-sm mb-0">@ap.Erreur</p>
+            }
+            else if (!ap.ChangeLEcheancier)
+            {
+                <p class="text-muted mt-sm mb-0">Cet avenant ne change pas les mensualités.</p>
+            }
+            else
+            {
+                <p class="mt-sm mb-0">
+                    À partir de <strong>@ap.MoisApplication.ToString("MM/yyyy")</strong> : mensualité @ap.MensuelAvant.ToString("N2") → <strong>@ap.MensuelApres.ToString("N2")</strong>
+                    (déjà prévu avant : @ap.DejaPrevu.ToString("N2") ; reste @ap.Reste.ToString("N2") étalé sur @ap.MoisRestants mois).
+                </p>
+            }
+        }
+    </div>
+}
+else
+{
+    <div class="glass-card p-md mt-md">
+        <strong>Tarifs changés</strong>
+        <p class="text-muted mb-sm">Un service qui n'a pas encore de tarif s'ajoute dans Référentiel › Contrats et tarifs.</p>
+        @foreach (var t in _tarifs)
+        {
+            <div class="d-flex gap-sm align-end flex-wrap mb-xs">
+                <div style="flex:2;min-width:180px"><FassInputText Label="Service" @bind-Value="t.Service" /></div>
+                <FassCheckbox Id="@($"ret{t.GetHashCode()}")" ContainerClass="mb-sm" Label="Retirer" @bind-Value="t.Retirer" />
+                <div style="flex:1;min-width:120px"><FassInputNumber TValue="decimal" Label="TP" Step="0.01" Disabled="t.Retirer" @bind-Value="t.Tp" /></div>
+                <div style="flex:1;min-width:120px"><FassInputNumber TValue="decimal" Label="TM" Step="0.01" Disabled="t.Retirer" @bind-Value="t.Tm" /></div>
+                <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Delete" IconSize="16" Tooltip="Enlever la ligne" OnClick="() => _tarifs.Remove(t)" />
+            </div>
+        }
+        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16"
+                    OnClick="() => _tarifs.Add(new LigneTarif())">Ajouter un tarif</FassButton>
+    </div>
+}
+
+<div class="d-flex gap-md mt-md">
+    <FassButton Icon="@Icons.Material.Filled.Save" Loading="_occupe" OnClick="EnregistrerAsync">Enregistrer l'avenant</FassButton>
+    <FassButton Variant="ButtonVariant.Secondary" Disabled="_occupe" Icon="@Icons.Material.Filled.Cancel" OnClick="Dialogue.Close">Annuler</FassButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SuiviContrat Suivi { get; set; } = default!;
+
+    /// <summary>Appelé après l'enregistrement, pour que la fiche se recharge.</summary>
+    [Parameter] public EventCallback SurEnregistrement { get; set; }
+
+    private sealed class LigneTarif
+    {
+        public string? Service { get; set; }
+        public bool Retirer { get; set; }
+        public decimal Tp { get; set; }
+        public decimal Tm { get; set; }
+    }
+
+    private DateTime? _signature;
+    private DateTime? _effet;
+    private decimal? _valeur;
+    private DateTime? _fin;
+    private string? _motif;
+    private string? _reference;
+    private readonly List<LigneTarif> _tarifs = [];
+    private ApercuAvenant? _apercu;
+    private bool _occupe;
+
+    protected override void OnInitialized()
+    {
+        var aujourdhui = Contrats.Aujourdhui.ToDateTime(TimeOnly.MinValue);
+        _signature = aujourdhui;
+        _effet = new DateTime(aujourdhui.Year, aujourdhui.Month, 1).AddMonths(1); // le 1er du mois prochain
+    }
+
+    private static DateOnly? Jour(DateTime? d) => d is DateTime x ? DateOnly.FromDateTime(x) : null;
+
+    private SaisieAvenant Saisie() => new(Guid.CreateVersion7(), Suivi.Contrat.Id, Jour(_signature), Jour(_effet), _valeur, Jour(_fin),
+        _motif ?? "", _reference, [.. _tarifs.Select(t => new ModificationTarif(t.Service ?? "", t.Retirer, t.Tp, t.Tm))], []);
+
+    private async Task ApercuAsync() => _apercu = await Contrats.ApercuAvenantAsync(Saisie());
+
+    private async Task EnregistrerAsync()
+    {
+        _occupe = true;
+        var refus = await Contrats.EnregistrerAvenantAsync(Saisie());
+        _occupe = false;
+        if (refus is not null)
+        {
+            Toasts.ShowWarning(refus, "Avenant");
+            return;
+        }
+        Toasts.ShowSuccess("Avenant enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", "Avenant");
+        Dialogue.Close();
+        await SurEnregistrement.InvokeAsync();
+    }
+}

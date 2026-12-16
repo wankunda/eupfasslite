@@ -1,327 +1,466 @@
 @page "/prestations/contrats/{Id:guid}"
+@using System.Globalization
 @inject ServiceContratsPoste Contrats
 @inject ServicePerformancePoste Performance
+@inject ServiceSoclePoste Socle
 @inject SessionPoste Session
+@inject DialogService Dialogue
+@inject ToastService Toasts
 
 @*
-    Fiche d'un contrat : montants, mois par mois, tarifs (avec leur période) et avenants.
-    Un avenant change la valeur, la fin et/ou des tarifs à partir de sa date d'effet ; il ne se supprime pas.
-    Contrats au forfait et de performance : à la place des factures et des tarifs, l'échéancier (mensualités),
-    leurs paiements et, pour la performance, les évaluations par période.
+    Fiche d'un contrat : port de ContratFiche de la Suite. Bandeau (forfait / performance), quatre cartes de montants,
+    puis onglets Résumé / Mensualités / Performance, ou Factures par mois / Tarifs pour l'achat de prestations, et Avenants.
+    « Nouvel avenant » ouvre la fenêtre AvenantFormulaire (un avenant ne se supprime pas).
+    Lite : tout se fait hors ligne sur le poste ; paiements de mensualités et confirmations de performance partent au
+    serveur à la prochaine synchronisation.
 *@
 
 @if (_suivi is null)
 {
-    <p>@(_charge ? "Contrat introuvable sur ce poste." : "Chargement...")</p>
-    return;
-}
-
-<h1>Contrat @_suivi.Contrat.Numero</h1>
-<p>
-    <span class="badge">@ReglesContrats.Libelle(_suivi.Contrat.TypeContrat)</span>
-    @if (_suivi.Contrat.TypeContrat == TypeContrat.Performance)
+    <FassEnTetePage Titre="Contrat" RetourHref="/prestations/contrats" RetourTexte="Liste des contrats" />
+    @if (!_charge)
     {
-        <span> évaluation @ReglesPerformance.LibellePeriode(_suivi.Contrat.PeriodeEvaluation).ToLowerInvariant()</span>
-    }
-</p>
-<p>
-    Du @_suivi.Contrat.DateDebut.ToString("dd/MM/yyyy") au @_suivi.Contrat.DateFin.ToString("dd/MM/yyyy") ·
-    valeur @_suivi.Contrat.ValeurContrat.ToString("N2") · payé @_suivi.Paye.ToString("N2") (@_suivi.TauxPaye.ToString("0.#") %) ·
-    reste @_suivi.Reste.ToString("N2")
-</p>
-@foreach (var a in ReglesContrats.Alertes(_suivi, Contrats.Aujourdhui))
-{
-    <p class="alerte">@ReglesContrats.Libelle(a)</p>
-}
-
-@if (_message is not null)
-{
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
-}
-
-@if (_suivi.Mensualites is { } mensualites)
-{
-    <h2>Échéancier et mensualités</h2>
-    <table>
-        <thead><tr><th>Mois</th><th>Échéance</th><th>Fixée par</th><th>Dû</th><th>Payé</th><th>État</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var l in mensualites)
-            {
-                <tr>
-                    <td>@l.Echeance.Periode</td>
-                    <td>@l.Echeance.Montant.ToString("N2")</td>
-                    <td>@(l.Echeance.NumeroAvenant is { } n ? $"avenant {n}" : "contrat")</td>
-                    <td>@(l.Du?.ToString("N2") ?? "—")</td>
-                    <td>@l.Paye.ToString("N2")</td>
-                    <td><span class="badge @(l.Etat == EtatMensualite.Impayee ? "rouge" : "")">@ReglesEcheancier.Libelle(l.Etat)</span></td>
-                    <td>
-                        @if (l.ResteAPayer > 0 && Session.APermission(CatalogueDroits.Achat.PayerMensualite))
-                        {
-                            <button class="secondaire" @onclick="() => OuvrirPaiement(l)">Payer</button>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-
-    @if (_paiement is not null)
-    {
-        <div class="formulaire">
-            <strong>Paiement de la mensualité @_paiement.Periode (reste @_paiement.Reste.ToString("N2"))</strong>
-            <label>Montant payé <input type="number" step="0.01" @bind="_paiement.Montant" /></label>
-            <label>Date du paiement <input type="date" @bind="_paiement.Date" /></label>
-            <label>Référence (ordre de paiement, virement...) <input @bind="_paiement.Reference" /></label>
-            <div class="actions">
-                <button @onclick="PayerAsync">Enregistrer le paiement</button>
-                <button class="secondaire" @onclick="() => _paiement = null">Annuler</button>
-            </div>
-        </div>
-    }
-
-    @if (_paiements.Count > 0)
-    {
-        <h3>Paiements enregistrés</h3>
-        <table>
-            <thead><tr><th>Mois</th><th>Montant</th><th>Payé le</th><th>Référence</th></tr></thead>
-            <tbody>
-                @foreach (var p in _paiements)
-                {
-                    <tr><td>@p.Periode</td><td>@p.Montant.ToString("N2")</td><td>@p.DatePaiement.ToString("dd/MM/yyyy")</td><td>@p.Reference</td></tr>
-                }
-            </tbody>
-        </table>
-    }
-
-    @if (_suivi.Contrat.TypeContrat == TypeContrat.Performance)
-    {
-        <h2>Performance par période</h2>
-        <p>
-            Paliers du projet :
-            @if (_paliers.Count == 0)
-            {
-                <span class="alerte">aucun (à saisir dans Administration → Indicateurs et paliers)</span>
-            }
-            else
-            {
-                @string.Join(" · ", _paliers.OrderBy(p => p.DepuisPourcent).Select(p => $"dès {ReglesPerformance.FormaterPourcent(p.DepuisPourcent)} → {ReglesPerformance.FormaterPourcent(p.PourcentagePaye)} payés"))
-            }
-        </p>
-        <table>
-            <thead><tr><th>Période</th><th>État</th><th>Score</th><th>% payé</th><th>Échéances</th><th>Dû</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var e in _evaluations)
-                {
-                    <tr>
-                        <td>@e.PeriodeDebut → @e.PeriodeFin</td>
-                        <td>@ReglesPerformance.Libelle(e.Etat)@(e.Incomplete ? " (données incomplètes)" : "")</td>
-                        <td>@ReglesPerformance.FormaterPourcent(e.Score)</td>
-                        <td>@ReglesPerformance.FormaterPourcent(e.PourcentagePaye)</td>
-                        <td>@e.MontantEcheances.ToString("N2")</td>
-                        <td>@e.MontantDu.ToString("N2")</td>
-                        <td class="actions">
-                            <button class="secondaire" @onclick="() => BasculerDetail(e.PeriodeDebut)">Indicateurs</button>
-                            @if (e.Etat == EtatEvaluation.AConfirmer && Session.APermission(CatalogueDroits.Achat.ConfirmerPerformance))
-                            {
-                                <button @onclick="() => OuvrirConfirmation(e.PeriodeDebut)">Confirmer</button>
-                            }
-                        </td>
-                    </tr>
-                    @if (_detail == e.PeriodeDebut)
-                    {
-                        <tr>
-                            <td colspan="7">
-                                <table>
-                                    <thead><tr><th>Indicateur</th><th>Cible</th><th>Réalisé</th><th>Source</th><th>Atteint</th></tr></thead>
-                                    <tbody>
-                                        @foreach (var l in e.Lignes)
-                                        {
-                                            <tr><td>@l.Indicateur.Code · @l.Indicateur.Libelle</td><td>@l.Cible.ToString("N2")</td>
-                                                <td>@(l.Realise?.ToString("N2") ?? "aucune donnée")</td>
-                                                <td>@(l.Source is { } src ? ReglesPerformance.Libelle(src) : "—")</td>
-                                                <td>@ReglesPerformance.FormaterPourcent(l.PourcentAtteint)</td></tr>
-                                        }
-                                    </tbody>
-                                </table>
-                                @if (e.Confirmation is { } c)
-                                {
-                                    <p>Confirmée le @c.ConfirmeLe.ToString("dd/MM/yyyy"). @c.Observation</p>
-                                }
-                            </td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-
-        @if (_confirmation is not null)
-        {
-            <div class="formulaire">
-                <strong>Confirmer la performance de la période @_confirmation</strong>
-                <p>Le score et le pourcentage payé seront figés ; les mensualités de la période deviendront payables.</p>
-                <label>Observation <input @bind="_observation" /></label>
-                <div class="actions">
-                    <button @onclick="ConfirmerAsync">Confirmer</button>
-                    <button class="secondaire" @onclick="() => _confirmation = null">Annuler</button>
-                </div>
-            </div>
-        }
-    }
-}
-else
-{
-    <h2>Mois par mois</h2>
-    <table>
-        <thead><tr><th>Mois</th><th>Factures</th><th>Déclaré</th><th>Validé</th><th>Payé</th><th>Tout validé</th></tr></thead>
-        <tbody>
-            @foreach (var m in _suivi.Mois)
-            {
-                <tr><td>@m.Periode</td><td>@m.Factures</td><td>@m.Declare.ToString("N2")</td><td>@m.Valide.ToString("N2")</td><td>@m.Paye.ToString("N2")</td><td>@(m.ToutesValidees ? "Oui" : "Non")</td></tr>
-            }
-        </tbody>
-    </table>
-
-    <h2>Tarifs</h2>
-    <table>
-        <thead><tr><th>Service</th><th>TP</th><th>TM</th><th>Du</th><th>Au</th></tr></thead>
-        <tbody>
-            @foreach (var t in _tarifs)
-            {
-                <tr><td>@t.Service</td><td>@t.Tp.ToString("N2")</td><td>@t.TmContractuel.ToString("N2")</td>
-                    <td>@(t.DateDebut?.ToString("dd/MM/yyyy") ?? "début")</td><td>@(t.DateFin?.ToString("dd/MM/yyyy") ?? "—")</td></tr>
-            }
-        </tbody>
-    </table>
-}
-
-<h2>Avenants</h2>
-<table>
-    <thead><tr><th>N°</th><th>Signé le</th><th>Effet</th><th>Valeur</th><th>Fin</th><th>@(_suivi.EstMensualise ? "Mensualités recalculées dès" : "Tarifs changés")</th><th>Motif</th></tr></thead>
-    <tbody>
-        @foreach (var a in _avenants)
-        {
-            <tr>
-                <td>@a.Numero</td><td>@a.DateSignature.ToString("dd/MM/yyyy")</td><td>@a.DateEffet.ToString("dd/MM/yyyy")</td>
-                <td>@(a.NouvelleValeur is { } v ? $"{a.ValeurAvant:N2} → {v:N2}" : "inchangée")</td>
-                <td>@(a.NouvelleFin is { } f ? $"{a.FinAvant:dd/MM/yyyy} → {f:dd/MM/yyyy}" : "inchangée")</td>
-                <td>@(_suivi.EstMensualise ? a.MoisApplication?.ToString("MM/yyyy") ?? "—" : a.TarifsModifies.ToString())</td><td>@a.Motif @a.Reference</td>
-            </tr>
-        }
-    </tbody>
-</table>
-
-@if (Session.APermission(CatalogueDroits.Achat.GererAvenants))
-{
-    @if (_saisie is null)
-    {
-        <button @onclick="NouvelAvenant">Nouvel avenant</button>
+        <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
     }
     else
     {
-        <div class="formulaire">
-            <strong>Nouvel avenant</strong>
-            <label>Date de signature <input type="date" @bind="_saisie.DateSignature" /></label>
-            <label>Date d'effet@(_suivi.EstMensualise ? "" : " (le 1er du mois si des tarifs changent)") <input type="date" @bind="_saisie.DateEffet" /></label>
-            <label>Nouvelle valeur (vide = inchangée) <input type="number" step="0.01" @bind="_saisie.NouvelleValeur" /></label>
-            <label>Nouvelle date de fin (vide = inchangée) <input type="date" @bind="_saisie.NouvelleFin" /></label>
-            <label>Motif <input @bind="_saisie.Motif" /></label>
-            <label>Référence de l'avenant signé <input @bind="_saisie.Reference" /></label>
+        <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Info" /><p>Ce contrat n'est pas (ou plus) sur ce poste.</p></div>
+    }
+    return;
+}
 
-            @if (_suivi.EstMensualise)
+@{
+    var s = _suivi;
+    var c = s.Contrat;
+    var forfait = c.TypeContrat == TypeContrat.Forfaitaire;
+    var performance = c.TypeContrat == TypeContrat.Performance;
+}
+
+<FassEnTetePage Titre="@($"Contrat n° {c.Numero}")" Icone="@Icons.Material.Filled.Handshake" RetourHref="/prestations/contrats" RetourTexte="Liste des contrats"
+                SousTitre="@($"{_structure ?? "—"} · {_projet ?? "—"}")">
+    <Actions>
+        @if (Session.APermission(CatalogueDroits.Achat.GererAvenants))
+        {
+            <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Add" IconSize="16" OnClick="NouvelAvenant">Nouvel avenant</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
+
+@if (forfait)
+{
+    <FassBandeauInfo>Contrat au forfait : pas de facture, on paie la mensualité du contrat.</FassBandeauInfo>
+}
+else if (performance)
+{
+    <FassBandeauInfo>Contrat de performance : pas de facture. Chaque période d'évaluation (@ReglesPerformance.LibellePeriode(c.PeriodeEvaluation).ToLowerInvariant()), la mensualité est payée au pourcentage du palier atteint, une fois la performance confirmée.</FassBandeauInfo>
+}
+
+@* Cartes de chiffres : l'essentiel du suivi en un coup d'œil. *@
+<div class="cartes-montants">
+    <FassCarteMontant Libelle="Valeur totale" Valeur="@c.ValeurContrat.ToString("N2")" Ton="TonCarte.Info"
+                      Detail="@(s.Mensualites is { } m ? $"{m.Count} mensualités" : ReglesContrats.Libelle(c.TypeContrat))" />
+    <FassCarteMontant Libelle="Payé" Valeur="@s.Paye.ToString("N2")" Ton="TonCarte.Succes"
+                      Detail="@($"{s.TauxPaye:0.#} % de la valeur · reste {s.Reste:N2}")">
+        <Pied><BarreConsommation Taux="s.TauxPaye" /></Pied>
+    </FassCarteMontant>
+    @if (!performance)
+    {
+        <FassCarteMontant Libelle="@(forfait ? "Échu non payé" : "Validé non payé")" Valeur="@ImpayeEchu.ToString("N2")" Ton="@(ImpayeEchu > 0 ? TonCarte.Danger : TonCarte.Succes)"
+                          Detail="@(forfait ? "Mensualités des mois commencés pas encore payées" : "Factures validées pas encore payées")" />
+    }
+    <FassCarteMontant Libelle="Alertes" Ton="TonCarte.Succes" Detail="Payé à 80 % ou plus, ou fin proche">
+        <BadgesAlertes Suivi="s" Aujourdhui="Contrats.Aujourdhui" AfficherOk />
+    </FassCarteMontant>
+</div>
+
+<FassOnglets Class="mb-md">
+    <FassOnglet Actif="@(_onglet == Onglet.Resume)" OnClick="() => _onglet = Onglet.Resume">Résumé</FassOnglet>
+    @if (s.Mensualites is { } mens)
+    {
+        <FassOnglet Actif="@(_onglet == Onglet.Mensualites)" OnClick="() => _onglet = Onglet.Mensualites" Compteur="mens.Count">Mensualités</FassOnglet>
+    }
+    @if (performance)
+    {
+        <FassOnglet Actif="@(_onglet == Onglet.Performance)" OnClick="() => _onglet = Onglet.Performance" Compteur="_evaluations.Count">Performance</FassOnglet>
+    }
+    else if (!forfait)
+    {
+        <FassOnglet Actif="@(_onglet == Onglet.Factures)" OnClick="() => _onglet = Onglet.Factures" Compteur="s.Mois.Count">Factures par mois</FassOnglet>
+        <FassOnglet Actif="@(_onglet == Onglet.Tarifs)" OnClick="() => _onglet = Onglet.Tarifs" Compteur="_tarifs.Count">Tarifs</FassOnglet>
+    }
+    <FassOnglet Actif="@(_onglet == Onglet.Avenants)" OnClick="() => _onglet = Onglet.Avenants" Compteur="_avenants.Count">Avenants</FassOnglet>
+</FassOnglets>
+
+@switch (_onglet)
+{
+    case Onglet.Resume:
+        <div class="carte-fiche">
+            <FassGrilleInfos Titre="Parties et nature">
+                <FassInfo Libelle="Projet">@(_projet ?? "—")</FassInfo>
+                <FassInfo Libelle="Bailleur">@(_bailleur ?? "—")</FassInfo>
+                <FassInfo Libelle="Structure">@(_structure ?? "—") <small class="text-muted">@_zone</small></FassInfo>
+                <FassInfo Libelle="Type de contrat">
+                    @ReglesContrats.Libelle(c.TypeContrat)
+                    @if (performance) { <small class="text-muted"> · évaluation @ReglesPerformance.LibellePeriode(c.PeriodeEvaluation).ToLowerInvariant()</small> }
+                </FassInfo>
+            </FassGrilleInfos>
+            <FassGrilleInfos Titre="Calendrier et valeur">
+                <FassInfo Libelle="Début">@c.DateDebut.ToString("dd/MM/yyyy")</FassInfo>
+                <FassInfo Libelle="Fin">
+                    @c.DateFin.ToString("dd/MM/yyyy")
+                    @if (FinOrigine is { } fo && fo != c.DateFin) { <small class="text-muted"> (à l'origine @fo.ToString("dd/MM/yyyy"))</small> }
+                </FassInfo>
+                <FassInfo Libelle="Valeur">
+                    @c.ValeurContrat.ToString("N2")
+                    @if (ValeurOrigine is { } vo && vo != c.ValeurContrat) { <small class="text-muted"> (à l'origine @vo.ToString("N2"))</small> }
+                </FassInfo>
+            </FassGrilleInfos>
+            @if (s.Mensualites is { } lignes)
             {
-                <div class="actions">
-                    <button class="secondaire" @onclick="ApercuAsync">Voir l'effet sur les mensualités</button>
-                </div>
-                @if (_apercu is { } ap)
-                {
-                    @if (ap.Erreur is not null)
-                    {
-                        <p class="alerte">@ap.Erreur</p>
-                    }
-                    else if (!ap.ChangeLEcheancier)
-                    {
-                        <p>Cet avenant ne change pas les mensualités.</p>
-                    }
-                    else
-                    {
-                        <p>
-                            À partir de @ap.MoisApplication.ToString("MM/yyyy") : mensualité @ap.MensuelAvant.ToString("N2") → @ap.MensuelApres.ToString("N2")
-                            (déjà prévu avant : @ap.DejaPrevu.ToString("N2") ; reste @ap.Reste.ToString("N2") étalé sur @ap.MoisRestants mois).
-                        </p>
-                    }
-                }
+                <FassGrilleInfos Titre="Mensualités">
+                    @* Frise : une tuile par mois. Vert = payée, orange = en partie, rouge = échue non payée, cadre épais = mois en cours. *@
+                    <div class="frise">
+                        @foreach (var l in lignes)
+                        {
+                            <div class="frise-mois @ClasseFrise(l.Etat) @(l.Echeance.Mois == MoisCourant ? "frise-courant" : "")"
+                                 title="@((l.Echeance.NumeroAvenant is { } n ? $"Fixée par l'avenant n° {n}" : "Contrat d'origine") + $" · {ReglesEcheancier.Libelle(l.Etat)} ({l.Paye:N2} payé)")">
+                                <b>@l.Echeance.Mois.ToString("MMM yy", Fr)</b>
+                                <span>@l.Echeance.Montant.ToString("N2")</span>
+                            </div>
+                        }
+                    </div>
+                </FassGrilleInfos>
+                <FassGrilleInfos Titre="Légende">
+                    <div class="frise-legende">
+                        <span><i class="frise-payee"></i>Payée</span>
+                        <span><i class="frise-partielle"></i>Payée en partie</span>
+                        <span><i class="frise-impayee"></i>Échue, non payée</span>
+                        <span><i class="frise-courant"></i>Mois en cours</span>
+                        <span><i></i>À venir</span>
+                    </div>
+                </FassGrilleInfos>
             }
             else
             {
-                <strong>Tarifs changés</strong>
-                @foreach (var t in _saisie.Tarifs)
-                {
-                    <div class="actions">
-                        <input placeholder="Service" @bind="t.Service" style="flex: 2" />
-                        <label style="display: flex; gap: 4px; font-weight: normal"><input type="checkbox" @bind="t.Retirer" /> retirer</label>
-                        <input type="number" step="0.01" placeholder="TP" @bind="t.Tp" disabled="@t.Retirer" style="flex: 1" />
-                        <input type="number" step="0.01" placeholder="TM" @bind="t.Tm" disabled="@t.Retirer" style="flex: 1" />
-                        <button class="secondaire" @onclick="() => _saisie.Tarifs.Remove(t)">×</button>
-                    </div>
-                }
-                <div class="actions">
-                    <button class="secondaire" @onclick="() => _saisie.Tarifs.Add(new LigneTarif())">Ajouter un tarif</button>
+                <FassGrilleInfos Titre="Factures">
+                    <FassInfo Libelle="Factures">@s.NombreFactures @if (s.Mois.Count > 0) { <small class="text-muted"> (dernier mois @s.Mois[^1].Periode)</small> }</FassInfo>
+                    <FassInfo Libelle="Déclaré">@s.Declare.ToString("N2")</FassInfo>
+                    <FassInfo Libelle="Validé">@s.Valide.ToString("N2")</FassInfo>
+                    <FassInfo Libelle="En vérification">@s.EnCours.ToString("N2")</FassInfo>
+                </FassGrilleInfos>
+                <FassGrilleInfos Titre="Paiements">
+                    <FassInfo Libelle="Total payé (avances + soldes)">@s.Paye.ToString("N2")</FassInfo>
+                    <FassInfo Libelle="Reste sur la valeur">@s.Reste.ToString("N2")</FassInfo>
+                </FassGrilleInfos>
+            }
+        </div>
+        break;
+
+    case Onglet.Mensualites:
+        @if (_paiement is not null)
+        {
+            <div class="glass-card p-md mb-md">
+                <strong>Paiement de la mensualité @_paiement.Periode</strong>
+                <span class="text-muted"> · reste à payer @_paiement.Reste.ToString("N2")</span>
+                <div class="grid grid-3 gap-md mt-sm">
+                    <FassInputNumber TValue="decimal" Label="Montant payé" Required Min="0" Step="0.01" @bind-Value="_paiement.Montant" />
+                    <FassInputDate TValue="DateTime?" Label="Date du paiement" Required @bind-Value="_paiement.Date" />
+                    <FassInputText Label="Référence" HelpText="Ordre de paiement, virement…" @bind-Value="_paiement.Reference" />
+                </div>
+                <div class="d-flex gap-md mt-sm">
+                    <FassButton Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.Paid" Loading="_occupe" OnClick="PayerAsync">Enregistrer le paiement</FassButton>
+                    <FassButton Variant="ButtonVariant.Secondary" Icon="@Icons.Material.Filled.Cancel" OnClick="() => _paiement = null">Annuler</FassButton>
+                </div>
+            </div>
+        }
+        <FassListePaginee Items="s.Mensualites!" Context="page">
+            <div class="glass-table-container mb-md">
+                <table class="glass-table">
+                    <thead><tr><th>Mois</th><th>Mensualité</th><th>Dû</th><th>Payé</th><th>Fixée par</th><th>État</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in page)
+                        {
+                            <tr>
+                                <td data-label="Mois"><strong>@l.Echeance.Periode</strong></td>
+                                <td data-label="Mensualité">@l.Echeance.Montant.ToString("N2")</td>
+                                <td data-label="Dû">@(l.Du?.ToString("N2") ?? "—")</td>
+                                <td data-label="Payé">@l.Paye.ToString("N2")</td>
+                                <td data-label="Fixée par">@(l.Echeance.NumeroAvenant is { } n ? $"Avenant n° {n}" : "Contrat d'origine")</td>
+                                <td data-label="État"><span class="badge @BadgeMensualite(l.Etat)">@ReglesEcheancier.Libelle(l.Etat)</span></td>
+                                <td class="text-right">
+                                    @if (l.ResteAPayer > 0 && Session.APermission(CatalogueDroits.Achat.PayerMensualite))
+                                    {
+                                        <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Variant="ButtonVariant.Success"
+                                                    Icon="@Icons.Material.Filled.Payments" IconSize="16" OnClick="() => OuvrirPaiement(l)">Payer</FassButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+        @if (_paiements.Count > 0)
+        {
+            <h3 class="mt-md">Paiements enregistrés</h3>
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead><tr><th>Mois</th><th>Montant</th><th>Payé le</th><th>Référence</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in _paiements.OrderByDescending(p => p.DatePaiement))
+                        {
+                            <tr>
+                                <td data-label="Mois">@p.Periode</td>
+                                <td data-label="Montant">@p.Montant.ToString("N2")</td>
+                                <td data-label="Payé le">@p.DatePaiement.ToString("dd/MM/yyyy")</td>
+                                <td data-label="Référence">@(p.Reference ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        break;
+
+    case Onglet.Performance:
+        <div class="glass-card p-md mb-md">
+            <strong>Paliers du projet</strong>
+            @if (_paliers.Count == 0)
+            {
+                <p class="text-danger mb-0">Aucun palier : à saisir dans Référentiel › Indicateurs.</p>
+            }
+            else
+            {
+                <div class="d-flex gap-xs flex-wrap mt-xs">
+                    @foreach (var p in _paliers.OrderBy(p => p.DepuisPourcent))
+                    {
+                        <span class="badge badge-info">dès @ReglesPerformance.FormaterPourcent(p.DepuisPourcent) → @ReglesPerformance.FormaterPourcent(p.PourcentagePaye) payés</span>
+                    }
                 </div>
             }
-            <div class="actions">
-                <button @onclick="EnregistrerAsync">Enregistrer l'avenant</button>
-                <button class="secondaire" @onclick="() => _saisie = null">Annuler</button>
-            </div>
         </div>
-    }
+        @if (_confirmation is not null)
+        {
+            <div class="glass-card p-md mb-md">
+                <strong>Confirmer la performance de la période @_confirmation</strong>
+                <p class="text-muted">Le score et le pourcentage payé seront figés ; les mensualités de la période deviendront payables.</p>
+                <FassInputText Label="Observation" @bind-Value="_observation" />
+                <div class="d-flex gap-md mt-sm">
+                    <FassButton Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.DoneAll" Loading="_occupe" OnClick="ConfirmerAsync">Confirmer</FassButton>
+                    <FassButton Variant="ButtonVariant.Secondary" Icon="@Icons.Material.Filled.Cancel" OnClick="() => _confirmation = null">Annuler</FassButton>
+                </div>
+            </div>
+        }
+        @if (_evaluations.Count == 0)
+        {
+            <p class="text-muted">Aucune période d'évaluation pour l'instant.</p>
+        }
+        else
+        {
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead><tr><th>Période</th><th>État</th><th>Score</th><th>% payé</th><th>Échéances</th><th>Dû</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var e in _evaluations)
+                        {
+                            <tr>
+                                <td data-label="Période"><strong>@e.PeriodeDebut → @e.PeriodeFin</strong></td>
+                                <td data-label="État">
+                                    <span class="badge @BadgeEvaluation(e.Etat)">@ReglesPerformance.Libelle(e.Etat)</span>
+                                    @if (e.Incomplete) { <small class="text-muted"> données incomplètes</small> }
+                                </td>
+                                <td data-label="Score">@ReglesPerformance.FormaterPourcent(e.Score)</td>
+                                <td data-label="% payé">@ReglesPerformance.FormaterPourcent(e.PourcentagePaye)</td>
+                                <td data-label="Échéances">@e.MontantEcheances.ToString("N2")</td>
+                                <td data-label="Dû">@e.MontantDu.ToString("N2")</td>
+                                <td class="text-right">
+                                    <div class="d-flex gap-xs justify-end">
+                                        <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Text" Icon="@Icons.Material.Filled.Visibility" IconSize="16"
+                                                    OnClick="() => BasculerDetail(e.PeriodeDebut)">Indicateurs</FassButton>
+                                        @if (e.Etat == EtatEvaluation.AConfirmer && Session.APermission(CatalogueDroits.Achat.ConfirmerPerformance))
+                                        {
+                                            <FassButton Size="ButtonSize.Small" Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.DoneAll" IconSize="16"
+                                                        OnClick="() => OuvrirConfirmation(e.PeriodeDebut)">Confirmer</FassButton>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                            @if (_detail == e.PeriodeDebut)
+                            {
+                                <tr>
+                                    <td colspan="7">
+                                        <table class="glass-table">
+                                            <thead><tr><th>Indicateur</th><th>Cible</th><th>Réalisé</th><th>Source</th><th>Atteint</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var l in e.Lignes)
+                                                {
+                                                    <tr>
+                                                        <td>@l.Indicateur.Code · @l.Indicateur.Libelle</td>
+                                                        <td>@l.Cible.ToString("N2")</td>
+                                                        <td>@(l.Realise?.ToString("N2") ?? "aucune donnée")</td>
+                                                        <td>@(l.Source is { } src ? ReglesPerformance.Libelle(src) : "—")</td>
+                                                        <td>@ReglesPerformance.FormaterPourcent(l.PourcentAtteint)</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                        @if (e.Confirmation is { } conf)
+                                        {
+                                            <p class="text-muted mt-xs mb-0">Confirmée le @conf.ConfirmeLe.ToString("dd/MM/yyyy"). @conf.Observation</p>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        break;
+
+    case Onglet.Factures:
+        @if (s.Mois.Count == 0)
+        {
+            <p class="text-muted">Aucune facture pour ce contrat.</p>
+        }
+        else
+        {
+            <FassListePaginee Items="s.Mois" Context="page">
+                <div class="glass-table-container">
+                    <table class="glass-table">
+                        <thead><tr><th>Mois</th><th>Factures</th><th>Déclaré</th><th>Validé</th><th>Payé</th><th>État</th></tr></thead>
+                        <tbody>
+                            @foreach (var m in page)
+                            {
+                                <tr>
+                                    <td data-label="Mois"><strong>@m.Periode</strong>
+                                        @if (string.CompareOrdinal(m.Periode, $"{c.DateFin:yyyy-MM}") > 0)
+                                        {
+                                            <span class="badge badge-danger ml-xs">après la fin</span>
+                                        }
+                                    </td>
+                                    <td data-label="Factures">@m.Factures</td>
+                                    <td data-label="Déclaré">@m.Declare.ToString("N2")</td>
+                                    <td data-label="Validé">@m.Valide.ToString("N2")</td>
+                                    <td data-label="Payé">@m.Paye.ToString("N2")</td>
+                                    <td data-label="État">
+                                        @if (m.ToutesValidees) { <span class="badge badge-success">Validée</span> }
+                                        else { <span class="badge badge-warning">En vérification</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </FassListePaginee>
+        }
+        break;
+
+    case Onglet.Tarifs:
+        @if (_tarifs.Count == 0)
+        {
+            <p class="text-muted">Aucun tarif pour ce contrat.</p>
+        }
+        else
+        {
+            <FassListePaginee Items="_tarifs" Context="page">
+                <div class="glass-table-container mb-md">
+                    <table class="glass-table">
+                        <thead><tr><th>Service</th><th>TP</th><th>TM</th><th>Valable</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in page)
+                            {
+                                <tr class="@(t.DateFin is not null ? "text-muted" : "")">
+                                    <td data-label="Service"><strong>@t.Service</strong>
+                                        @if (TarifExpire(c, t)) { <span class="badge badge-secondary ml-xs" title="Contrat terminé ou période du tarif passée.">expiré</span> }
+                                    </td>
+                                    <td data-label="TP">@t.Tp.ToString("N2")</td>
+                                    <td data-label="TM">@t.TmContractuel.ToString("N2")</td>
+                                    <td data-label="Valable">@Periode(t)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </FassListePaginee>
+        }
+        break;
+
+    case Onglet.Avenants:
+        @if (_avenants.Count == 0)
+        {
+            <p class="text-muted">Aucun avenant : le contrat est dans sa version d'origine.</p>
+        }
+        else
+        {
+            <div class="glass-table-container mb-md">
+                <table class="glass-table">
+                    <thead><tr><th>N°</th><th>Signé le</th><th>Effet le</th><th>Valeur</th><th>Fin</th><th>@(s.EstMensualise ? "Mensualités recalculées dès" : "Tarifs")</th><th>Motif</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in _avenants.OrderByDescending(a => a.Numero))
+                        {
+                            <tr>
+                                <td data-label="N°"><strong>@a.Numero</strong></td>
+                                <td data-label="Signé le">@a.DateSignature.ToString("dd/MM/yyyy")</td>
+                                <td data-label="Effet le">@a.DateEffet.ToString("dd/MM/yyyy")</td>
+                                <td data-label="Valeur">
+                                    @if (a.NouvelleValeur is { } v)
+                                    {
+                                        <span>@a.ValeurAvant.ToString("N2") → <strong>@v.ToString("N2")</strong></span>
+                                    }
+                                    else { <span class="text-muted">inchangée</span> }
+                                </td>
+                                <td data-label="Fin">
+                                    @if (a.NouvelleFin is { } f)
+                                    {
+                                        <span>@a.FinAvant.ToString("dd/MM/yyyy") → <strong>@f.ToString("dd/MM/yyyy")</strong></span>
+                                    }
+                                    else { <span class="text-muted">inchangée</span> }
+                                </td>
+                                <td>
+                                    @if (s.EstMensualise) { @(a.MoisApplication?.ToString("MM/yyyy") ?? "—") }
+                                    else { @(a.TarifsModifies == 0 ? "—" : $"{a.TarifsModifies} changé(s)") }
+                                </td>
+                                <td data-label="Motif">@a.Motif<br /><small class="text-muted">@a.Reference</small></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        break;
 }
 
 @code {
+    private static readonly CultureInfo Fr = new("fr-FR");
+
     [Parameter] public Guid Id { get; set; }
 
+    private enum Onglet { Resume, Mensualites, Performance, Factures, Tarifs, Avenants }
+    private Onglet _onglet = Onglet.Resume;
+
     private SuiviContrat? _suivi;
+    private bool _charge;
+    private bool _occupe;
+    private string? _structure, _zone, _projet, _bailleur;
     private List<Tarif> _tarifs = [];
     private List<Avenant> _avenants = [];
-    private bool _charge;
-    private FormulaireAvenant? _saisie;
-    private string? _message;
-    private bool _succes;
-    private ApercuAvenant? _apercu;
     private List<PaiementMensualite> _paiements = [];
-    private FormulairePaiement? _paiement;
     private List<EvaluationCalculee> _evaluations = [];
     private List<PalierPerformance> _paliers = [];
+    private FormulairePaiement? _paiement;
     private string? _detail;        // période dont on regarde les indicateurs
     private string? _confirmation;  // période à confirmer
     private string? _observation;
 
+    /// <summary>Champs modifiables du paiement d'une mensualité (les composants de date travaillent en DateTime).</summary>
     private sealed class FormulairePaiement
     {
         public string Periode { get; init; } = "";
         public decimal Reste { get; init; }
         public decimal Montant { get; set; }
-        public DateOnly? Date { get; set; }
+        public DateTime? Date { get; set; }
         public string? Reference { get; set; }
-    }
-
-    /// <summary>Le formulaire a besoin de champs modifiables : une petite classe, transformée en SaisieAvenant à l'envoi.</summary>
-    private sealed class FormulaireAvenant
-    {
-        public DateOnly? DateSignature { get; set; }
-        public DateOnly? DateEffet { get; set; }
-        public decimal? NouvelleValeur { get; set; }
-        public DateOnly? NouvelleFin { get; set; }
-        public string Motif { get; set; } = "";
-        public string? Reference { get; set; }
-        public List<LigneTarif> Tarifs { get; } = [];
-    }
-
-    private sealed class LigneTarif
-    {
-        public string Service { get; set; } = "";
-        public bool Retirer { get; set; }
-        public decimal Tp { get; set; }
-        public decimal Tm { get; set; }
     }
 
     protected override Task OnParametersSetAsync() => ChargerAsync();
@@ -330,21 +469,86 @@ else
     {
         _suivi = await Contrats.SuiviAsync(Id);
         _charge = true;
+        if (_suivi is null) return;
         _tarifs = await Contrats.TarifsAsync(Id);
         _avenants = await Contrats.AvenantsAsync(Id);
         _paiements = await Contrats.PaiementsAsync(Id);
         (_evaluations, _paliers) = await Performance.EvaluationsAsync(Id);
+
+        // Noms affichés : la structure, sa zone, son projet et le bailleur du projet viennent du socle.
+        var structure = (await Socle.ListerAsync<Structure>()).FirstOrDefault(x => x.Id == _suivi.Contrat.IdStructure);
+        var projet = (await Socle.ListerAsync<Projet>()).FirstOrDefault(p => p.Id == structure?.IdProjet);
+        var bailleur = (await Socle.ListerAsync<Bailleur>()).FirstOrDefault(b => b.Id == projet?.IdBailleur);
+        _structure = structure?.Nom;
+        _zone = (await Socle.ListerAsync<ZoneSante>()).FirstOrDefault(z => z.Id == structure?.IdZoneSante)?.Nom;
+        _projet = projet?.Nom;
+        _bailleur = bailleur is null ? null : bailleur.Sigle is { Length: > 0 } sigle ? $"{bailleur.Nom} ({sigle})" : bailleur.Nom;
     }
 
-    private void OuvrirPaiement(LigneMensualite l) =>
-        _paiement = new FormulairePaiement { Periode = l.Echeance.Periode, Reste = l.ResteAPayer, Montant = l.ResteAPayer, Date = Contrats.Aujourdhui };
+    /// <summary>Forfait : mensualités échues pas encore payées. Achat : validé pas encore payé.</summary>
+    private decimal ImpayeEchu => _suivi!.Mensualites is { } m
+        ? m.Where(l => l.EstEchue).Sum(l => l.ResteAPayer)
+        : _suivi.Mois.Sum(mo => Math.Max(0, mo.Valide - mo.Paye));
+
+    /// <summary>Valeur et fin d'origine : celles d'avant le premier avenant.</summary>
+    private decimal? ValeurOrigine => _avenants.OrderBy(a => a.Numero).FirstOrDefault()?.ValeurAvant;
+    private DateOnly? FinOrigine => _avenants.OrderBy(a => a.Numero).FirstOrDefault()?.FinAvant;
+
+    private DateOnly MoisCourant => new(Contrats.Aujourdhui.Year, Contrats.Aujourdhui.Month, 1);
+
+    private static string ClasseFrise(EtatMensualite etat) => etat switch
+    {
+        EtatMensualite.Payee => "frise-payee",
+        EtatMensualite.Partielle => "frise-partielle",
+        EtatMensualite.Impayee => "frise-impayee",
+        _ => ""
+    };
+
+    private static string BadgeMensualite(EtatMensualite etat) => etat switch
+    {
+        EtatMensualite.Payee => "badge-success",
+        EtatMensualite.Partielle => "badge-warning",
+        EtatMensualite.Impayee => "badge-danger",
+        _ => "badge-secondary"
+    };
+
+    private static string BadgeEvaluation(EtatEvaluation etat) => etat switch
+    {
+        EtatEvaluation.AConfirmer => "badge-warning",
+        EtatEvaluation.Confirmee => "badge-success",
+        _ => "badge-secondary"
+    };
+
+    private bool TarifExpire(Contrat c, Tarif t) =>
+        t.DateFin is { } fin && fin < Contrats.Aujourdhui || c.DateFin < Contrats.Aujourdhui;
+
+    private static string Periode(Tarif t) => (t.DateDebut, t.DateFin) switch
+    {
+        (null, null) => "toute la durée",
+        ({ } d, null) => $"depuis le {d:dd/MM/yyyy}",
+        (null, { } f) => $"jusqu'au {f:dd/MM/yyyy}",
+        ({ } d, { } f) => $"du {d:dd/MM/yyyy} au {f:dd/MM/yyyy}"
+    };
+
+    private void OuvrirPaiement(LigneMensualite l) => _paiement = new FormulairePaiement
+    {
+        Periode = l.Echeance.Periode,
+        Reste = l.ResteAPayer,
+        Montant = l.ResteAPayer,
+        Date = Contrats.Aujourdhui.ToDateTime(TimeOnly.MinValue)
+    };
 
     private async Task PayerAsync()
     {
         var p = _paiement!;
-        var refus = await Contrats.PayerMensualiteAsync(new SaisiePaiementMensualite(Guid.Empty, Id, p.Periode, p.Montant, p.Date, p.Reference));
-        (_message, _succes) = (refus ?? "Paiement enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
-        if (refus is null) { _paiement = null; await ChargerAsync(); }
+        _occupe = true;
+        var date = p.Date is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
+        var refus = await Contrats.PayerMensualiteAsync(new SaisiePaiementMensualite(Guid.Empty, Id, p.Periode, p.Montant, date, p.Reference));
+        _occupe = false;
+        if (refus is not null) { Toasts.ShowWarning(refus); return; }
+        Toasts.ShowSuccess("Paiement enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.");
+        _paiement = null;
+        await ChargerAsync();
     }
 
     private void BasculerDetail(string periode) => _detail = _detail == periode ? null : periode;
@@ -353,30 +557,18 @@ else
 
     private async Task ConfirmerAsync()
     {
+        _occupe = true;
         var refus = await Performance.ConfirmerAsync(new ConfirmationPerformance(Id, _confirmation!, _observation));
-        (_message, _succes) = (refus ?? "Performance confirmée sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
-        if (refus is null) { _confirmation = null; await ChargerAsync(); }
+        _occupe = false;
+        if (refus is not null) { Toasts.ShowWarning(refus); return; }
+        Toasts.ShowSuccess("Performance confirmée sur ce poste. Envoi au serveur à la prochaine synchronisation.");
+        _confirmation = null;
+        await ChargerAsync();
     }
 
-    private SaisieAvenant Saisie()
+    private void NouvelAvenant() => Dialogue.Show<AvenantFormulaire>($"Avenant au contrat n° {_suivi!.Contrat.Numero}", new Dictionary<string, object>
     {
-        var f = _saisie!;
-        return new SaisieAvenant(Guid.CreateVersion7(), Id, f.DateSignature, f.DateEffet, f.NouvelleValeur, f.NouvelleFin,
-            f.Motif, f.Reference, [.. f.Tarifs.Select(t => new ModificationTarif(t.Service, t.Retirer, t.Tp, t.Tm))], []);
-    }
-
-    private async Task ApercuAsync() => _apercu = await Contrats.ApercuAvenantAsync(Saisie());
-
-    private void NouvelAvenant()
-    {
-        var aujourdhui = Contrats.Aujourdhui;
-        _saisie = new FormulaireAvenant { DateSignature = aujourdhui, DateEffet = new DateOnly(aujourdhui.Year, aujourdhui.Month, 1).AddMonths(1) };
-    }
-
-    private async Task EnregistrerAsync()
-    {
-        var refus = await Contrats.EnregistrerAvenantAsync(Saisie());
-        (_message, _succes) = (refus ?? "Avenant enregistré sur ce poste. Envoi au serveur à la prochaine synchronisation.", refus is null);
-        if (refus is null) { (_saisie, _apercu) = (null, null); await ChargerAsync(); }
-    }
+        [nameof(AvenantFormulaire.Suivi)] = _suivi,
+        [nameof(AvenantFormulaire.SurEnregistrement)] = EventCallback.Factory.Create(this, ChargerAsync)
+    });
 }

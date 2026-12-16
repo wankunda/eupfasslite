@@ -1,0 +1,8 @@
+@* Barre de consommation d'un contrat (reprise de la Suite) : le payé rapporté à la valeur (100 % au plus pour la barre). *@
+<div class="barre-conso" title="@($"{Taux:0.#} % payé")">
+    <div class="barre-conso-remplie @AffichageContrats.ClasseBarre(Taux)" style="width:@(Math.Min(100, Taux).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+</div>
+
+@code {
+    [Parameter] public decimal Taux { get; set; }
+}
