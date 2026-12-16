@@ -1,0 +1,113 @@
+@page "/notifications"
+@inject CentreNotifications Centre
+@inject ToastService Toasts
+
+@*
+    Historique des notifications, port de NotificationsPage de la Suite : consultable même hors ligne,
+    les plus récentes d'abord, « Tout marquer comme lu » et « Supprimer les lues » (après confirmation).
+    Chaque compte du poste ne voit que ses propres notifications.
+*@
+
+<FassEnTetePage Titre="Notifications" RetourHref="" RetourTexte="Accueil">
+    <Actions>
+        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" OnClick="ToutLireAsync" Disabled="@(!_liste.Any(n => !n.EstLue))">
+            Tout marquer comme lu
+        </FassButton>
+        @* Efface de ce poste les notifications déjà lues (les non lues restent), après confirmation *@
+        @if (_confirmerSuppression)
+        {
+            <span class="text-warning">Supprimer les notifications lues ?</span>
+            <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" OnClick="SupprimerLuesAsync">Confirmer</FassButton>
+            <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => _confirmerSuppression = false">Annuler</FassButton>
+        }
+        else
+        {
+            <FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Delete"
+                        OnClick="() => _confirmerSuppression = true" Disabled="@(!_liste.Any(n => n.EstLue))">
+                Supprimer les lues
+            </FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
+
+@if (_liste.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon">
+            <Icon IconName="@Icons.Material.Filled.Notifications" Width="48" Height="48" />
+        </div>
+        <div class="empty-state-title">Aucune notification</div>
+    </div>
+}
+else
+{
+    @* 25 notifications par page (10, 25, 50 ou 100 au choix), les plus récentes d'abord *@
+    <FassListePaginee Items="_liste" Context="notificationsPage">
+        <div class="glass-panel mb-sm">
+            <div class="activity-list">
+                @foreach (var n in notificationsPage)
+                {
+                    <div class="activity-item @(n.EstLue ? "" : "unread")">
+                        <div class="activity-icon @ClasseIcone(n.Niveau)">
+                            <Icon IconName="@IconePour(n.Niveau)" Width="20" Height="20" />
+                        </div>
+                        <div class="activity-content">
+                            <p class="activity-title">
+                                @n.Titre
+                                @if (n.Nombre > 1)
+                                {
+                                    <span class="badge badge-secondary">@n.Nombre</span>
+                                }
+                            </p>
+                            <p class="mb-0">@n.Message</p>
+                            <span class="activity-time text-muted">@n.ModifieLe.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            @if (!string.IsNullOrEmpty(n.Lien))
+                            {
+                                <a class="ml-md" href="@n.Lien">Ouvrir</a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </FassListePaginee>
+}
+
+@code {
+    // On charge les 1 000 plus récentes ; FassListePaginee n'en affiche qu'une page à la fois
+    private const int NombreMax = 1000;
+
+    private List<NotificationLocale> _liste = [];
+    private bool _confirmerSuppression; // vrai : on affiche « Confirmer / Annuler » à la place du bouton
+
+    protected override async Task OnInitializedAsync() => _liste = await Centre.ListerAsync(NombreMax);
+
+    private async Task ToutLireAsync()
+    {
+        await Centre.MarquerToutesLuesAsync();
+        _liste = await Centre.ListerAsync(NombreMax);
+    }
+
+    private async Task SupprimerLuesAsync()
+    {
+        _confirmerSuppression = false;
+        var nombre = await Centre.SupprimerLuesAsync();
+        _liste = await Centre.ListerAsync(NombreMax);
+        Toasts.ShowSuccess(nombre > 1 ? $"{nombre} notifications supprimées." : $"{nombre} notification supprimée.", "Notifications");
+    }
+
+    // Couleurs des pastilles .activity-icon de Fass.Components
+    private static string ClasseIcone(NiveauNotification niveau) => niveau switch
+    {
+        NiveauNotification.Erreur => "danger",
+        NiveauNotification.Alerte or NiveauNotification.Rappel => "warning",
+        _ => "success"
+    };
+
+    private static string IconePour(NiveauNotification niveau) => niveau switch
+    {
+        NiveauNotification.Erreur => Icons.Material.Filled.ErrorOutline,
+        NiveauNotification.Alerte or NiveauNotification.Rappel => Icons.Material.Filled.Warning,
+        _ => Icons.Material.Filled.Info
+    };
+}

@@ -9,7 +9,8 @@ namespace Eupfass.Poste.Synchro;
 public enum DeclencheurSynchro { Connexion, Automatique, RetourReseau, Manuel }
 
 /// <summary>Ce qu'a donné une synchronisation : le bilan si elle a abouti, sinon le message à afficher.</summary>
-public sealed record ResultatSynchro(bool Reussie, BilanSynchro? Bilan, string? Message)
+/// <param name="SessionExpiree">Le serveur ne reconnaît plus la session : il faut se reconnecter en ligne.</param>
+public sealed record ResultatSynchro(bool Reussie, BilanSynchro? Bilan, string? Message, bool SessionExpiree = false)
 {
     public static ResultatSynchro Echec(string message) => new(false, null, message);
 }
@@ -53,7 +54,8 @@ public sealed class EtatApplication
 /// </list>
 /// Hors ligne, rien n'est perdu : le travail reste dans la file d'attente et part au retour du réseau.
 /// </summary>
-public sealed class PlanificateurSynchro(IServiceScopeFactory scopes, SessionPoste session, EtatApplication etat, TimeProvider horloge)
+public sealed class PlanificateurSynchro(IServiceScopeFactory scopes, SessionPoste session, EtatApplication etat,
+    Notifications.CentreNotifications notifications, TimeProvider horloge)
     : IDisposable
 {
     internal static TimeSpan DelaiPremiereSynchro { get; set; } = TimeSpan.FromSeconds(3);
@@ -138,10 +140,40 @@ public sealed class PlanificateurSynchro(IServiceScopeFactory scopes, SessionPos
         if (aNoter)
             await NoterAsync(debut, declencheur, resultat, ct);
 
+        await NotifierAsync(resultat, ct);
         SynchroTerminee?.Invoke(resultat);
         if (resultat.Bilan?.Recues > 0)
             DonneesRecues?.Invoke();
         return resultat;
+    }
+
+    /// <summary>
+    /// Comme le MoteurSynchro de la Suite : les modifications refusées et la reconnexion nécessaire deviennent
+    /// des notifications, puis les rappels des modules sont recalculés avec les données reçues.
+    /// </summary>
+    private async Task NotifierAsync(ResultatSynchro resultat, CancellationToken ct)
+    {
+        try
+        {
+            if (resultat.Bilan is { Refusees: > 0 } bilan)
+                await notifications.NotifierAsync(Notifications.NiveauNotification.Alerte, "Modifications refusées",
+                    $"{bilan.Refusees} modification(s) refusée(s) par le serveur : ouvrez l'écran Synchronisation.",
+                    lien: "synchronisation", cleRegroupement: "synchro.refusees", ct: ct);
+            else if (resultat.SessionExpiree)
+                await notifications.NotifierAsync(Notifications.NiveauNotification.Rappel, "Reconnexion nécessaire",
+                    resultat.Message ?? "Reconnectez-vous avec le réseau pour synchroniser.",
+                    cleRegroupement: "synchro.reconnexion", ct: ct);
+
+            if (resultat.Reussie)
+            {
+                using var scope = scopes.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<Notifications.RappelsPoste>().VerifierAsync(ct);
+            }
+        }
+        catch (Exception)
+        {
+            // Une notification manquée ne doit jamais faire échouer la synchronisation
+        }
     }
 
     /// <summary>Les derniers passages, le plus récent d'abord (panneau « Historique »).</summary>
@@ -168,7 +200,7 @@ public sealed class PlanificateurSynchro(IServiceScopeFactory scopes, SessionPos
         {
             // Le serveur répond mais ne reconnaît plus la session (compte désactivé, poste retiré, jeton trop ancien)
             etat.DefinirConnexion(true);
-            return ResultatSynchro.Echec(e.Message);
+            return new ResultatSynchro(false, null, e.Message, SessionExpiree: true);
         }
         catch (HttpRequestException)
         {
