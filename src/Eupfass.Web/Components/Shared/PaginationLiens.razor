@@ -1,0 +1,34 @@
+@inject NavigationManager Navigation
+
+@* Pagination faite de simples liens (?page=2) : la page reste du HTML statique, sans connexion permanente. *@
+@if (TotalPages > 1)
+{
+    <nav class="site-pagination" aria-label="Pagination">
+        @if (Page > 1)
+        {
+            <a href="@Lien(Page - 1)">← Précédente</a>
+        }
+        <span>Page <strong>@Page</strong> sur <strong>@TotalPages</strong> (@TotalLignes lignes)</span>
+        @if (Page < TotalPages)
+        {
+            <a href="@Lien(Page + 1)">Suivante →</a>
+        }
+    </nav>
+}
+
+@code {
+    public const int TailleParDefaut = 25;
+
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int TotalLignes { get; set; }
+    [Parameter] public int Taille { get; set; } = TailleParDefaut;
+
+    private int TotalPages => Math.Max(1, (TotalLignes + Taille - 1) / Taille);
+
+    // La page 1 n'apparaît pas dans l'adresse ; les autres paramètres (projet, année, recherche) sont gardés
+    private string Lien(int page) => Navigation.GetUriWithQueryParameter("page", page == 1 ? null : page);
+
+    /// <summary>Numéro de page lu dans l'adresse, ramené entre 1 et la dernière page.</summary>
+    public static int Lire(string? texte, int totalLignes, int taille = TailleParDefaut) =>
+        Math.Clamp(int.TryParse(texte, out var p) ? p : 1, 1, Math.Max(1, (totalLignes + taille - 1) / taille));
+}

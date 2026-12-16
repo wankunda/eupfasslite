@@ -1,8 +1,10 @@
 @page "/"
+@inject ServiceVitrine Vitrine
+@inject ILogger<Home> Logger
 
 @*
-    Page d'accueil (reprise de la Suite). Les blocs de la Suite qui lisaient les statistiques, les projets et les offres
-    ne sont pas repris ici : les offres disparaissent de Lite, les chiffres viendront avec les pages Activités et Expériences.
+    Page d'accueil (reprise de la Suite), sans le bloc des offres (elles disparaissent de Lite).
+    Le bandeau « Notre impact » lit les chiffres publiés (historique + calcul Lite) ; il est caché tant qu'il n'y a rien.
 *@
 
 <PageTitle>Accueil - FASS KORLS</PageTitle>
@@ -51,6 +53,45 @@
         <p>Chaque dossier est vérifié avant tout paiement, puis payé à la structure de santé selon les procédures du bailleur.</p>
     </div>
 </section>
+
+@if (_chiffres is { Missions: > 0 } or { Contrats: > 0 } or { Projets: > 0 })
+{
+    <section class="site-section">
+        <div class="site-container">
+            <header class="site-section-head">
+                <p class="site-eyebrow">Notre impact</p>
+                <h2>Des résultats mesurables</h2>
+            </header>
+            <div class="site-grid site-grid-4">
+                <a class="site-card" href="activites/verification">
+                    <span class="site-chiffre">@R.Nombre(_chiffres.DossiersVerifies)</span>
+                    <h3>Dossiers vérifiés</h3>
+                    <p>Dont @R.Nombre(_chiffres.DossiersValides) validés, en @R.Nombre(_chiffres.Missions) missions de vérification.</p>
+                </a>
+                <a class="site-card" href="activites/contractualisation">
+                    <span class="site-chiffre">@R.Nombre(_chiffres.Contrats)</span>
+                    <h3>Contrats signés</h3>
+                    <p>Avec @R.Nombre(_chiffres.Structures) structures de santé.</p>
+                </a>
+                @if (_montants.Count > 0)
+                {
+                    <a class="site-card" href="activites/paiement">
+                        @* Une somme par monnaie : on n'additionne jamais des francs et des dollars *@
+                        <span class="site-chiffre">@string.Join(" + ", _montants.Select(m => R.Formater(m.Valeur, m.Monnaie)))</span>
+                        <h3>Payés aux structures</h3>
+                        <p>Montants validés après vérification.</p>
+                    </a>
+                }
+                <a class="site-card" href="experiences">
+                    <span class="site-chiffre">@R.Nombre(_chiffres.Projets)</span>
+                    <h3>Projets gérés</h3>
+                    <p>Programmes financés par nos partenaires.</p>
+                </a>
+            </div>
+            <MiseAJourStatistiques Donnees="_donnees!" />
+        </div>
+    </section>
+}
 
 <section class="site-section site-section-alt">
     <div class="site-container">
@@ -112,3 +153,25 @@
         </div>
     </div>
 </section>
+
+@code {
+    private DonneesVitrine? _donnees;
+    private ChiffresCles? _chiffres;
+    private List<Montant> _montants = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _donnees = await Vitrine.DonneesAsync();
+            _chiffres = R.Chiffres(_donnees);
+            _montants = _donnees.Paiements.GroupBy(p => p.Monnaie)
+                .Select(g => new Montant(g.Key, g.Sum(p => p.MontantValide))).OrderBy(m => m.Monnaie).ToList();
+        }
+        catch (Exception ex)
+        {
+            // L'accueil s'affiche quand même, sans le bandeau des chiffres
+            Logger.LogError(ex, "Lecture des chiffres de l'accueil impossible");
+        }
+    }
+}

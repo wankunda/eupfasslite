@@ -1,4 +1,6 @@
 @page "/activites/contractualisation"
+@inject ServiceVitrine Vitrine
+@inject ILogger<Contractualisation> Logger
 
 <PageTitle>Contractualisation - FASS KORLS</PageTitle>
 <HeadContent>
@@ -80,3 +82,63 @@
         </div>
     </div>
 </section>
+
+@* ------------------------------------------------------------------ chiffres (historique + calcul Lite) *@
+@if (_donnees is { Contrats.Count: > 0 })
+{
+    <section class="site-section site-section-alt" id="chiffres">
+        <div class="site-container">
+            <header class="site-section-head">
+                <p class="site-eyebrow">En chiffres</p>
+                <h2>Contrats signés avec les structures</h2>
+                <p>Nombre de contrats signés par projet et leur valeur totale.</p>
+            </header>
+            <FiltreStatistiques Projets="_donnees.Projets" Annees="R.Annees(_donnees)" Filtre="_filtre" Ancre="chiffres" />
+            <div class="site-table-zone">
+                <table class="site-table">
+                    <caption class="sr-only">Contrats signés et valeur totale, par projet</caption>
+                    <thead><tr><th scope="col">Projet</th><th scope="col" class="num">Contrats signés</th><th scope="col" class="num">Structures</th><th scope="col" class="num">Valeur totale</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _contrats)
+                        {
+                            <tr>
+                                <td><strong>@c.Projet</strong></td>
+                                <td class="num">@R.Nombre(c.Contrats)</td>
+                                <td class="num">@R.Nombre(c.Structures)</td>
+                                <td class="num">@R.Formater(c.Valeur, c.Monnaie)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_contrats.Count == 0)
+            {
+                <p>Aucun contrat pour ce choix.</p>
+            }
+            <MiseAJourStatistiques Donnees="_donnees" />
+        </div>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "projet")] public string? ProjetQ { get; set; }
+    [SupplyParameterFromQuery(Name = "annee")] public string? AnneeQ { get; set; }
+
+    private DonneesVitrine? _donnees;
+    private FiltreVitrine _filtre = new();
+    private List<ContratsParProjet> _contrats = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _donnees = await Vitrine.DonneesAsync();
+            _filtre = new FiltreVitrine(string.IsNullOrEmpty(ProjetQ) ? null : ProjetQ, int.TryParse(AnneeQ, out var a) ? a : null);
+            _contrats = R.ContratsParProjet(_donnees, _filtre);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Lecture des contrats impossible");
+        }
+    }
+}

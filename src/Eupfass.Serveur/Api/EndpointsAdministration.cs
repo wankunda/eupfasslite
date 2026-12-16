@@ -1,6 +1,8 @@
 using Eupfass.Domaine.Administration;
 using Eupfass.Domaine.Connexion;
+using Eupfass.Domaine.Site;
 using Eupfass.Serveur.Modules.Administration;
+using Eupfass.Serveur.Modules.Site;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -38,6 +40,14 @@ public static class EndpointsAdministration
         postes.MapGet("/", (ServiceAdministration s, CancellationToken ct) => s.ListerPostesAsync(ct));
         postes.MapPut("/{id:guid}", async (Guid id, DemandeAutorisationPoste d, ServiceAdministration s, CancellationToken ct) =>
             Reponse(await s.AutoriserPosteAsync(id, d.EstAutorise, ct)));
+
+        // Historique des chiffres du site : l'import remplace tout ; 400 avec la liste des erreurs si le fichier est refusé
+        var statistiques = admin.MapGroup("/statistiques").RequireAuthorization(Exiger(CatalogueDroits.Admin.GererStatistiquesSite));
+        statistiques.MapGet("/", (ServiceHistorique s, CancellationToken ct) => s.ApercuAsync(ct));
+        statistiques.MapPost("/", async (DemandeImportHistorique d, ServiceHistorique s, HttpContext http, CancellationToken ct) =>
+            await s.ImporterAsync(d, IdConnecte(http), http.User.FindFirst("name")?.Value ?? "?", ct) is { } erreurs
+                ? Results.BadRequest(new ErreurApi(string.Join("\n", erreurs.Take(50))))
+                : Results.NoContent());
 
         return routes;
     }

@@ -36,6 +36,12 @@ public class ClientAdministration(HttpClient http, FournisseurBadge badge)
     public Task<ResultatApi<bool>> AutoriserPosteAsync(Guid id, bool autorise) =>
         EcrireAsync(HttpMethod.Put, $"api/admin/postes/{id}", new DemandeAutorisationPoste(autorise));
 
+    /// <summary>Historique des chiffres du site : ce que le serveur garde, et l'import (qui remplace tout).</summary>
+    public Task<ResultatApi<Domaine.Site.ApercuHistorique>> ApercuHistoriqueAsync() =>
+        LireAsync<Domaine.Site.ApercuHistorique>("api/admin/statistiques");
+    public Task<ResultatApi<bool>> ImporterHistoriqueAsync(Domaine.Site.DemandeImportHistorique d) =>
+        EcrireAsync(HttpMethod.Post, "api/admin/statistiques", d);
+
     /// <summary>Les vérificateurs (comptes actifs pouvant décider un dossier), pour l'écran d'affectation.</summary>
     public Task<ResultatApi<List<Domaine.Synchro.VerificateurResume>>> ListerVerificateursAsync() =>
         LireAsync<List<Domaine.Synchro.VerificateurResume>>("api/prestations/verificateurs");

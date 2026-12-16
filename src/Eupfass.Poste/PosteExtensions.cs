@@ -70,6 +70,7 @@ public static class PosteExtensions
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();
+        services.AddScoped<ImportHistoriquePoste>();
 
         // Une ligne par table reçue du serveur (mêmes tables que ServeurExtensions)
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Projet>>();

@@ -64,6 +64,7 @@ public static class CatalogueDroits
         public const string GererRoles = "ADMIN.GererRoles";
         public const string GererPostes = "ADMIN.GererPostes";
         public const string GererDonneesSocle = "ADMIN.GererDonneesSocle";
+        public const string GererStatistiquesSite = "ADMIN.GererStatistiquesSite";
     }
 
     public static readonly IReadOnlyList<DefinitionPermission> Permissions =
@@ -100,5 +101,6 @@ public static class CatalogueDroits
         new(Admin.GererRoles, "Créer des rôles et choisir leurs permissions"),
         new(Admin.GererPostes, "Autoriser ou bloquer un poste"),
         new(Admin.GererDonneesSocle, "Gérer projets, zones, structures, agents, contrats, indicateurs"),
+        new(Admin.GererStatistiquesSite, "Importer l'historique des chiffres du site public"),
     ];
 }
