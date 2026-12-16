@@ -48,6 +48,12 @@ public class Pointage : Entite
     public string? NomSaisiPar { get; set; }
 
     public string? Observation { get; set; }
+
+    /// <summary>
+    /// Arrivée d'un gardien un jour où il n'est pas planifié (alors que son planning est tenu) : sa journée n'est
+    /// pas validée d'office, elle attend l'arbitrage (règle de la Suite). Calculé par le poste ET par le serveur.
+    /// </summary>
+    public bool HorsPlanning { get; set; }
 }
 
 // ----- Contenus des opérations (ce qui voyage du poste au serveur) -----
@@ -131,8 +137,9 @@ public static class ReglesPresence
     public static bool ADejaUnDepart(IEnumerable<Pointage> duJour, DateTime heure)
         => duJour.Any(p => !p.EstSupprime && p.Type == TypePointage.Sortie && p.HeurePoste <= heure);
 
-    public static Pointage Creer(SaisiePointage s, Guid idSaisiPar, string? nomSaisiPar) => new()
+    public static Pointage Creer(SaisiePointage s, Guid idSaisiPar, string? nomSaisiPar, bool horsPlanning = false) => new()
     {
+        HorsPlanning = horsPlanning && s.Type == TypePointage.Entree,
         Id = s.IdPointage,
         IdAgent = s.IdAgent,
         Type = s.Type,
@@ -259,8 +266,9 @@ public static class ReglesPresence
     };
 
     /// <summary>Supprimer les pointages d'une journée : motif obligatoire, journée vraiment incomplète et finie.</summary>
-    public static string? RaisonRefusSuppression(SuppressionIncomplet s, IReadOnlyCollection<Pointage> duJour, DateTime maintenant)
+    public static string? RaisonRefusSuppression(SuppressionIncomplet s, IReadOnlyCollection<Pointage> duJour, DateTime maintenant, bool dejaArbitree = false)
     {
+        if (dejaArbitree) return "Cette journée a déjà été arbitrée : ses pointages ne se suppriment plus.";
         if (string.IsNullOrWhiteSpace(s.Motif)) return "Indiquez le motif : pourquoi ce pointage incomplet est supprimé.";
         if (!JourneeIncomplete(duJour)) return "Cette journée n'est pas incomplète : elle a déjà un départ pointé après sa dernière arrivée.";
         if (s.Jour >= DateOnly.FromDateTime(maintenant)) return "La journée en cours n'est pas finie : l'accueil notera le départ lui-même.";

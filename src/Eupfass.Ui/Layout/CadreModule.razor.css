@@ -28,7 +28,7 @@
 .contenu ::deep th { background: var(--surface-2); font-weight: 600; font-size: 0.85em; color: var(--text-secondary); }
 .contenu ::deep tr:hover td { background: var(--hover-bg); }
 .contenu ::deep .formulaire { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 16px; margin: 12px 0; display: grid; gap: 10px; max-width: 620px; }
-.contenu ::deep .formulaire label { display: grid; gap: 4px; font-weight: 600; }
+.contenu ::deep .formulaire label, .contenu ::deep .formulaire .groupe { display: grid; gap: 4px; font-weight: 600; }
 .contenu ::deep input:not([type=checkbox]):not([type=radio]), .contenu ::deep select, .contenu ::deep textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: inherit; background: var(--surface); color: var(--text-primary); }
 .contenu ::deep input:focus, .contenu ::deep select:focus, .contenu ::deep textarea:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 0 3px var(--focus-ring); }
 .contenu ::deep button { padding: 7px 14px; border: 1px solid var(--accent-color); background: var(--accent-color); color: var(--accent-contrast); border-radius: var(--bouton-rayon, var(--radius-md)); cursor: pointer; font: inherit; font-weight: 600; }

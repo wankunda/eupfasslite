@@ -70,6 +70,7 @@ public static class PosteExtensions
         services.AddScoped<ServiceEnquetesPoste>();
         services.AddScoped<Eupfass.Poste.Modules.Presence.ServicePresencePoste>();
         services.AddScoped<Eupfass.Poste.Modules.Presence.ServiceRegistrePoste>();
+        services.AddScoped<Eupfass.Poste.Modules.Presence.ServiceGardePoste>();
         services.AddSingleton<Modules.DossierFichiers>();
         services.AddScoped<ServiceSoclePoste>();
         services.AddScoped<ImportSocle>();
@@ -87,6 +88,8 @@ public static class PosteExtensions
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Absence>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Sortie>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Visite>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<GardePlanifiee>>();
+        services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ArbitrageJournee>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Mission>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<ParticipantMission>>();
         services.AddScoped<IAppliqueurChangement, AppliqueurChangement<Contrat>>();

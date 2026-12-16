@@ -241,6 +241,98 @@ namespace Eupfass.Serveur.Donnees.Migrations
                     b.ToTable("Absences");
                 });
 
+            modelBuilder.Entity("Eupfass.Domaine.Presence.ArbitrageJournee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DecideLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IdArbitre")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("NomArbitre")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Valeur")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jour");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("ArbitragesJournees");
+                });
+
+            modelBuilder.Entity("Eupfass.Domaine.Presence.GardePlanifiee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("IdAgent")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PlanifiePar")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jour");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("GardesPlanifiees");
+                });
+
             modelBuilder.Entity("Eupfass.Domaine.Presence.Pointage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -252,6 +344,9 @@ namespace Eupfass.Serveur.Donnees.Migrations
 
                     b.Property<DateTime>("HeurePoste")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("HorsPlanning")
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("IdAgent")
                         .HasColumnType("uniqueidentifier");

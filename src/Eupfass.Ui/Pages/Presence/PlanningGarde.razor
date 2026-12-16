@@ -1,0 +1,282 @@
+@page "/presence/planning"
+@inject ServiceGardePoste Gardes
+@inject ServicePresencePoste Presence
+@using static Eupfass.Domaine.Presence.ReglesRotationGarde
+
+@*
+    Planning de garde (règles de la Suite) :
+    - les gardiens (fonction « gardien » ou « sentinelle ») travaillent selon un planning ; un ou deux par jour (binôme) ;
+    - à la main : un gardien, une période (au plus 62 jours) ; un jour passé ne se modifie plus ;
+    - rotation automatique : la RH choisit les gardiens et le premier jour de chacun, l'application répète le cycle.
+      Un gardien absent ou en mission est remplacé par le suivant libre (« remplaçant »), sinon la place reste un
+      « trou » à combler à la main. Un jour qui a déjà un gardien n'est jamais modifié par la rotation ;
+    - un gardien qui vient un jour où il n'est pas planifié est noté « hors planning » : sa journée part en arbitrage.
+*@
+
+<h1>Planning de garde</h1>
+
+@if (_message is not null)
+{
+    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+}
+
+<div class="actions">
+    <select @bind="IdSuccursale" @bind:after="ChargerAsync">
+        <option value="">Toutes les succursales</option>
+        @foreach (var s in _succursales) { <option value="@s.Id">@s.Nom</option> }
+    </select>
+    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
+    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
+    @if (Gardes.PeutPlanifier)
+    {
+        <button @onclick="OuvrirManuel">Planifier à la main</button>
+        <button class="secondaire" @onclick="OuvrirRotation">Rotation automatique</button>
+    }
+</div>
+
+@if (_manuel is not null)
+{
+    <div class="formulaire">
+        <strong>Planifier un gardien</strong>
+        <label>Gardien
+            <select @bind="_manuel.IdAgent">
+                <option value="@Guid.Empty">(choisir)</option>
+                @foreach (var g in _gardiens) { <option value="@g.Id">@g.NomComplet</option> }
+            </select>
+        </label>
+        <label>Du <input type="date" @bind="_manuel.Debut" /></label>
+        <label>Au <input type="date" @bind="_manuel.Fin" /></label>
+        <span class="discret">Chaque jour de la période est planifié. Au plus deux gardiens par jour (binôme).</span>
+        <div class="actions">
+            <button @onclick="PlanifierManuelAsync">Planifier</button>
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+@if (_rotation is not null)
+{
+    <div class="formulaire">
+        <strong>Rotation automatique</strong>
+        <label>Période du <input type="date" @bind="_rotation.Debut" /></label>
+        <label>au <input type="date" @bind="_rotation.Fin" /></label>
+        <label>Gardiens par jour
+            <select @bind="_rotation.ParJour">
+                <option value="1">1 gardien</option>
+                <option value="2">2 gardiens (binôme)</option>
+            </select>
+        </label>
+        <div class="groupe">Gardiens de la rotation
+            <div class="cases">
+                @foreach (var g in _gardiens)
+                {
+                    <label><input type="checkbox" checked="@_rotation.Choisis.Contains(g.Id)" @onchange="e => Choisir(g.Id, (bool)e.Value!)" /> @g.NomComplet</label>
+                }
+            </div>
+        </div>
+        <div class="actions">
+            <button class="secondaire" @onclick="ProposerAsync">Proposer les premiers jours (suite du cycle)</button>
+        </div>
+        @if (_rotation.Debuts.Count > 0)
+        {
+            <table>
+                <thead><tr><th>Ordre</th><th>Gardien</th><th>Premier jour de garde</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < _rotation.Debuts.Count; i++)
+                    {
+                        var index = i;
+                        <tr>
+                            <td>@(index + 1)</td>
+                            <td>@_rotation.Debuts[index].Nom</td>
+                            <td><input type="date" value="@_rotation.Debuts[index].PremierJour.ToString("yyyy-MM-dd")" @onchange="e => ChangerPremierJour(index, e.Value?.ToString())" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="actions">
+                <button @onclick="CalculerAsync">Calculer l'aperçu</button>
+            </div>
+        }
+        @if (_apercu is not null)
+        {
+            <span>
+                <strong>Aperçu :</strong> @_apercu.Gardes.Count garde(s),
+                @_apercu.Gardes.Count(g => g.Nature == NatureAffectation.Remplacant) remplacement(s) à confirmer,
+                @_apercu.Trous.Count trou(s) à combler à la main.
+            </span>
+            <table>
+                <thead><tr><th>Jour</th><th>Gardiens</th><th>Trous</th></tr></thead>
+                <tbody>
+                    @foreach (var jour in _apercu.Gardes.Select(g => g.Jour).Concat(_apercu.Trous.Select(t => t.Jour)).Distinct().Order())
+                    {
+                        <tr>
+                            <td>@jour.ToString("ddd dd/MM")</td>
+                            <td>
+                                @foreach (var g in _apercu.Gardes.Where(g => g.Jour == jour))
+                                {
+                                    <span class="badge @(g.Nature == NatureAffectation.Remplacant ? "orange" : "vert")">
+                                        @Nom(g.IdAgent)@(g.IdTitulaireRemplace is { } t ? $" (remplace {Nom(t)})" : "")
+                                    </span>
+                                }
+                            </td>
+                            <td>
+                                @foreach (var t in _apercu.Trous.Where(t => t.Jour == jour))
+                                {
+                                    <span class="badge rouge">@Nom(t.IdTitulaireIndisponible) indisponible</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <span class="discret">Les jours qui ont déjà un gardien au planning ne seront pas modifiés.</span>
+        }
+        <div class="actions">
+            @if (_apercu is not null) { <button @onclick="EnregistrerRotationAsync">Enregistrer la rotation</button> }
+            <button class="secondaire" @onclick="Fermer">Fermer</button>
+        </div>
+    </div>
+}
+
+@if (_planning.Count == 0)
+{
+    <p class="discret">Aucune garde planifiée sur cette période. Sans planning, un gardien n'est jamais noté « hors planning ».</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Jour</th><th>Gardiens de garde</th><th>Succursale</th></tr></thead>
+        <tbody>
+            @foreach (var jour in _planning.GroupBy(l => l.Garde.Jour))
+            {
+                <tr class="@(jour.Key == Gardes.Aujourdhui ? "aujourdhui" : "")">
+                    <td>@jour.Key.ToString("dddd dd/MM")</td>
+                    <td>
+                        @foreach (var l in jour)
+                        {
+                            <span class="badge vert">@l.Agent</span>
+                            @if (Gardes.PeutPlanifier && jour.Key >= Gardes.Aujourdhui)
+                            {
+                                <button class="secondaire" title="Retirer cette garde" @onclick="() => RetirerAsync(l)">Retirer</button>
+                            }
+                        }
+                    </td>
+                    <td>@string.Join(", ", jour.Select(l => l.Succursale).Distinct())</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private sealed class Manuel { public Guid IdAgent; public DateOnly Debut; public DateOnly Fin; }
+    private sealed class Rotation
+    {
+        public DateOnly Debut; public DateOnly Fin; public int ParJour = 1;
+        public HashSet<Guid> Choisis = [];
+        public List<DebutGardien> Debuts = [];
+    }
+
+    private List<Eupfass.Domaine.Commun.Succursale> _succursales = [];
+    private List<Eupfass.Domaine.Commun.Agent> _gardiens = [];
+    private List<LigneGarde> _planning = [];
+    private DateOnly _du, _au;
+    private Manuel? _manuel;
+    private Rotation? _rotation;
+    private PlanRotation? _apercu;
+    private string? _message;
+    private bool _succes;
+
+    private string IdSuccursale { get; set; } = "";
+    private Guid? Succursale => Guid.TryParse(IdSuccursale, out var id) ? id : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _du = Gardes.Aujourdhui;
+        _au = _du.AddDays(13);
+        _succursales = await Presence.SuccursalesAsync();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _gardiens = await Gardes.GardiensAsync(Succursale);
+        _planning = await Gardes.PlanningAsync(_du, _au, Succursale);
+    }
+
+    private void Fermer() { _manuel = null; _rotation = null; _apercu = null; }
+
+    private void OuvrirManuel()
+    {
+        Fermer();
+        _manuel = new Manuel { Debut = Gardes.Aujourdhui, Fin = Gardes.Aujourdhui };
+    }
+
+    private void OuvrirRotation()
+    {
+        Fermer();
+        var debut = Gardes.Aujourdhui.AddDays(1);
+        _rotation = new Rotation { Debut = debut, Fin = debut.AddMonths(1).AddDays(-1) };
+    }
+
+    private void Choisir(Guid id, bool coche)
+    {
+        if (coche) _rotation!.Choisis.Add(id); else _rotation!.Choisis.Remove(id);
+        _rotation.Debuts.Clear();
+        _apercu = null;
+    }
+
+    private async Task ProposerAsync()
+    {
+        _apercu = null;
+        var choisis = _gardiens.Where(g => _rotation!.Choisis.Contains(g.Id)).ToList();
+        if (choisis.Count < 2) { Afficher("Choisissez au moins deux gardiens pour une rotation."); return; }
+        _rotation!.Debuts = await Gardes.ProposerPremiersJoursAsync(choisis, _rotation.ParJour, _rotation.Debut);
+        _message = null;
+    }
+
+    private void ChangerPremierJour(int index, string? valeur)
+    {
+        if (DateOnly.TryParse(valeur, out var jour))
+            _rotation!.Debuts[index] = _rotation.Debuts[index] with { PremierJour = jour };
+        _apercu = null;
+    }
+
+    private async Task CalculerAsync()
+    {
+        var (erreur, plan) = await Gardes.CalculerRotationAsync(_rotation!.Debuts, _rotation.ParJour, _rotation.Debut, _rotation.Fin);
+        _apercu = plan;
+        if (erreur is not null) Afficher(erreur); else _message = null;
+    }
+
+    private async Task EnregistrerRotationAsync()
+    {
+        var gardes = _apercu!.Gardes.Select(g => new GardeAPlanifier(g.IdAgent, g.Jour)).ToList();
+        await TerminerAsync(await Gardes.PlanifierAsync(gardes, parRotation: true), "Rotation enregistrée : elle partira au serveur à la synchronisation.");
+    }
+
+    private async Task PlanifierManuelAsync()
+    {
+        var m = _manuel!;
+        if (m.IdAgent == Guid.Empty) { Afficher("Choisissez le gardien."); return; }
+        if (m.Fin < m.Debut || m.Fin.DayNumber - m.Debut.DayNumber >= ReglesGarde.JoursMaxPlanification)
+        { Afficher($"Choisissez une période de 1 à {ReglesGarde.JoursMaxPlanification} jours."); return; }
+        var gardes = Enumerable.Range(0, m.Fin.DayNumber - m.Debut.DayNumber + 1).Select(i => new GardeAPlanifier(m.IdAgent, m.Debut.AddDays(i))).ToList();
+        await TerminerAsync(await Gardes.PlanifierAsync(gardes, parRotation: false), "Garde(s) planifiée(s).");
+    }
+
+    private async Task RetirerAsync(LigneGarde l)
+        => await TerminerAsync(await Gardes.RetirerAsync(l.Garde.IdAgent, l.Garde.Jour), $"Garde de {l.Agent} du {l.Garde.Jour:dd/MM} retirée.");
+
+    private async Task TerminerAsync(string? refus, string succes)
+    {
+        _succes = refus is null;
+        _message = refus ?? succes;
+        if (refus is null) Fermer();
+        await ChargerAsync();
+    }
+
+    private void Afficher(string erreur) { _succes = false; _message = erreur; }
+
+    private string Nom(Guid id) => _gardiens.FirstOrDefault(g => g.Id == id)?.NomComplet ?? "?";
+}

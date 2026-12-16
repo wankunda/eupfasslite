@@ -36,6 +36,8 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
     public DbSet<Absence> Absences => Set<Absence>();
     public DbSet<Sortie> Sorties => Set<Sortie>();
     public DbSet<Visite> Visites => Set<Visite>();
+    public DbSet<GardePlanifiee> GardesPlanifiees => Set<GardePlanifiee>();
+    public DbSet<ArbitrageJournee> ArbitragesJournees => Set<ArbitrageJournee>();
     public DbSet<Mission> Missions => Set<Mission>();
     public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
     public DbSet<Contrat> Contrats => Set<Contrat>();
@@ -100,6 +102,12 @@ public class EupfassDbContext(DbContextOptions<EupfassDbContext> options)
         foreach (var champ in new[] { nameof(Sortie.Destination), nameof(Sortie.MoyenTransport), nameof(Sortie.Engin), nameof(Sortie.Accompagnateur), nameof(Sortie.Observation), nameof(Sortie.SaisiPar) })
             modelBuilder.Entity<Sortie>().Property(champ).HasMaxLength(250);
         modelBuilder.Entity<Visite>().HasIndex(x => x.Jour);
+        modelBuilder.Entity<GardePlanifiee>().HasIndex(g => g.Jour);
+        modelBuilder.Entity<GardePlanifiee>().Property(g => g.PlanifiePar).HasMaxLength(200);
+        modelBuilder.Entity<ArbitrageJournee>().HasIndex(a => a.Jour);
+        modelBuilder.Entity<ArbitrageJournee>().Property(a => a.Valeur).HasPrecision(3, 1);
+        modelBuilder.Entity<ArbitrageJournee>().Property(a => a.Motif).HasMaxLength(500);
+        modelBuilder.Entity<ArbitrageJournee>().Property(a => a.NomArbitre).HasMaxLength(200);
         foreach (var champ in new[] { nameof(Visite.Visiteur), nameof(Visite.Telephone), nameof(Visite.Raison), nameof(Visite.Observation), nameof(Visite.SaisiPar) })
             modelBuilder.Entity<Visite>().Property(champ).HasMaxLength(250);
         modelBuilder.Entity<Plainte>().HasIndex(p => p.Numero).IsUnique();

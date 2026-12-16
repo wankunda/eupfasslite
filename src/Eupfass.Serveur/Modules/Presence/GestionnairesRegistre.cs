@@ -174,3 +174,69 @@ public sealed class GestionnaireNoterDepartVisiteur : IGestionnaireOperation
         return null;
     }
 }
+
+// ======================================================================== partie 3 : planning de garde et arbitrage
+
+public sealed class GestionnairePlanifierGardes(TimeProvider horloge) : IGestionnaireOperation
+{
+    public string TypeOperation => OperationsPresence.PlanifierGardes;
+    public string Permission => CatalogueDroits.Presence.PlanifierGardes;
+
+    public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
+    {
+        if (Contenu.Lire<PlanificationGardes>(operation) is not { } p) return "Contenu de l'opération illisible.";
+        var ids = p.Gardes.Select(g => g.IdAgent).Distinct().ToList();
+        var agents = await db.Agents.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
+        // « Aujourd'hui » avec un jour de marge en arrière : un poste peut être en retard d'un fuseau
+        var aujourdhui = DateOnly.FromDateTime(OutilsPresence.Maintenant(horloge)).AddDays(-1);
+        if (ReglesGarde.RaisonRefus(p, agents, aujourdhui) is { } refus) return refus;
+
+        var debut = p.Gardes.Min(g => g.Jour);
+        var fin = p.Gardes.Max(g => g.Jour);
+        var existantes = await db.GardesPlanifiees.Where(g => g.Jour >= debut && g.Jour <= fin).ToListAsync(ct);
+        var succursales = await db.Agents.ToDictionaryAsync(a => a.Id, a => a.IdSuccursale, ct);
+        var nom = await OutilsPresence.NomAsync(db, acteur.Id, ct);
+        foreach (var g in ReglesGarde.AAjouter(p, existantes, id => succursales.GetValueOrDefault(id), nom))
+        {
+            // Identifiant fixe : un jour retiré puis replanifié est rétabli (pas de doublon)
+            if (existantes.FirstOrDefault(x => x.Id == g.Id) is { } retiree) { retiree.EstSupprime = false; retiree.PlanifiePar = nom; }
+            else db.GardesPlanifiees.Add(g);
+        }
+        return null;
+    }
+}
+
+public sealed class GestionnaireRetirerGarde(TimeProvider horloge) : IGestionnaireOperation
+{
+    public string TypeOperation => OperationsPresence.RetirerGarde;
+    public string Permission => CatalogueDroits.Presence.PlanifierGardes;
+
+    public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
+    {
+        if (Contenu.Lire<RetraitGarde>(operation) is not { } r) return "Contenu de l'opération illisible.";
+        if (ReglesGarde.ControlerJour(r.Jour, DateOnly.FromDateTime(OutilsPresence.Maintenant(horloge)).AddDays(-1)) is { } refus) return refus;
+        var garde = await db.GardesPlanifiees.FirstOrDefaultAsync(g => g.Id == ReglesGarde.IdGarde(r.IdAgent, r.Jour), ct);
+        if (garde is not null) garde.EstSupprime = true; // absente ou déjà retirée : rien à faire
+        return null;
+    }
+}
+
+/// <summary>« ArbitrerJournee » : la journée est REcalculée avec les pointages du serveur avant de décider.</summary>
+public sealed class GestionnaireArbitrerJournee(TimeProvider horloge) : IGestionnaireOperation
+{
+    public string TypeOperation => OperationsPresence.ArbitrerJournee;
+    public string Permission => CatalogueDroits.Presence.Arbitrer;
+
+    public async Task<string?> AppliquerAsync(OperationSynchro operation, Acteur acteur, EupfassDbContext db, CancellationToken ct)
+    {
+        if (Contenu.Lire<DecisionArbitrage>(operation) is not { } d) return "Contenu de l'opération illisible.";
+        var existant = await db.ArbitragesJournees.FirstOrDefaultAsync(a => a.Id == ReglesJournee.IdArbitrage(d.IdAgent, d.Jour), ct);
+        var evaluation = ReglesJournee.Evaluer(await OutilsPresence.DuJourAsync(db, d.IdAgent, d.Jour, ct));
+        var aujourdhui = DateOnly.FromDateTime(OutilsPresence.Maintenant(horloge));
+        if (ReglesJournee.RaisonRefus(d, evaluation, existant, aujourdhui) is { } refus) return refus;
+        if (existant is { EstSupprime: false }) return null; // même décision déjà prise (rejeu)
+
+        db.ArbitragesJournees.Add(ReglesJournee.Creer(d, evaluation, acteur.Id, await OutilsPresence.NomAsync(db, acteur.Id, ct), horloge.GetUtcNow().UtcDateTime));
+        return null;
+    }
+}

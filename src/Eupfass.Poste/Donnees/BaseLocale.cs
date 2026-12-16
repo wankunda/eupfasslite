@@ -30,6 +30,8 @@ public class BaseLocale(DbContextOptions<BaseLocale> options) : DbContext(option
     public DbSet<Absence> Absences => Set<Absence>();
     public DbSet<Sortie> Sorties => Set<Sortie>();
     public DbSet<Visite> Visites => Set<Visite>();
+    public DbSet<GardePlanifiee> GardesPlanifiees => Set<GardePlanifiee>();
+    public DbSet<ArbitrageJournee> ArbitragesJournees => Set<ArbitrageJournee>();
     public DbSet<Mission> Missions => Set<Mission>();
     public DbSet<ParticipantMission> ParticipantsMission => Set<ParticipantMission>();
     public DbSet<Contrat> Contrats => Set<Contrat>();

@@ -1,6 +1,7 @@
 @page "/presence"
 @inject ServicePresencePoste Presence
 @inject ServiceRegistrePoste Registre
+@inject ServiceGardePoste Gardes
 
 @*
     Tableau de bord du module Présence : les chiffres du jour et les journées passées à compléter.
@@ -14,18 +15,21 @@
 {
     <div class="cartes">
         <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.Present)</strong><span>présents</span></div>
-        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour)</strong><span>pas encore arrivés</span></div>
+        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.Etat == EtatJourAgent.NonArrive && !l.DansAbsentsDuJour && !l.AuRepos)</strong><span>pas encore arrivés</span></div>
         <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.EnSortie)</strong><span>en sortie</span></div>
         <div class="carte-chiffre"><strong>@Compter(EtatJourAgent.Parti)</strong><span>partis</span></div>
         <div class="carte-chiffre"><strong>@_lignes.Count(l => l.DansAbsentsDuJour)</strong><span>absents ou en mission</span></div>
         <div class="carte-chiffre"><strong>@_aDecider</strong><span>absences à décider</span></div>
         <div class="carte-chiffre"><strong>@_incompletes</strong><span>journées passées sans départ</span></div>
+        <div class="carte-chiffre"><strong>@_aArbitrer</strong><span>journées à arbitrer</span></div>
+        <div class="carte-chiffre"><strong>@_lignes.Count(l => l.DeGarde == true)</strong><span>gardiens de garde</span></div>
     </div>
 
     <div class="actions">
         <a href="presence/jour"><button>Ouvrir les présences du jour</button></a>
         <a href="presence/absences"><button class="secondaire">Absences</button></a>
         <a href="presence/pointages"><button class="secondaire">Journal des pointages</button></a>
+        <a href="presence/arbitrage"><button class="secondaire">Arbitrage des journées</button></a>
     </div>
 }
 
@@ -33,12 +37,14 @@
     private List<LignePresence>? _lignes;
     private int _incompletes;
     private int _aDecider;
+    private int _aArbitrer;
 
     protected override async Task OnInitializedAsync()
     {
         _lignes = await Presence.PresencesDuJourAsync(Presence.Aujourdhui);
         _incompletes = (await Presence.JourneesIncompletesAsync()).Count;
         _aDecider = await Registre.AbsencesADeciderAsync();
+        _aArbitrer = (await Gardes.JourneesAArbitrerAsync()).Count;
     }
 
     private int Compter(EtatJourAgent etat) => _lignes!.Count(l => l.Etat == etat);

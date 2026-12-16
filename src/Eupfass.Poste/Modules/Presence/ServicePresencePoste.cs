@@ -14,7 +14,7 @@ namespace Eupfass.Poste.Modules.Presence;
 /// l'agent n'est pas attendu (absence active ou mission approuvée), sinon null.
 /// </summary>
 public sealed record LignePresence(Agent Agent, string? Succursale, EtatJourAgent Etat, DateTime? Arrivee, DateTime? Depart,
-    Sortie? SortieEnCours = null, string? Absence = null)
+    Sortie? SortieEnCours = null, string? Absence = null, bool? DeGarde = null)
 {
     public const string PrefixeMission = "En mission : ";
 
@@ -23,6 +23,12 @@ public sealed record LignePresence(Agent Agent, string? Succursale, EtatJourAgen
 
     /// <summary>Règle de la Suite : un agent absent ou en mission sans pointage va dans « Absents du jour ».</summary>
     public bool DansAbsentsDuJour => Absence is not null && Etat == EtatJourAgent.NonArrive;
+
+    /// <summary>
+    /// Gardien dont le planning est tenu mais qui n'est pas de garde ce jour-là : il n'est pas attendu. S'il vient
+    /// quand même, son arrivée est notée « hors planning » et sa journée part en arbitrage (règle de la Suite).
+    /// </summary>
+    public bool AuRepos => DeGarde == false;
 }
 
 /// <summary>Une ligne du journal : un passage (arrivée + départ) avec le nom de l'agent.</summary>
@@ -59,6 +65,9 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
         var sorties = (await db.Sorties.AsNoTracking().Where(x => x.Jour == jour && x.Retour == null && !x.EstSupprime).ToListAsync(ct))
             .ToLookup(x => x.IdAgent);
         var absences = await AbsencesDuJourAsync(jour, ct);
+        var gardes = (await db.GardesPlanifiees.AsNoTracking()
+            .Where(g => !g.EstSupprime && g.Jour >= jour.AddDays(-31) && g.Jour <= jour.AddDays(31)).ToListAsync(ct))
+            .ToLookup(g => g.IdAgent);
 
         return [.. agents.OrderBy(a => a.NomComplet).Select(a =>
         {
@@ -71,8 +80,16 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
                 duJour.Where(p => p.Type == TypePointage.Entree).Select(p => (DateTime?)p.HeurePoste).Min(),
                 duJour.Where(p => p.Type == TypePointage.Sortie).Select(p => (DateTime?)p.HeurePoste).Max(),
                 sortie,
-                absences.GetValueOrDefault(a.Id));
+                absences.GetValueOrDefault(a.Id),
+                DeGarde(a, jour, gardes[a.Id]));
         })];
+    }
+
+    /// <summary>null : pas un gardien, ou son planning n'est pas tenu ; sinon : planifié ce jour-là ou non.</summary>
+    private static bool? DeGarde(Agent a, DateOnly jour, IEnumerable<GardePlanifiee> gardes)
+    {
+        if (!ReglesRegistre.EstGardien(a) || !gardes.Any()) return null;
+        return !ReglesGarde.EstHorsPlanning(a, jour, gardes);
     }
 
     /// <summary>
@@ -110,7 +127,11 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
         if (ReglesPresence.RaisonRefusPointage(saisie, agent, ReglesPresence.ADejaUnDepart(duJour, maintenant), maintenant) is { } refus)
             return refus;
 
-        db.Pointages.Add(ReglesPresence.Creer(saisie, session.Utilisateur!.Id, session.Utilisateur.NomComplet));
+        // Gardien venu un jour où il n'est pas planifié : la journée partira en arbitrage (le serveur le recalcule aussi)
+        var jour = DateOnly.FromDateTime(maintenant);
+        var horsPlanning = type == TypePointage.Entree && agent is not null && ReglesGarde.EstHorsPlanning(agent, jour,
+            await db.GardesPlanifiees.Where(g => g.IdAgent == idAgent && g.Jour >= jour.AddDays(-31) && g.Jour <= jour.AddDays(31)).ToListAsync(ct));
+        db.Pointages.Add(ReglesPresence.Creer(saisie, session.Utilisateur!.Id, session.Utilisateur.NomComplet, horsPlanning));
         return await Outils.EnfilerAsync(db, OperationsPresence.Pointer, saisie.IdPointage, saisie, ct, global::Eupfass.Domaine.Commun.Modules.Presence);
     }
 
@@ -170,7 +191,8 @@ public sealed class ServicePresencePoste(BaseLocale db, SessionPoste session, Ti
         if (!PeutCorriger) return "Vous n'avez pas la permission de corriger les pointages.";
         var s = new SuppressionIncomplet(idAgent, jour, motif);
         var duJour = await db.Pointages.Where(p => p.IdAgent == idAgent && p.Jour == jour && !p.EstSupprime).ToListAsync(ct);
-        if (ReglesPresence.RaisonRefusSuppression(s, duJour, Maintenant) is { } refus) return refus;
+        var arbitree = await db.ArbitragesJournees.AnyAsync(a => a.Id == ReglesJournee.IdArbitrage(idAgent, jour) && !a.EstSupprime, ct);
+        if (ReglesPresence.RaisonRefusSuppression(s, duJour, Maintenant, arbitree) is { } refus) return refus;
 
         ReglesPresence.Appliquer(s, duJour, session.Utilisateur!.NomComplet);
         return await Outils.EnfilerAsync(db, OperationsPresence.SupprimerPointageIncomplet, idAgent, s, ct, global::Eupfass.Domaine.Commun.Modules.Presence);
