@@ -169,7 +169,7 @@ C'est **le modèle à recopier pour toute action** de tous les modules :
 4. **Un seul `SaveChangesAsync()`** pour les deux : soit tout est enregistré, soit rien. On ne peut pas avoir
    un dossier modifié sans opération à envoyer, ni l'inverse.
 
-L'écran (`Eupfass.Ui/Pages/Prestations/Verification/MesFactures.razor`) ne fait qu'appeler ce service et afficher
+L'écran (`Eupfass.Ui/Pages/Prestations/Factures/DetailFacture.razor`) ne fait qu'appeler ce service et afficher
 la réponse.
 
 ---
@@ -327,8 +327,8 @@ Normal ──affecter──▶ Affectée ──ouvrir──▶ Ouverte ──pas
 
 | Qui | Écran | Ce qu'il fait | Permission |
 | --- | --- | --- | --- |
-| Chef de cellule | Affectation des factures | Confie la facture à un vérificateur | `ACHAT.Verification.Affecter` |
-| Vérificateur | Mes factures à vérifier → page de la facture | Ouvre, valide / ajourne / écarte chaque dossier, passe « Vérifiée » | `DeciderDossier`, `PasserVerifiee` |
+| Chef de cellule | Factures (filtre « Pas encore affectées ») → page de la facture | Confie la facture à un vérificateur | `ACHAT.Verification.Affecter` |
+| Vérificateur | Factures (il ne voit que les siennes) → page de la facture | Ouvre, valide / ajourne / écarte chaque dossier, passe « Vérifiée » | `DeciderDossier`, `PasserVerifiee` |
 | Data manager | Validation et paiement → page de la facture | Corrige une décision, saisit l'avance, valide, renvoie, annule | `ModifierFactureVerifiee`, `SaisirAvance`, `ValiderFacture`... |
 | Comptable / data manager | Idem | Saisit le paiement (montant ≤ solde, date, référence) | `PayerFacture` |
 

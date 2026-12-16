@@ -1,0 +1,200 @@
+@page "/prestations/verification"
+@page "/prestations/validation"
+@page "/prestations/factures"
+@using Eupfass.Domaine.Prestations.Factures
+@inject ServiceFacturesPoste Factures
+@inject DocumentsFacturesPoste Documents
+@inject SessionPoste Session
+@inject NavigationManager Navigation
+@inject ToastService Toasts
+
+@*
+    Liste des factures du poste : port de l'écran FacturesPage de la Suite (en-tête, cartes chiffrées qui filtrent,
+    onglets par état, filtres, tableau paginé ; un clic sur une ligne ouvre la facture). Fonctionne hors ligne.
+    Comme dans la Suite, le même écran sert à la vérification (/prestations/verification) et à la validation
+    (/prestations/validation) : chacun ne voit que ce que ses droits permettent ; l'export Excel est côté validation.
+    Le vérificateur ne voit que ses factures ; le chef de cellule affecte depuis la page d'une facture
+    (filtre « Pas encore affectées »).
+*@
+
+<FassEnTetePage Titre="@(_validation ? "Validation et paiement" : "Factures")" Icone="@Icons.Material.Filled.ReceiptLong"
+                SousTitre="@(_validation ? "Factures vérifiées, validées et payées" : "Factures et dossiers sanitaires")"
+                RetourHref="prestations" RetourTexte="Tableau de bord">
+    <Actions>
+        @if (_validation && Factures.VoitToutes)
+        {
+            <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" OnClick="ExporterAsync" Loading="_export"
+                        Disabled="@(_toutes is null || _toutes.Count == 0)"
+                        Icon="@Icons.Material.Filled.FileDownload" IconSize="16">Exporter en Excel</FassButton>
+        }
+        @if (Session.APermission(CatalogueDroits.Achat.ImporterFactures))
+        {
+            <FassButton Size="ButtonSize.Small" Href="prestations/verification/import"
+                        Icon="@Icons.Material.Filled.UploadFile" IconSize="16">Importer des factures</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
+
+@* Cartes de chiffres : cliquer sur une carte filtre la liste *@
+<div class="cartes-chiffres">
+    <FassCarteChiffre Valeur="@((_toutes?.Count ?? 0).ToString())" Libelle="Factures" Icone="@Icons.Material.Filled.ReceiptLong"
+                      Ton="TonCarte.Info" Actif="@(_onglet == null)" OnClick="() => ChoisirOnglet(null)" />
+    @foreach (var (etat, libelle, icone, ton) in Cartes)
+    {
+        <FassCarteChiffre Valeur="@Nombre(etat).ToString()" Libelle="@libelle" Icone="@icone" Ton="ton"
+                          Pourcentage="@Part(etat)" Actif="@(_onglet == etat)" OnClick="() => ChoisirOnglet(etat)" />
+    }
+</div>
+
+<FassOnglets>
+    <FassOnglet Actif="@(_onglet == null)" Compteur="@(_toutes?.Count ?? 0)" OnClick="() => ChoisirOnglet(null)">Toutes</FassOnglet>
+    @foreach (var (etat, libelle, _, _) in Cartes)
+    {
+        <FassOnglet Actif="@(_onglet == etat)" Compteur="@Nombre(etat)" OnClick="() => ChoisirOnglet(etat)">@libelle</FassOnglet>
+    }
+</FassOnglets>
+
+<div class="glass-panel mb-md">
+    <div class="d-flex gap-md flex-wrap align-center">
+        <FassInputText HelpText="Mois de la facture, par exemple 2026-10." Label="Période (aaaa-mm)" placeholder="2026-10"
+                       @bind-Value="_filtre.Periode" @bind-Value:after="ChargerAsync" />
+        <FassInputText Label="Recherche" PrefixIcon="@Icons.Material.Filled.Search" Clearable="true" placeholder="N°, structure, projet" Immediate
+                       @bind-Value="_filtre.Texte" @bind-Value:after="ChargerAsync" />
+        @* Le vérificateur ne voit déjà que ses factures : ces filtres ne servent qu'au chef de cellule et au data manager *@
+        @if (Factures.VoitToutes)
+        {
+            <FassCheckbox Id="mes" ContainerClass="mt-md" Label="Seulement mes factures"
+                          @bind-Value="_filtre.SeulementMesFactures" @bind-Value:after="ChargerAsync" />
+            <FassCheckbox HelpText="Factures qui n'ont pas encore de vérificateur." Id="nonaffectees" ContainerClass="mt-md" Label="Pas encore affectées"
+                          @bind-Value="_filtre.SeulementNonAffectees" @bind-Value:after="ChargerAsync" />
+        }
+    </div>
+</div>
+
+@if (_factures is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (_factures.Count == 0)
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.ReceiptLong" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucune facture</div>
+        <div class="empty-state-description">
+            Aucune facture ne correspond aux filtres. Les factures de votre périmètre arrivent à la synchronisation.
+        </div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="_factures" Context="facturesPage">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead>
+                    <tr><th>N°</th><th>Structure</th><th>Projet</th><th>Période</th><th>État</th><th>Dossiers</th><th>Vérificateur</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in facturesPage)
+                    {
+                        var f = l.Facture;
+                        <tr style="cursor:pointer" @onclick="() => Navigation.NavigateTo(Adresse(f.Id))">
+                            <td>@f.NumFacture</td>
+                            <td>@l.Structure</td>
+                            <td>@(l.Projet ?? "—")</td>
+                            <td>@f.Periode</td>
+                            <td><span class="badge @AffichageFactures.BadgeFacture(f.Etat)">@ReglesFactures.Libelle(f.Etat)</span></td>
+                            <td>
+                                @f.Dossiers.Count
+                                @if (l.ATraiter > 0)
+                                {
+                                    <span class="text-muted"> (@l.ATraiter à traiter)</span>
+                                }
+                            </td>
+                            <td>@f.NomVerificateur</td>
+                            <td>
+                                @if (AffichageFactures.BadgeEnvoi(l.Envoi) is var (classe, libelle))
+                                {
+                                    <span class="badge @classe" title="@l.Envoi?.Refus">@libelle</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "etat")] public string? EtatParametre { get; set; }
+    [SupplyParameterFromQuery(Name = "mes")] public int? MesParametre { get; set; }
+    [SupplyParameterFromQuery(Name = "nonaffectees")] public int? NonAffecteesParametre { get; set; }
+
+    /// <summary>Les états montrés en cartes et en onglets : libellé, icône et couleur de la carte.</summary>
+    private static readonly (EtatFacture Etat, string Libelle, string Icone, TonCarte Ton)[] Cartes =
+    [
+        (EtatFacture.Normal, "Normal", Icons.Material.Filled.Inbox, TonCarte.Info),
+        (EtatFacture.Affectee, "Affectées", Icons.Material.Filled.AssignmentInd, TonCarte.Info),
+        (EtatFacture.Ouverte, "Ouvertes", Icons.Material.Filled.LockOpen, TonCarte.Alerte),
+        (EtatFacture.Verifiee, "Vérifiées", Icons.Material.Filled.FactCheck, TonCarte.Info),
+        (EtatFacture.Validee, "Validées", Icons.Material.Filled.CheckCircle, TonCarte.Succes),
+        (EtatFacture.Payee, "Payées", Icons.Material.Filled.Paid, TonCarte.Succes),
+    ];
+
+    private readonly FiltreFactures _filtre = new();
+    private List<LigneFacture>? _toutes;     // toutes les factures qui correspondent aux filtres
+    private List<LigneFacture>? _factures;   // celles de l'onglet choisi
+    private EtatFacture? _onglet;            // null = toutes
+    private bool _validation;                // écran ouvert depuis « Validation et paiement »
+    private bool _export;
+
+    private int Nombre(EtatFacture etat) => _toutes?.Count(l => l.Facture.Etat == etat) ?? 0;
+
+    /// <summary>Part (en %) d'un état dans le total, pour la jauge des cartes.</summary>
+    private int Part(EtatFacture etat) => _toutes is { Count: > 0 } ? (int)Math.Round(100.0 * Nombre(etat) / _toutes.Count) : 0;
+
+    private void ChoisirOnglet(EtatFacture? etat)
+    {
+        _onglet = etat;
+        Filtrer();
+    }
+
+    private void Filtrer() => _factures = _toutes?.Where(l => _onglet is null || l.Facture.Etat == _onglet).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _validation = Navigation.Uri.Contains("/prestations/validation", StringComparison.OrdinalIgnoreCase);
+        // Côté validation, on arrive sur les factures vérifiées (celles à valider), sauf si l'adresse dit autre chose
+        _onglet = Enum.TryParse<EtatFacture>(EtatParametre, out var etat) ? etat : _validation ? EtatFacture.Verifiee : null;
+        _filtre.SeulementMesFactures = MesParametre == 1;
+        _filtre.SeulementNonAffectees = NonAffecteesParametre == 1;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _toutes = await Factures.ListerAsync(_filtre);
+        Filtrer();
+    }
+
+    private static string Adresse(Guid id) => $"prestations/factures/{id}";
+
+    /// <summary>Exporte toutes les factures du poste (deux feuilles : factures et dossiers) dans « Documents\EUPFASS Lite ».</summary>
+    private async Task ExporterAsync()
+    {
+        _export = true;
+        try
+        {
+            var chemin = await Documents.ExporterExcelAsync();
+            Toasts.ShowSuccess($"Fichier enregistré : {chemin}", "Export");
+        }
+        catch (IOException)
+        {
+            Toasts.ShowError("Impossible d'écrire le fichier : fermez-le dans Excel s'il est ouvert, puis réessayez.", "Export");
+        }
+        finally
+        {
+            _export = false;
+        }
+    }
+}

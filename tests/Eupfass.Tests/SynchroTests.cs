@@ -60,6 +60,51 @@ public class SynchroTests
     }
 
     [Fact]
+    public async Task La_liste_des_factures_montre_au_verificateur_seulement_les_siennes_et_ce_qui_attend_l_envoi()
+    {
+        // Préparer : deux factures sur le serveur, l'une confiée à notre vérificateur, l'autre à personne
+        using var serveur = CreerServeur();
+        var mienne = new Facture { NumFacture = "F202609-MIENNE", Periode = "2026-09", Etat = EtatFacture.Ouverte, IdVerificateur = IdVerificateur };
+        var dossier = new Dossier { IdFacture = mienne.Id, NumDossier = "D1", Tp = 100m };
+        mienne.Dossiers.Add(dossier);
+        var autre = new Facture { NumFacture = "F202610-AUTRE", Periode = "2026-10" };
+        var dbServeur = serveur.GetRequiredService<EupfassDbContext>();
+        dbServeur.Factures.AddRange(mienne, autre);
+        await dbServeur.SaveChangesAsync();
+
+        using var connexion = new SqliteConnection("Data Source=:memory:");
+        await connexion.OpenAsync();
+        using var poste = CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
+        await poste.GetRequiredService<MoteurSynchro>().SynchroniserAsync();
+        var session = poste.GetRequiredService<SessionPoste>();
+        var factures = poste.GetRequiredService<ServiceFacturesPoste>();
+
+        // Le vérificateur : seulement sa facture ; sa décision hors ligne la marque « en attente d'envoi »
+        session.Ouvrir(new UtilisateurConnecte(IdVerificateur, "Vérificateur",
+            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.DeciderDossier }));
+        Assert.False(factures.VoitToutes);
+        Assert.Null(await factures.DeciderDossierAsync(dossier.Id, DecisionDossier.Valider, null));
+        var ligne = Assert.Single(await factures.ListerAsync(new FiltreFactures()));
+        Assert.Equal("F202609-MIENNE", ligne.Facture.NumFacture);
+        Assert.NotNull(ligne.Envoi);
+        Assert.Null(ligne.Envoi!.Refus);
+
+        // Le chef de cellule : tout, et le filtre « pas encore affectées » ne garde que l'autre
+        session.Ouvrir(new UtilisateurConnecte(Guid.NewGuid(), "Chef de cellule",
+            new HashSet<string> { CatalogueDroits.Achat.Acceder, CatalogueDroits.Achat.AffecterFacture }));
+        Assert.Equal(2, (await factures.ListerAsync(new FiltreFactures())).Count);
+        Assert.Equal("F202610-AUTRE", Assert.Single(await factures.ListerAsync(new FiltreFactures { SeulementNonAffectees = true })).Facture.NumFacture);
+        Assert.Single(await factures.ListerAsync(new FiltreFactures { Texte = "mienne" }));
+        Assert.Single(await factures.ListerAsync(new FiltreFactures { Periode = "2026-10" }));
+
+        // Le détail : la facture, ses montants et l'opération qui attend l'envoi
+        var fiche = await factures.DetailAsync(mienne.Id);
+        Assert.NotNull(fiche);
+        Assert.Equal(100m, fiche!.Montants.TotalValide);
+        Assert.Single(fiche.EnAttente);
+    }
+
+    [Fact]
     public async Task Le_serveur_ignore_une_operation_recue_deux_fois()
     {
         using var serveur = CreerServeur();

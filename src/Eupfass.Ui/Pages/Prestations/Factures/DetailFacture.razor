@@ -1,231 +1,538 @@
 @page "/prestations/factures/{Id:guid}"
+@using Eupfass.Domaine.Prestations.Factures
 @inject ServiceFacturesPoste Factures
 @inject SessionPoste Session
 @inject DocumentsFacturesPoste Documents
+@inject ClientAdministration Serveur
+@inject ToastService Toasts
 
 @*
-    LA page d'une facture, partagée par Vérification et Validation : les boutons affichés dépendent
-    de l'état de la facture et des permissions de l'utilisateur. Chaque bouton appelle le service,
-    qui applique la règle partagée puis met l'opération en file pour le serveur.
+    La page d'une facture : port de l'écran FactureDetail de la Suite, étape 1 « bureau » seulement
+    (décision du 15/12/2026 : pas de revue de terrain ni de revue médicale dans la Lite).
+    De haut en bas, comme dans la Suite : en-tête et montants, avance, affectation (chef de cellule, en ligne),
+    « Faire avancer la facture », paiement (Lite : Validée → Payée), PDF, dossiers (filtres + décision dans la ligne),
+    puis le parcours et les envois en attente.
+    Chaque bouton appelle le service : il applique la règle partagée, modifie la base locale, et met l'opération
+    en file pour le serveur (tout marche hors ligne, sauf la liste des vérificateurs).
 *@
 
-@if (_facture is null)
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm" Href="@Retour"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Factures</FassButton>
+
+@if (_detail is null)
 {
-    <p>@(_charge ? "Facture introuvable sur ce poste." : "Chargement...")</p>
+    @if (_charge)
+    {
+        <div class="alert alert-danger"><p>Facture introuvable sur ce poste.</p></div>
+    }
+    else
+    {
+        <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+    }
     return;
 }
 
-<h1>Facture @_facture.NumFacture</h1>
-<p>
-    @_structure · période @_facture.Periode · <span class="badge">@ReglesFactures.Libelle(_facture.Etat)</span>
-    @if (_facture.NomVerificateur is not null) { <span> · vérificateur : @_facture.NomVerificateur</span> }
-</p>
-
-@if (_message is not null)
-{
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+@{
+    var f = _detail.Facture;
+    var m = _detail.Montants;
 }
 
-@* ---- Les montants : total validé + fonds d'équité − avance = solde ---- *@
-@if (_montants is not null)
-{
-    <table style="max-width: 620px">
-        <tbody>
-            <tr><th>Total validé (part projet)</th><td>@_montants.TotalValide.ToString("N2")</td></tr>
-            <tr><th>Fonds d'équité (@_montants.TauxFondsEquite.ToString("0.##") %)</th><td>@_montants.FondsEquite.ToString("N2")</td></tr>
-            <tr><th>Avance déjà payée</th><td>− @_montants.AvancePayee.ToString("N2")</td></tr>
-            <tr><th>Solde à payer</th><td><strong>@_montants.Solde.ToString("N2")</strong></td></tr>
-            @if (_facture.Etat == EtatFacture.Payee)
+<div class="glass-panel mb-md">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-sm">
+        <h2 class="mb-0">Facture @f.NumFacture</h2>
+        <div class="d-flex align-center gap-sm">
+            <span class="badge @AffichageFactures.BadgeFacture(f.Etat)">@ReglesFactures.Libelle(f.Etat)</span>
+            @if (AffichageFactures.BadgeEnvoi(_detail.Envoi) is var (classe, libelle))
             {
-                <tr><th>Payé</th><td>@_facture.MontantPaye.ToString("N2") le @_facture.DatePaiement?.ToString("dd/MM/yyyy") @_facture.ReferencePaiement</td></tr>
+                <span class="badge @classe">@libelle</span>
             }
-        </tbody>
-    </table>
+        </div>
+    </div>
+    @if (_detail.Envoi?.Refus is string refus)
+    {
+        <div class="alert alert-warning mt-sm"><p>@refus</p></div>
+    }
+    <div class="grid grid-3 gap-md mt-md">
+        <div><span class="text-muted">Structure</span><br />@_detail.Structure</div>
+        <div><span class="text-muted">Projet</span><br />@(_detail.Projet ?? "—")</div>
+        <div><span class="text-muted">Période</span><br />@f.Periode</div>
+        <div><span class="text-muted">Vérificateur</span><br />@(f.NomVerificateur ?? "Pas encore affectée")</div>
+        <div><span class="text-muted">Déclarée le</span><br />@AffichageFactures.Date(f.DateDeclaration)</div>
+        <div><span class="text-muted">Vérifiée / validée le</span><br />@AffichageFactures.Date(f.DateVerification) / @AffichageFactures.Date(f.DateValidation)</div>
+        <div><span class="text-muted">Total déclaré (part projet)</span><br />@AffichageFactures.Montant(f.Dossiers.Sum(ReglesFactures.TpCompte))</div>
+        <div><span class="text-muted">Total validé (part projet)</span><br />@AffichageFactures.Montant(m.TotalValide)</div>
+        <div><span class="text-muted">Fonds d'équité (@m.TauxFondsEquite.ToString("0.##") %)</span><br />@AffichageFactures.Montant(m.FondsEquite)</div>
+        @if (m.AvancePayee > 0)
+        {
+            <div><span class="text-muted">Avance déjà payée</span><br />− @AffichageFactures.Montant(m.AvancePayee)</div>
+        }
+        <div><span class="text-muted">Solde à payer</span><br /><strong>@AffichageFactures.Montant(m.Solde)</strong></div>
+        @if (f.Etat == EtatFacture.Payee)
+        {
+            <div>
+                <span class="text-muted">Payé le @f.DatePaiement?.ToString("dd/MM/yyyy")</span><br />
+                <strong>@AffichageFactures.Montant(f.MontantPaye)</strong>
+                @if (f.ReferencePaiement is not null) { <span class="text-muted"> · @f.ReferencePaiement</span> }
+            </div>
+        }
+    </div>
+</div>
+
+@if (!PeutDecider && MessageLectureSeule(f) is string lectureSeule)
+{
+    <div class="alert alert-info mb-md">
+        <Icon IconName="@Icons.Material.Filled.Lock" />
+        <p>@lectureSeule</p>
+    </div>
 }
 
-@* ---- Les actions sur la facture, selon l'état et les permissions ---- *@
-<div class="actions">
-    @if (_facture.Etat == EtatFacture.Affectee && EstMonVerificateur)
+@* Avance déjà payée : le data manager la saisit AVANT de valider la facture (elle est retirée du solde à payer) *@
+@if (Session.APermission(CatalogueDroits.Achat.SaisirAvance) && ReglesFactures.RaisonRefusAvance(f, 0) is null)
+{
+    <div class="glass-panel mb-md">
+        <h4>Avance déjà payée</h4>
+        <div class="d-flex gap-md flex-wrap align-end">
+            <span>Avance enregistrée : <strong>@AffichageFactures.Montant(f.AvancePayee)</strong></span>
+            <div style="max-width:220px"><FassInputNumber TValue="decimal" Label="Nouvelle avance" Min="0" Step="0.01" @bind-Value="_avance" /></div>
+            <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Edit" IconSize="16" Disabled="_occupe"
+                        OnClick="EnregistrerAvanceAsync">Enregistrer l'avance</FassButton>
+        </div>
+        <p class="text-muted mt-sm mb-0">Solde à payer = total validé + fonds d'équité − avance. L'avance ne se modifie plus une fois la facture validée.</p>
+    </div>
+}
+
+@* Affectation (chef de cellule) : la liste des vérificateurs vient du serveur (en ligne), l'affectation part par la synchro *@
+@if (Session.APermission(CatalogueDroits.Achat.AffecterFacture) && ReglesFactures.RaisonRefusAffectation(f) is null)
+{
+    <div class="glass-panel mb-md">
+        <h4>@(f.IdVerificateur is null ? "Affecter la facture à un vérificateur" : "Réaffecter la facture")</h4>
+        @if (_verificateurs is null)
+        {
+            <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Assignment" IconSize="16"
+                        Disabled="_occupe" Loading="_chargementVerificateurs" OnClick="ChargerVerificateursAsync">Choisir un vérificateur</FassButton>
+            @if (_erreurVerificateurs is not null)
+            {
+                <p class="text-muted mt-sm mb-0">@_erreurVerificateurs</p>
+            }
+        }
+        else if (_verificateurs.Count == 0)
+        {
+            <p class="text-muted mb-0">Aucun vérificateur : donnez la permission « décider un dossier » à un rôle, puis ce rôle à des comptes.</p>
+        }
+        else
+        {
+            <div class="d-flex gap-sm flex-wrap align-end">
+                <FassInputSelect TValue="Guid?" HelpText="Compte qui vérifiera cette facture." Label="Vérificateur" Placeholder="Choisir..." @bind-Value="_idVerificateur">
+                    @foreach (var v in _verificateurs)
+                    {
+                        <FassSelectOption Value="@((Guid?)v.Id)">@v.NomComplet</FassSelectOption>
+                    }
+                </FassInputSelect>
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Assignment" IconSize="16"
+                            Disabled="@(_occupe || _idVerificateur is null)" OnClick="AffecterAsync">Affecter</FassButton>
+            </div>
+        }
+    </div>
+}
+
+@* Changement d'état : seulement les passages permis par le cycle ET par vos droits *@
+@if (EtatsPossibles(f).Count > 0 || PeutOuvrir(f))
+{
+    <div class="glass-panel mb-md">
+        <h4>Faire avancer la facture</h4>
+        <div class="d-flex gap-sm flex-wrap align-center">
+            @if (PeutOuvrir(f))
+            {
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.LockOpen" IconSize="16" Disabled="_occupe"
+                            OnClick="OuvrirAsync">Ouvrir la facture</FassButton>
+            }
+            @foreach (var etat in EtatsPossibles(f))
+            {
+                <FassButton Variant="@(etat == EtatFacture.Validee ? ButtonVariant.Success : ButtonVariant.Primary)" Size="ButtonSize.Small" Disabled="_occupe"
+                            Appearance="@(etat < f.Etat ? ButtonAppearance.Outline : ButtonAppearance.Filled)"
+                            OnClick="() => ChangerEtatAsync(etat)">@AffichageFactures.LibelleAction(f.Etat, etat)</FassButton>
+            }
+        </div>
+        @if (f.Etat == EtatFacture.Ouverte && f.Dossiers.Count(d => d.Etat == EtatDossier.Declare) is > 0 and var restants)
+        {
+            <p class="text-muted mt-sm mb-0">Il reste @restants dossier(s) à examiner avant de marquer la facture vérifiée.</p>
+        }
+    </div>
+}
+
+@* Paiement (Lite, décision du 15/12/2026) : une facture validée passe « Payée » quand on saisit son paiement *@
+@if (f.Etat == EtatFacture.Validee && Session.APermission(CatalogueDroits.Achat.PayerFacture))
+{
+    <div class="glass-panel mb-md">
+        <h4>Saisir le paiement</h4>
+        <div class="d-flex gap-md flex-wrap align-end">
+            <div style="max-width:220px"><FassInputNumber TValue="decimal" Label="Montant payé" Min="0" Step="0.01" @bind-Value="_montantPaye" /></div>
+            <div style="max-width:200px"><FassInputDate Label="Date du paiement" @bind-Value="_datePaiement" Clearable="false" /></div>
+            <FassInputText Label="Référence" placeholder="N° de virement, de chèque..." @bind-Value="_referencePaiement" />
+            <FassButton Size="ButtonSize.Small" Variant="ButtonVariant.Success" Icon="@Icons.Material.Filled.Paid" IconSize="16" Disabled="_occupe"
+                        OnClick="PayerAsync">Enregistrer le paiement</FassButton>
+        </div>
+        <p class="text-muted mt-sm mb-0">Le montant proposé est le solde à payer ; il ne peut pas le dépasser.</p>
+    </div>
+}
+
+@* Les 5 PDF : fabriqués sur ce poste, même hors ligne *@
+<div class="glass-panel mb-md">
+    <h4>Documents PDF</h4>
+    @if (f.Etat < EtatFacture.Verifiee)
     {
-        <button @onclick="OuvrirAsync">Ouvrir la facture</button>
+        <p class="text-muted mb-0">Les PDF seront disponibles quand la facture sera vérifiée.</p>
     }
-    @if (_facture.Etat == EtatFacture.Ouverte && EstMonVerificateur)
+    else
     {
-        <button @onclick="PasserVerifieeAsync">Passer « Vérifiée »</button>
-    }
-    @if (_facture.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Achat.ValiderFacture))
-    {
-        <button @onclick="ValiderAsync">Valider</button>
-    }
-    @if (_facture.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Achat.RenvoyerVerification))
-    {
-        <button class="secondaire" @onclick="RenvoyerAsync">Renvoyer en vérification</button>
-    }
-    @if (_facture.Etat == EtatFacture.Validee && Session.APermission(CatalogueDroits.Achat.AnnulerValidation))
-    {
-        <button class="secondaire" @onclick="AnnulerValidationAsync">Annuler la validation</button>
+        <div class="d-flex gap-sm flex-wrap">
+            @foreach (var type in Enum.GetValues<DocumentFacture>())
+            {
+                <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.PictureAsPdf" IconSize="16"
+                            Disabled="@(_occupe || SyntheseFactures.RaisonRefus(type, f.Etat) is not null)"
+                            Tooltip="@SyntheseFactures.RaisonRefus(type, f.Etat)"
+                            OnClick="() => PdfAsync(type)">@SyntheseFactures.Titre(type)</FassButton>
+            }
+        </div>
+        <p class="text-muted mt-sm mb-0">Les fichiers sont rangés dans « Documents\EUPFASS Lite ».</p>
     }
 </div>
 
-@if (_facture.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Achat.SaisirAvance))
-{
-    <div class="formulaire">
-        <label>Avance déjà payée <input type="number" step="0.01" min="0" @bind="_avance" /></label>
-        <div class="actions"><button @onclick="EnregistrerAvanceAsync">Enregistrer l'avance</button></div>
+<div class="glass-panel mb-md">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-sm">
+        <h4 class="mb-0">Dossiers (@(DossiersFiltres.Count == f.Dossiers.Count ? f.Dossiers.Count.ToString() : $"{DossiersFiltres.Count} sur {f.Dossiers.Count}"))</h4>
     </div>
-}
+    @* Filtres de la liste : état du dossier + recherche ; l'ordre (n° de dossier) ne change pas *@
+    <div class="d-flex gap-md flex-wrap align-center mb-sm">
+        <FassInputSelect TValue="string" Label="État du dossier" style="max-width:220px" @bind-Value="_filtreEtat">
+            <FassSelectOption Value="@("")">Tous les états</FassSelectOption>
+            @foreach (var etatDossier in Enum.GetValues<EtatDossier>())
+            {
+                <FassSelectOption Value="@etatDossier.ToString()">@AffichageFactures.LibelleDossier(etatDossier)</FassSelectOption>
+            }
+        </FassInputSelect>
+        <FassInputText Label="Recherche" PrefixIcon="@Icons.Material.Filled.Search" Clearable="true" Immediate
+                       placeholder="N° de dossier, service, provenance" @bind-Value="_filtreTexte" />
+        @if (DossiersFiltres.Count != f.Dossiers.Count)
+        {
+            <FassButton Size="ButtonSize.Small" Appearance="ButtonAppearance.Text" Icon="@Icons.Material.Filled.FilterAltOff" IconSize="16"
+                        OnClick="() => { _filtreEtat = string.Empty; _filtreTexte = null; }">Effacer les filtres</FassButton>
+        }
+    </div>
+    @if (f.Dossiers.Count > 0 && DossiersFiltres.Count == 0)
+    {
+        <p class="text-muted mb-0">Aucun dossier ne correspond aux filtres.</p>
+    }
+    <FassListePaginee Items="DossiersFiltres" Context="dossiersPage">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead>
+                    <tr>
+                        <th>N° dossier</th><th>Service</th><th>Admission</th><th>Sortie</th><th>TM payé</th><th>TP</th><th>Incap./Urg.</th><th>État</th><th></th>
+                        @if (PeutDecider)
+                        {
+                            <th>Décision</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in dossiersPage)
+                    {
+                        var episodes = ReglesFactures.NombreEpisodes(d.DateEntree, d.DateSortie);
+                        <tr>
+                            <td>@d.NumDossier</td>
+                            <td>@d.Service</td>
+                            <td>@d.DateEntree.ToString("dd/MM/yyyy")</td>
+                            <td>@d.DateSortie.ToString("dd/MM/yyyy")</td>
+                            <td>@AffichageFactures.Montant(d.TmPaye)</td>
+                            <td>
+                                @AffichageFactures.Montant(ReglesFactures.TpCompte(d))
+                                @if (episodes > 1)
+                                {
+                                    <br /><small class="text-muted" title="Un épisode maladie dure 21 jours">@AffichageFactures.Episodes(episodes)</small>
+                                }
+                            </td>
+                            <td>@(d.Indigence ? "I" : "")@(d.Urgence ? " U" : "")</td>
+                            <td>
+                                <span class="badge @AffichageFactures.BadgeDossier(d.Etat)" title="@d.Motif">@AffichageFactures.LibelleDossier(d.Etat)</span>
+                                @if (!string.IsNullOrEmpty(d.Motif))
+                                {
+                                    <br /><small class="text-muted">@d.Motif</small>
+                                }
+                            </td>
+                            <td>
+                                @if (AffichageFactures.BadgeEnvoi(_detail.EnvoisDossiers.GetValueOrDefault(d.Id)) is var (classeD, libelleD))
+                                {
+                                    <span class="badge @classeD" title="@_detail.EnvoisDossiers.GetValueOrDefault(d.Id)?.Refus">@libelleD</span>
+                                }
+                            </td>
+                            @if (PeutDecider)
+                            {
+                                <td style="white-space:nowrap">
+                                    @* Le vérificateur ne change plus un dossier validé ou écarté ; le data manager, si *@
+                                    @if (DossierModifiable(d))
+                                    {
+                                        <div class="d-flex gap-xs">
+                                            @if (d.Etat != EtatDossier.Valide)
+                                            {
+                                                <FassButton Variant="ButtonVariant.Success" Size="ButtonSize.Small" Disabled="_occupe" Tooltip="Valider"
+                                                            OnClick="() => DeciderAsync(d, DecisionDossier.Valider)" Icon="@Icons.Material.Filled.CheckCircle" IconSize="16" />
+                                            }
+                                            @if (d.Etat != EtatDossier.Ecarte)
+                                            {
+                                                <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Disabled="_occupe" Tooltip="Écarter (motif obligatoire)"
+                                                            OnClick="() => OuvrirEcart(d.Id)" Icon="@Icons.Material.Filled.Cancel" IconSize="16" />
+                                            }
+                                            @if (d.Etat != EtatDossier.Ajourne)
+                                            {
+                                                <FassButton Variant="ButtonVariant.Warning" Size="ButtonSize.Small" Disabled="_occupe" Tooltip="Ajourner"
+                                                            OnClick="() => DeciderAsync(d, DecisionDossier.Ajourner)" Icon="@Icons.Material.Filled.Schedule" IconSize="16" />
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                        @* Écarter : on demande le motif juste sous la ligne du dossier *@
+                        @if (_ecartDossier == d.Id)
+                        {
+                            <tr>
+                                <td colspan="10">
+                                    <div class="d-flex gap-sm align-center flex-wrap">
+                                        <FassInputText style="max-width:420px" placeholder="@($"Motif pour écarter le dossier {d.NumDossier} (obligatoire)")" @bind-Value="_motifEcart" />
+                                        <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Disabled="_occupe"
+                                                    OnClick="() => DeciderAsync(d, DecisionDossier.Ecarter)">Écarter</FassButton>
+                                        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Disabled="_occupe"
+                                                    OnClick="() => _ecartDossier = null">Annuler</FassButton>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+</div>
 
-@if (_facture.Etat == EtatFacture.Validee && Session.APermission(CatalogueDroits.Achat.PayerFacture))
-{
-    <div class="formulaire">
-        <strong>Saisir le paiement</strong>
-        <label>Montant payé <input type="number" step="0.01" min="0" @bind="_montantPaye" /></label>
-        <label>Date du paiement <input type="date" @bind="_datePaiement" /></label>
-        <label>Référence (n° de virement, de chèque...) <input @bind="_referencePaiement" /></label>
-        <div class="actions">
-            <button @onclick="PayerAsync">Enregistrer le paiement</button>
+<div class="grid grid-2 gap-md">
+    <div class="glass-panel">
+        <h4>Parcours de la facture</h4>
+        <div class="activity-list">
+            @foreach (var (etape, date, faite) in Parcours(f))
+            {
+                <div class="activity-item">
+                    <div class="activity-content">
+                        <p class="activity-title"><span class="badge @(faite ? "badge-success" : "badge-secondary")">@etape</span></p>
+                        <span class="activity-time text-muted">@(date ?? (faite ? "fait" : "à venir"))</span>
+                    </div>
+                </div>
+            }
         </div>
     </div>
-}
-
-@* ---- Les documents PDF (une fois la facture vérifiée) ---- *@
-@if (_facture.Etat >= EtatFacture.Verifiee)
-{
-    <h2>Documents</h2>
-    <div class="actions">
-        @foreach (var type in Enum.GetValues<DocumentFacture>())
+    <div class="glass-panel">
+        <h4>Envois en attente</h4>
+        @if (_detail.EnAttente.Count == 0)
         {
-            <button class="secondaire" disabled="@(SyntheseFactures.RaisonRefus(type, _facture.Etat) is not null)"
-                    @onclick="() => PdfAsync(type)">@SyntheseFactures.Titre(type)</button>
+            <p class="text-muted mb-0">Rien en attente pour cette facture.</p>
+        }
+        else
+        {
+            <div class="activity-list">
+                @foreach (var o in _detail.EnAttente)
+                {
+                    <div class="activity-item">
+                        <div class="activity-content">
+                            <p class="activity-title">
+                                @LibelleOperation(o.TypeOperation)
+                                @if (o.Refus is not null)
+                                {
+                                    <span class="badge badge-danger">refusé</span>
+                                }
+                            </p>
+                            @if (o.Refus is not null)
+                            {
+                                <p class="mb-0">@o.Refus</p>
+                            }
+                            <span class="activity-time text-muted">@o.CreeLe.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                    </div>
+                }
+            </div>
+            <p class="text-muted mt-sm mb-0">Ces changements partiront au serveur à la prochaine synchronisation.</p>
         }
     </div>
-}
-
-@* ---- Les dossiers ---- *@
-<h2>Dossiers (@_facture.Dossiers.Count)</h2>
-<table>
-    <thead>
-        <tr><th>N°</th><th>Service</th><th>Entrée</th><th>Sortie</th><th>Épisodes</th><th>TP compté</th><th>Particularités</th><th>État</th><th>Motif</th><th></th></tr>
-    </thead>
-    <tbody>
-        @foreach (var d in _facture.Dossiers)
-        {
-            <tr>
-                <td>@d.NumDossier</td>
-                <td>@d.Service</td>
-                <td>@d.DateEntree.ToString("dd/MM/yyyy")</td>
-                <td>@d.DateSortie.ToString("dd/MM/yyyy")</td>
-                <td>@ReglesFactures.NombreEpisodes(d.DateEntree, d.DateSortie)</td>
-                <td>@ReglesFactures.TpCompte(d).ToString("N2")</td>
-                <td>@Particularites(d)</td>
-                <td><span class="badge @Couleur(d.Etat)">@ReglesFactures.Libelle(d.Etat)</span></td>
-                <td>@d.Motif</td>
-                <td class="actions">
-                    @if (PeutDecider)
-                    {
-                        <button @onclick="() => DeciderAsync(d, DecisionDossier.Valider, null)">Valider</button>
-                        <button class="secondaire" @onclick="() => _motifPour = (d.Id, DecisionDossier.Ajourner)">Ajourner</button>
-                        <button class="secondaire" @onclick="() => _motifPour = (d.Id, DecisionDossier.Ecarter)">Écarter</button>
-                    }
-                </td>
-            </tr>
-            @if (_motifPour?.IdDossier == d.Id)
-            {
-                @* Petite ligne de saisie du motif, sous le dossier concerné *@
-                <tr>
-                    <td colspan="10">
-                        <div class="actions">
-                            <input placeholder="Motif @(_motifPour.Value.Decision == DecisionDossier.Ecarter ? "(obligatoire)" : "(facultatif)")" @bind="_motif" style="flex: 1" />
-                            <button @onclick="() => DeciderAsync(d, _motifPour.Value.Decision, _motif)">Confirmer</button>
-                            <button class="secondaire" @onclick="() => { _motifPour = null; _motif = null; }">Annuler</button>
-                        </div>
-                    </td>
-                </tr>
-            }
-        }
-    </tbody>
-</table>
+</div>
 
 @code {
     /// <summary>L'identifiant lu dans l'adresse (« {Id:guid} »).</summary>
     [Parameter] public Guid Id { get; set; }
 
-    private Facture? _facture;
-    private MontantsFacture? _montants;
-    private string? _structure;
+    private FicheFacture? _detail;
     private bool _charge;
-    private string? _message;
-    private bool _succes;
+    private bool _occupe;
 
-    private (Guid IdDossier, DecisionDossier Decision)? _motifPour;
-    private string? _motif;
     private decimal _avance;
     private decimal _montantPaye;
-    private DateOnly? _datePaiement = DateOnly.FromDateTime(DateTime.Today);
+    private DateTime _datePaiement = DateTime.Today;
     private string? _referencePaiement;
 
-    private bool EstMonVerificateur => _facture?.IdVerificateur == Session.Utilisateur?.Id;
+    private List<VerificateurResume>? _verificateurs;
+    private string? _erreurVerificateurs;
+    private bool _chargementVerificateurs;
+    private Guid? _idVerificateur;
+
+    private string _filtreEtat = string.Empty;
+    private string? _filtreTexte;
+    private Guid? _ecartDossier;
+    private string? _motifEcart;
+
+    /// <summary>Retour vers la liste : côté validation si la facture y est déjà.</summary>
+    private string Retour => _detail?.Facture.Etat >= EtatFacture.Verifiee ? "prestations/validation" : "prestations/verification";
+
+    private bool EstMonVerificateur => _detail?.Facture.IdVerificateur == Session.Utilisateur?.Id;
 
     /// <summary>Les boutons de décision : le vérificateur sur sa facture ouverte, le data manager sur une facture vérifiée.</summary>
     private bool PeutDecider =>
-        (_facture?.Etat == EtatFacture.Ouverte && EstMonVerificateur && Session.APermission(CatalogueDroits.Achat.DeciderDossier))
-        || (_facture?.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Achat.ModifierFactureVerifiee));
+        (_detail?.Facture.Etat == EtatFacture.Ouverte && EstMonVerificateur && Session.APermission(CatalogueDroits.Achat.DeciderDossier))
+        || (_detail?.Facture.Etat == EtatFacture.Verifiee && Session.APermission(CatalogueDroits.Achat.ModifierFactureVerifiee));
+
+    private bool DossierModifiable(Dossier d) =>
+        _detail!.Facture.Etat == EtatFacture.Verifiee || d.Etat is EtatDossier.Declare or EtatDossier.Ajourne;
+
+    private bool PeutOuvrir(Facture f) => f.Etat == EtatFacture.Affectee && EstMonVerificateur;
+
+    /// <summary>Les passages possibles depuis l'état actuel, pour lesquels l'utilisateur a la permission.</summary>
+    private List<EtatFacture> EtatsPossibles(Facture f) =>
+        Enum.GetValues<EtatFacture>()
+            .Where(vers => ReglesFactures.PermissionTransition(f.Etat, vers) is string permission && Session.APermission(permission))
+            .Where(vers => !(f.Etat == EtatFacture.Ouverte && vers == EtatFacture.Verifiee && !EstMonVerificateur))
+            .ToList();
+
+    /// <summary>Pourquoi les dossiers sont en lecture seule (comme le bandeau de la Suite).</summary>
+    private string? MessageLectureSeule(Facture f) => f.Etat switch
+    {
+        EtatFacture.Normal or EtatFacture.Affectee => "La facture n'a pas encore été ouverte par son vérificateur : ses dossiers sont en lecture seule.",
+        EtatFacture.Ouverte when !EstMonVerificateur => "Cette facture est confiée à un autre vérificateur : lecture seule.",
+        EtatFacture.Verifiee => "La facture est vérifiée : seul le data manager peut encore la modifier.",
+        EtatFacture.Validee or EtatFacture.Payee => "La facture est validée : elle n'est plus modifiable.",
+        _ => null,
+    };
+
+    private List<Dossier> DossiersFiltres =>
+        _detail?.Facture.Dossiers
+            .Where(d => string.IsNullOrEmpty(_filtreEtat) || d.Etat.ToString() == _filtreEtat)
+            .Where(d => string.IsNullOrWhiteSpace(_filtreTexte)
+                        || d.NumDossier.Contains(_filtreTexte, StringComparison.OrdinalIgnoreCase)
+                        || d.Service.Contains(_filtreTexte, StringComparison.OrdinalIgnoreCase)
+                        || (d.Provenance?.Contains(_filtreTexte, StringComparison.OrdinalIgnoreCase) ?? false))
+            .ToList() ?? [];
 
     protected override Task OnParametersSetAsync() => ChargerAsync();
 
     private async Task ChargerAsync()
     {
-        _facture = await Factures.FactureAsync(Id);
+        _detail = await Factures.DetailAsync(Id);
         _charge = true;
-        if (_facture is null) return;
-
-        _montants = await Factures.MontantsAsync(_facture);
-        _structure = (await Factures.NomsStructuresAsync()).GetValueOrDefault(_facture.IdStructure);
-        _avance = _facture.AvancePayee;
-        if (_montantPaye == 0) _montantPaye = _montants.Solde; // proposé par défaut : tout le solde
+        if (_detail is null) return;
+        _avance = _detail.Facture.AvancePayee;
+        if (_montantPaye == 0) _montantPaye = _detail.Montants.Solde; // proposé par défaut : tout le solde
     }
 
-    // Une méthode par bouton : chacune appelle le service puis affiche le message de réussite
-    private Task OuvrirAsync() => FaireAsync(Factures.OuvrirAsync(Id), "Facture ouverte.");
-    private Task PasserVerifieeAsync() => ChangerEtatAsync(EtatFacture.Verifiee, "Facture vérifiée : elle passe au data manager.");
-    private Task ValiderAsync() => ChangerEtatAsync(EtatFacture.Validee, "Facture validée : les montants sont figés.");
-    private Task RenvoyerAsync() => ChangerEtatAsync(EtatFacture.Ouverte, "Facture renvoyée à son vérificateur.");
-    private Task AnnulerValidationAsync() => ChangerEtatAsync(EtatFacture.Verifiee, "Validation annulée.");
-    private Task EnregistrerAvanceAsync() => FaireAsync(Factures.SaisirAvanceAsync(Id, _avance), "Avance enregistrée.");
-    private Task PayerAsync() => FaireAsync(Factures.PayerAsync(Id, _montantPaye, _datePaiement, _referencePaiement), "Paiement enregistré : facture payée.");
+    private async Task ChargerVerificateursAsync()
+    {
+        _chargementVerificateurs = true;
+        var liste = await Serveur.ListerVerificateursAsync();
+        _chargementVerificateurs = false;
+        if (liste.Valeur is null)
+        {
+            _erreurVerificateurs = liste.Erreur ?? "La liste des vérificateurs demande une connexion au serveur.";
+            return;
+        }
+        _verificateurs = liste.Valeur;
+        _idVerificateur = _detail?.Facture.IdVerificateur;
+    }
 
-    /// <summary>Fabrique le PDF et l'enregistre dans « Documents\EUPFASS Lite » ; affiche son chemin.</summary>
+    private Task AffecterAsync()
+    {
+        var verificateur = _verificateurs?.FirstOrDefault(v => v.Id == _idVerificateur);
+        return verificateur is null
+            ? Task.CompletedTask
+            : FaireAsync(Factures.AffecterAsync(Id, verificateur), $"Facture confiée à {verificateur.NomComplet}.");
+    }
+
+    private Task OuvrirAsync() => FaireAsync(Factures.OuvrirAsync(Id), "Facture ouverte : vous pouvez décider ses dossiers.");
+
+    private Task ChangerEtatAsync(EtatFacture vers) =>
+        FaireAsync(Factures.ChangerEtatAsync(Id, vers), $"Facture « {ReglesFactures.Libelle(vers)} ».");
+
+    private Task EnregistrerAvanceAsync() => FaireAsync(Factures.SaisirAvanceAsync(Id, _avance), "Avance enregistrée.");
+
+    private Task PayerAsync() =>
+        FaireAsync(Factures.PayerAsync(Id, _montantPaye, DateOnly.FromDateTime(_datePaiement), _referencePaiement), "Paiement enregistré : facture payée.");
+
+    private void OuvrirEcart(Guid idDossier) => (_ecartDossier, _motifEcart) = (idDossier, null);
+
+    private async Task DeciderAsync(Dossier d, DecisionDossier decision)
+    {
+        var motif = decision == DecisionDossier.Ecarter ? _motifEcart : null;
+        var reussi = await FaireAsync(Factures.DeciderDossierAsync(d.Id, decision, motif),
+            $"Dossier {d.NumDossier} : {AffichageFactures.LibelleDossier(ReglesFactures.EtatApres(decision)).ToLowerInvariant()}.");
+        if (reussi) (_ecartDossier, _motifEcart) = (null, null);
+    }
+
+    /// <summary>Fabrique le PDF et l'enregistre dans « Documents\EUPFASS Lite ».</summary>
     private async Task PdfAsync(DocumentFacture type)
     {
+        _occupe = true;
         var (chemin, refus) = await Documents.PdfAsync(Id, type);
-        (_message, _succes) = (refus ?? $"PDF enregistré : {chemin}", refus is null);
+        _occupe = false;
+        if (refus is not null) Toasts.ShowWarning(refus, SyntheseFactures.Titre(type));
+        else Toasts.ShowSuccess($"PDF enregistré : {chemin}", SyntheseFactures.Titre(type));
     }
 
-    private Task ChangerEtatAsync(EtatFacture vers, string reussite) => FaireAsync(Factures.ChangerEtatAsync(Id, vers), reussite);
-
-    private async Task DeciderAsync(Dossier d, DecisionDossier decision, string? motif)
+    /// <summary>Attend l'action du service, affiche le refus ou la réussite (toast), puis relit la facture.</summary>
+    private async Task<bool> FaireAsync(Task<string?> action, string reussite)
     {
-        await FaireAsync(Factures.DeciderDossierAsync(d.Id, decision, motif), $"Dossier {d.NumDossier} : {ReglesFactures.Libelle(ReglesFactures.EtatApres(decision)).ToLowerInvariant()}.");
-        if (_succes) (_motifPour, _motif) = (null, null);
+        _occupe = true;
+        try
+        {
+            var refus = await action;
+            if (refus is not null)
+            {
+                Toasts.ShowWarning(refus, "Facture");
+                return false;
+            }
+            Toasts.ShowSuccess(reussite + " Envoi au serveur à la prochaine synchronisation.", "Facture");
+            await ChargerAsync();
+            return true;
+        }
+        finally
+        {
+            _occupe = false;
+        }
     }
 
-    /// <summary>Attend l'action du service, affiche le refus ou la réussite, puis relit la facture.</summary>
-    private async Task FaireAsync(Task<string?> action, string reussite)
+    /// <summary>Les étapes du cycle (étape 1 « bureau » + paiement), avec leur date quand elle est connue.</summary>
+    private static IEnumerable<(string Etape, string? Date, bool Faite)> Parcours(Facture f)
     {
-        var refus = await action;
-        (_message, _succes) = (refus ?? reussite + " Envoi au serveur à la prochaine synchronisation.", refus is null);
-        await ChargerAsync();
+        yield return ("Déclarée", AffichageFactures.Date(f.DateDeclaration), true);
+        yield return ("Affectée" + (f.NomVerificateur is null ? "" : $" à {f.NomVerificateur}"), null, f.IdVerificateur is not null);
+        yield return ("Ouverte", null, f.Etat >= EtatFacture.Ouverte);
+        yield return ("Vérifiée", f.DateVerification is null ? null : AffichageFactures.Date(f.DateVerification), f.Etat >= EtatFacture.Verifiee);
+        yield return ("Validée", f.DateValidation is null ? null : AffichageFactures.Date(f.DateValidation), f.Etat >= EtatFacture.Validee);
+        yield return ("Payée", f.DatePaiement?.ToString("dd/MM/yyyy"), f.Etat == EtatFacture.Payee);
     }
 
-    private static string Particularites(Dossier d) => string.Join(", ", new[]
+    private static string LibelleOperation(string type) => type switch
     {
-        d.Urgence ? "urgence" : null, d.Reference ? "référé" : null, d.Indigence ? "indigent" : null,
-    }.Where(x => x is not null));
-
-    private static string Couleur(EtatDossier etat) => etat switch
-    {
-        EtatDossier.Valide => "vert",
-        EtatDossier.Ecarte => "rouge",
-        _ => "",
+        OperationsFactures.ImporterFacture => "Import de la facture",
+        OperationsFactures.AffecterFacture => "Affectation à un vérificateur",
+        OperationsFactures.OuvrirFacture => "Ouverture de la facture",
+        OperationsFactures.DeciderDossier => "Décision sur un dossier",
+        OperationsFactures.ChangerEtatFacture => "Changement d'état",
+        OperationsFactures.SaisirAvance => "Saisie de l'avance",
+        OperationsFactures.PayerFacture => "Saisie du paiement",
+        _ => type,
     };
 }
