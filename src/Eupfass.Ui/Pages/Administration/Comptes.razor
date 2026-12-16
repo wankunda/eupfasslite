@@ -1,4 +1,5 @@
 @page "/administration/comptes"
+@using Eupfass.Domaine.Connexion
 @inject ClientAdministration Api
 @inject DialogService Dialogue
 @inject ToastService Toasts
@@ -34,7 +35,49 @@
                       Ton="TonCarte.Danger" Pourcentage="@Part(NombreDesactives)" Actif="@(_onglet == Onglet.Desactives)" OnClick="() => _onglet = Onglet.Desactives" />
     <FassCarteChiffre Valeur="@_comptes.Count(c => c.EstBloque).ToString()" Libelle="Bloqués (trop d'essais)" Icone="@Icons.Material.Filled.Lock"
                       Ton="TonCarte.Alerte" />
+    <FassCarteChiffre Valeur="@_demandes.Count.ToString()" Libelle="Mots de passe oubliés à traiter" Icone="@Icons.Material.Filled.LockReset"
+                      Ton="TonCarte.Alerte" />
 </div>
+
+@* Demandes « Mot de passe oublié ? », comme la Suite : donner un mot de passe provisoire, ou écarter la demande *@
+@if (_demandes.Count > 0)
+{
+    <div class="glass-panel mb-md">
+        <h3 class="d-flex align-center gap-sm">
+            Mots de passe oubliés <span class="badge badge-warning">@_demandes.Count</span>
+        </h3>
+        <p class="text-muted">Ces personnes ont cliqué sur « Mot de passe oublié ? ». Vérifiez que c'est bien elles (téléphone, en personne)
+            avant de leur remettre un mot de passe provisoire.</p>
+        <div class="d-flex flex-column gap-sm">
+            @foreach (var d in _demandes)
+            {
+                <div class="glass-card d-flex align-center gap-md flex-wrap">
+                    <div>
+                        <p class="fw-bold" style="margin:0">@(string.IsNullOrWhiteSpace(d.NomComplet) ? d.NomUtilisateur : d.NomComplet)</p>
+                        <small class="text-muted">
+                            @d.NomUtilisateur · @d.DateDemande.ToLocalTime().ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrWhiteSpace(d.NomPoste) ? "" : $" · poste {d.NomPoste}")
+                        </small>
+                    </div>
+                    <div class="action-buttons" style="margin-left:auto">
+                        @if (_aEcarter == d.Id)
+                        {
+                            <span class="text-warning">Écarter la demande (le mot de passe ne change pas) ?</span>
+                            <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => EcarterAsync(d)">Confirmer</FassButton>
+                            <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => _aEcarter = null">Annuler</FassButton>
+                        }
+                        else
+                        {
+                            <FassButton Variant="ButtonVariant.Primary" Size="ButtonSize.Small" Disabled="_occupe" Icon="@Icons.Material.Filled.LockReset" IconSize="16"
+                                        OnClick="() => Traiter(d)">Donner un mot de passe provisoire</FassButton>
+                            <FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Disabled="_occupe"
+                                        OnClick="() => _aEcarter = d.Id">Écarter</FassButton>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
 
 <FassOnglets>
     <FassOnglet Actif="@(_onglet == Onglet.Tous)" Compteur="@_comptes.Count" OnClick="() => _onglet = Onglet.Tous">Tous</FassOnglet>
@@ -157,13 +200,45 @@ else
         return string.Concat(mots.Take(2).Select(m => char.ToUpperInvariant(m[0])));
     }
 
+    private List<DemandeReinitialisationResume> _demandes = [];
+    private Guid? _aEcarter;
+    private bool _occupe;
+
     protected override Task OnInitializedAsync() => ChargerAsync();
+
+    // « Donner un mot de passe provisoire » : la même fenêtre que le bouton « Mot de passe » du compte.
+    // Une fois le mot de passe enregistré, le serveur marque la demande comme traitée.
+    private void Traiter(DemandeReinitialisationResume d)
+    {
+        var compte = _comptes.FirstOrDefault(c => c.Id == d.IdUtilisateur);
+        if (compte is null)
+        {
+            Toasts.ShowWarning("Compte introuvable : actualisez la liste.", "Mot de passe oublié");
+            return;
+        }
+        ChangerMotDePasse(compte);
+    }
+
+    private async Task EcarterAsync(DemandeReinitialisationResume d)
+    {
+        _occupe = true;
+        var resultat = await Api.EcarterDemandeMotDePasseAsync(d.Id);
+        _occupe = false;
+        _aEcarter = null;
+        if (resultat.Erreur is not null)
+            Toasts.ShowWarning(resultat.Erreur, "Mot de passe oublié");
+        else
+            Toasts.ShowSuccess("Demande écartée.", "Mot de passe oublié");
+        await ChargerAsync();
+    }
 
     private async Task ChargerAsync()
     {
         _chargement = true;
         var comptes = await Api.ListerComptesAsync();
         var roles = await Api.ListerRolesAsync();
+        var demandes = await Api.DemandesMotDePasseAsync();
+        _demandes = demandes.Valeur ?? [];
         _comptes = [.. (comptes.Valeur ?? []).OrderBy(c => c.NomComplet)];
         _roles = roles.Valeur ?? [];
         _erreur = comptes.Erreur;

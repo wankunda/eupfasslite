@@ -27,6 +27,12 @@ public class ClientAdministration(HttpClient http, FournisseurBadge badge)
     public Task<ResultatApi<bool>> ChangerMotDePasseAsync(Guid id, string nouveau) =>
         EcrireAsync(HttpMethod.Put, $"api/admin/comptes/{id}/mot-de-passe", new DemandeMotDePasse(nouveau));
 
+    /// <summary>Demandes « Mot de passe oublié » en attente, et leur refus (« Écarter »).</summary>
+    public Task<ResultatApi<List<Domaine.Connexion.DemandeReinitialisationResume>>> DemandesMotDePasseAsync() =>
+        LireAsync<List<Domaine.Connexion.DemandeReinitialisationResume>>("api/admin/demandes-mot-de-passe");
+    public Task<ResultatApi<bool>> EcarterDemandeMotDePasseAsync(Guid id) =>
+        EcrireAsync<object?>(HttpMethod.Post, $"api/admin/demandes-mot-de-passe/{id}/refuser", null);
+
     public Task<ResultatApi<List<RoleResume>>> ListerRolesAsync() => LireAsync<List<RoleResume>>("api/admin/roles");
     public Task<ResultatApi<bool>> CreerRoleAsync(DemandeRole d) => EcrireAsync(HttpMethod.Post, "api/admin/roles", d);
     public Task<ResultatApi<bool>> ModifierRoleAsync(Guid id, DemandeRole d) => EcrireAsync(HttpMethod.Put, $"api/admin/roles/{id}", d);

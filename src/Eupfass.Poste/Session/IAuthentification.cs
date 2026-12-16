@@ -27,6 +27,12 @@ public interface IAuthentification
 
     /// <summary>Déconnexion volontaire : « Se souvenir de moi » est oublié (comme dans la Suite).</summary>
     void Deconnecter();
+
+    /// <summary>
+    /// « Mot de passe oublié ? » : prévient les administrateurs (demande en ligne).
+    /// </summary>
+    /// <returns>Envoyee : le serveur a répondu (son message est à afficher tel quel) ; sinon le message d'erreur.</returns>
+    Task<(bool Envoyee, string Message)> DemanderMotDePasseOublieAsync(string identifiant, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -39,6 +45,9 @@ public sealed class AuthentificationDeveloppement : IAuthentification
     public Task<UtilisateurConnecte?> RestaurerAsync(CancellationToken ct = default) => Task.FromResult<UtilisateurConnecte?>(null);
 
     public void Deconnecter() { }
+
+    public Task<(bool Envoyee, string Message)> DemanderMotDePasseOublieAsync(string identifiant, CancellationToken ct = default) =>
+        Task.FromResult((false, "Pas de serveur en mode développement."));
 
     public Task<ResultatConnexion> ConnecterAsync(string identifiant, string motDePasse, bool seSouvenir = false, CancellationToken ct = default) =>
         Task.FromResult(identifiant == "dev"

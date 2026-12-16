@@ -30,6 +30,31 @@ public sealed record ReponseConnexion(
 /// <summary>L'utilisateur connecté change son propre mot de passe (obligatoire après un mot de passe provisoire).</summary>
 public sealed record DemandeChangementMotDePasse(string Ancien, string Nouveau);
 
+/// <summary>« Mot de passe oublié ? » envoyé par l'écran de connexion, sans être connecté.</summary>
+public sealed record DemandeMotDePasseOublie(string Identifiant, Guid IdPoste, string? NomPoste);
+
+/// <summary>Une demande en attente, affichée aux administrateurs (notification et Administration › Comptes).</summary>
+public sealed record DemandeReinitialisationResume(Guid Id, Guid IdUtilisateur, string NomUtilisateur, string NomComplet,
+    string? NomPoste, DateTime DateDemande);
+
+/// <summary>
+/// « Mot de passe oublié » (repris de la Suite, Fass.CoreDTO/Securite/MotDePasseOublie.cs) : pas d'e-mail.
+/// La demande part aux administrateurs des comptes ; l'un d'eux donne un mot de passe provisoire,
+/// à changer à la connexion suivante.
+/// </summary>
+public static class MotDePasseOublie
+{
+    /// <summary>Réponse TOUJOURS identique, que l'identifiant existe ou non : on ne révèle pas quels comptes existent.</summary>
+    public const string MessageDemandeEnvoyee =
+        "Si ce compte existe, votre demande a été transmise à l'administrateur. "
+        + "Il vous remettra un mot de passe provisoire, à changer dès votre connexion.";
+
+    /// <summary>Demandes acceptées par poste et par adresse IP pendant une heure (protection contre l'abus).</summary>
+    public const int DemandesMaximumParHeure = 3;
+
+    public const string MessageTropDeDemandes = "Trop de demandes depuis ce poste. Réessayez dans une heure.";
+}
+
 /// <summary>Noms partagés entre le serveur (qui écrit le jeton) et le poste.</summary>
 public static class ConstantesConnexion
 {
