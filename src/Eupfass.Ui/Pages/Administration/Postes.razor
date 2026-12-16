@@ -1,69 +1,170 @@
 @page "/administration/postes"
 @inject ClientAdministration Api
+@inject ToastService Toasts
 
 @*
-    Les ordinateurs qui ont essayé de se connecter. Un nouveau poste attend ici qu'on l'autorise.
-    Bloquer un poste lui retire l'accès au plus tard 15 minutes après (fin de son badge).
+    Postes (ordinateurs) : port de PostesPage de la Suite. Un poste apparaît ici la première fois que quelqu'un s'y
+    connecte ; il ne peut pas travailler tant qu'il n'est pas autorisé. Les postes non autorisés sont en haut, comme
+    les « Demandes en attente » de la Suite. Bloquer un poste lui retire l'accès au plus tard 15 minutes après
+    (fin de son badge). Écran EN LIGNE.
 *@
 
-<h1>Postes</h1>
-<p>Un poste apparaît ici la première fois que quelqu'un s'y connecte. Il ne peut pas travailler tant qu'il n'est pas autorisé.</p>
+<FassEnTetePage Titre="Postes" Icone="@Icons.Material.Filled.Computer" RetourHref="administration" RetourTexte="Administration"
+                SousTitre="Les ordinateurs qui se sont connectés ; un nouveau poste attend ici qu'on l'autorise.">
+    <Actions>
+        <FassButton Appearance="ButtonAppearance.Outline" Icon="@Icons.Material.Filled.Sync" OnClick="ChargerAsync">Actualiser</FassButton>
+    </Actions>
+</FassEnTetePage>
 
-@if (_message is not null)
+@if (_erreur is not null)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="alert alert-warning mb-md"><Icon IconName="@Icons.Material.Filled.CloudOff" /><p>@_erreur</p></div>
 }
 
-<button class="secondaire" @onclick="ChargerAsync">Actualiser</button>
+<div class="cartes-chiffres">
+    <FassCarteChiffre Valeur="@_postes.Count.ToString()" Libelle="Postes enregistrés" Icone="@Icons.Material.Filled.Computer"
+                      Ton="TonCarte.Info" Actif="@(_onglet == Onglet.Tous)" OnClick="() => _onglet = Onglet.Tous" />
+    <FassCarteChiffre Valeur="@NombreAutorises.ToString()" Libelle="Autorisés" Icone="@Icons.Material.Filled.CheckCircle"
+                      Ton="TonCarte.Succes" Pourcentage="@Part(NombreAutorises)" Actif="@(_onglet == Onglet.Autorises)" OnClick="() => _onglet = Onglet.Autorises" />
+    <FassCarteChiffre Valeur="@NombreNonAutorises.ToString()" Libelle="En attente ou bloqués" Icone="@Icons.Material.Filled.Block"
+                      Ton="@(NombreNonAutorises > 0 ? TonCarte.Alerte : TonCarte.Info)" Pourcentage="@Part(NombreNonAutorises)"
+                      Actif="@(_onglet == Onglet.NonAutorises)" OnClick="() => _onglet = Onglet.NonAutorises" />
+    <FassCarteChiffre Valeur="@_postes.Count(p => p.DerniereConnexion?.ToLocalTime().Date == DateTime.Today).ToString()" Libelle="Connectés aujourd'hui"
+                      Icone="@Icons.Material.Filled.Sync" Ton="TonCarte.Info" />
+</div>
 
-@if (_postes is null)
+<FassOnglets>
+    <FassOnglet Actif="@(_onglet == Onglet.Tous)" Compteur="@_postes.Count" OnClick="() => _onglet = Onglet.Tous">Tous</FassOnglet>
+    <FassOnglet Actif="@(_onglet == Onglet.Autorises)" Compteur="@NombreAutorises" OnClick="() => _onglet = Onglet.Autorises">Autorisés</FassOnglet>
+    <FassOnglet Actif="@(_onglet == Onglet.NonAutorises)" Compteur="@NombreNonAutorises" OnClick="() => _onglet = Onglet.NonAutorises">En attente ou bloqués</FassOnglet>
+</FassOnglets>
+
+@if (_chargement)
 {
-    <p>Chargement...</p>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
 }
 else
 {
-    <table>
-        <thead><tr><th>Nom du poste</th><th>État</th><th>Déclaré le</th><th>Dernière connexion</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var poste in _postes)
-            {
-                <tr>
-                    <td>@poste.Nom</td>
-                    <td>
-                        @if (poste.EstAutorise) { <span class="badge vert">Autorisé</span> }
-                        else { <span class="badge rouge">En attente ou bloqué</span> }
-                    </td>
-                    <td>@poste.DeclareLe.ToLocalTime().ToString("g")</td>
-                    <td>@(poste.DerniereConnexion?.ToLocalTime().ToString("g") ?? "jamais")</td>
-                    <td>
-                        <button class="@(poste.EstAutorise ? "secondaire" : "")" @onclick="() => BasculerAsync(poste)">
-                            @(poste.EstAutorise ? "Bloquer" : "Autoriser")
-                        </button>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    @if (NombreNonAutorises > 0 && _onglet != Onglet.Autorises)
+    {
+        <div class="glass-panel mb-md">
+            <h3 class="d-flex align-center gap-sm">Postes à autoriser <span class="badge badge-warning">@NombreNonAutorises</span></h3>
+            <p class="text-muted">Autorisez seulement un ordinateur que vous reconnaissez (nom du poste, heure de la première connexion).</p>
+            <div class="d-flex flex-column gap-sm">
+                @foreach (var p in _postes.Where(p => !p.EstAutorise))
+                {
+                    <div class="glass-card d-flex align-center gap-md flex-wrap">
+                        <div class="p-sm">
+                            <p class="fw-bold" style="margin:0">@p.Nom</p>
+                            <small class="text-muted">Déclaré le @Date(p.DeclareLe) · dernière connexion @Date(p.DerniereConnexion)</small>
+                        </div>
+                        <div class="action-buttons pr-sm" style="margin-left:auto">
+                            <FassButton Variant="ButtonVariant.Success" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Done" IconSize="16" Disabled="_occupe"
+                                        OnClick="() => BasculerAsync(p)">Autoriser</FassButton>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (!Affiches.Any())
+    {
+        <div class="empty-state-card">
+            <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Computer" Width="48" Height="48" /></div>
+            <div class="empty-state-title">Aucun poste</div>
+            <div class="empty-state-description">Un poste apparaît ici la première fois que quelqu'un s'y connecte.</div>
+        </div>
+    }
+    else
+    {
+        <FassListePaginee Items="Affiches.ToList()" Context="page">
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead><tr><th>Poste</th><th>Déclaré le</th><th>Dernière connexion</th><th>État</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in page)
+                        {
+                            <tr>
+                                <td data-label="Poste"><strong>@p.Nom</strong></td>
+                                <td data-label="Déclaré le">@Date(p.DeclareLe)</td>
+                                <td data-label="Dernière connexion">@Date(p.DerniereConnexion)</td>
+                                <td data-label="État"><span class="badge @(p.EstAutorise ? "badge-success" : "badge-warning")">@(p.EstAutorise ? "autorisé" : "en attente ou bloqué")</span></td>
+                                <td class="action-buttons">
+                                    @if (_aBloquer == p.Id)
+                                    {
+                                        <span class="text-warning">Bloquer ce poste ?</span>
+                                        <FassButton Variant="ButtonVariant.Danger" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => BasculerAsync(p)">Confirmer</FassButton>
+                                        <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Disabled="_occupe" OnClick="() => _aBloquer = null">Annuler</FassButton>
+                                    }
+                                    else if (p.EstAutorise)
+                                    {
+                                        <FassButton Variant="ButtonVariant.Danger" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Block" IconSize="16"
+                                                    Disabled="_occupe" OnClick="() => _aBloquer = p.Id">Bloquer</FassButton>
+                                    }
+                                    else
+                                    {
+                                        <FassButton Variant="ButtonVariant.Success" Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Done" IconSize="16"
+                                                    Disabled="_occupe" OnClick="() => BasculerAsync(p)">Autoriser</FassButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+    }
 }
 
 @code {
-    private List<PosteResume>? _postes;
-    private string? _message;
-    private bool _succes;
+    private enum Onglet { Tous, Autorises, NonAutorises }
+
+    private List<PosteResume> _postes = [];
+    private Onglet _onglet = Onglet.Tous;
+    private Guid? _aBloquer;       // poste dont on demande la confirmation du blocage
+    private string? _erreur;
+    private bool _chargement = true;
+    private bool _occupe;
+
+    private int NombreAutorises => _postes.Count(p => p.EstAutorise);
+    private int NombreNonAutorises => _postes.Count(p => !p.EstAutorise);
+    private int Part(int n) => _postes.Count > 0 ? (int)Math.Round(100.0 * n / _postes.Count) : 0;
+
+    private IEnumerable<PosteResume> Affiches => _postes.Where(p => _onglet switch
+    {
+        Onglet.Autorises => p.EstAutorise,
+        Onglet.NonAutorises => !p.EstAutorise,
+        _ => true,
+    });
+
+    private static string Date(DateTime? d) => d?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "jamais";
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 
     private async Task ChargerAsync()
     {
+        _chargement = true;
         var resultat = await Api.ListerPostesAsync();
-        _postes = resultat.Valeur ?? [];
-        if (resultat.Erreur is not null) (_message, _succes) = (resultat.Erreur, false);
+        _postes = [.. (resultat.Valeur ?? []).OrderBy(p => p.EstAutorise).ThenBy(p => p.Nom)];
+        _erreur = resultat.Erreur;
+        _chargement = false;
     }
 
     private async Task BasculerAsync(PosteResume poste)
     {
+        _occupe = true;
         var resultat = await Api.AutoriserPosteAsync(poste.Id, !poste.EstAutorise);
-        (_message, _succes) = (resultat.Erreur ?? $"Poste « {poste.Nom} » {(poste.EstAutorise ? "bloqué" : "autorisé")}.", resultat.EstReussi);
+        _occupe = false;
+        _aBloquer = null;
+        if (!resultat.EstReussi)
+        {
+            Toasts.ShowWarning(resultat.Erreur!, "Postes");
+            return;
+        }
+        Toasts.ShowSuccess(poste.EstAutorise
+            ? $"Poste « {poste.Nom} » bloqué : il perd l'accès au plus tard dans 15 minutes."
+            : $"Poste « {poste.Nom} » autorisé.", "Postes");
         await ChargerAsync();
     }
 }
