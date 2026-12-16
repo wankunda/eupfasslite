@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-app="fass-app">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +7,12 @@
     <base href="/" />
     <!-- Style de la Suite (Fass.Components) : les mêmes classes que la Suite (glass-table, btn, cartes...) -->
     <link rel="stylesheet" href="_content/Fass.Components/Style.css" />
-    <!-- Thèmes de la Suite (un par module) et polices : fichier d'Eupfass.Ui, APRÈS Style.css pour l'emporter -->
-    <link rel="stylesheet" href="_content/Eupfass.Ui/themes.css" />
+    <!-- Les 3 autres styles de la Suite (Ardoise, Clinique, Lavande) : chaque module de Lite pose le sien (StyleSuite) -->
+    <link rel="stylesheet" href="_content/Fass.Components/StylesApplication.css" />
+    <!-- Lite reste en mode clair : on le fixe AVANT Theme.js, qui suivrait sinon le mode sombre de Windows -->
+    <script>try { localStorage.setItem('fass-theme', 'light'); } catch { }</script>
+    <!-- Theme.js de la Suite : pose data-theme et data-style sur <html> (data-app="fass-app" ci-dessus l'y autorise) -->
+    <script src="_content/Fass.Components/Theme.js"></script>
     <!-- Styles isolés des composants (.razor.css) d'Eupfass.Ui et de l'application -->
     <link rel="stylesheet" href="Eupfass.App.styles.css" />
 </head>

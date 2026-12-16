@@ -1,5 +1,6 @@
 using Eupfass.Domaine.Administration;
 using Eupfass.Domaine.Commun;
+using Fass.Components;
 
 namespace Eupfass.Ui.Layout;
 
@@ -13,9 +14,9 @@ public static class ModulesUi
 
     private static readonly Dictionary<string, (string Adresse, string Icone, string Description)> Infos = new()
     {
-        [Modules.AchatPrestations] = ("prestations", Icones.ShoppingCart, "Factures, missions, contrats, enquêtes et plaintes"),
-        [Modules.Presence] = ("presence", Icones.AccessTime, "Registre de présence, absences, sorties, visites et gardes"),
-        [Modules.Administration] = ("administration", Icones.Settings, "Comptes, rôles, postes et chiffres du site"),
+        [Modules.AchatPrestations] = ("prestations", Icons.Material.Filled.ShoppingCart, "Factures, missions, contrats, enquêtes et plaintes"),
+        [Modules.Presence] = ("presence", Icons.Material.Filled.AccessTime, "Registre de présence, absences, sorties, visites et gardes"),
+        [Modules.Administration] = ("administration", Icons.Material.Filled.Settings, "Comptes, rôles, postes et chiffres du site"),
     };
 
     /// <summary>Les modules que l'utilisateur peut ouvrir (permission MODULE.Acceder), dans l'ordre du catalogue.</summary>

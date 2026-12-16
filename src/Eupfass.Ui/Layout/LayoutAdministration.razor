@@ -3,33 +3,33 @@
 @* Layout du module Administration : thème « Lavande ». Les liens n'apparaissent que si l'on a la permission correspondante. *@
 <CadreModule Titre="Administration" Theme="lavande" Permission="@CatalogueDroits.Admin.Acceder">
     <Menu>
-        <LienMenu Href="administration" Texte="Tableau de bord" Icone="@Icones.Dashboard" Match="NavLinkMatch.All" />
+        <LienMenu Href="administration" Texte="Tableau de bord" Icone="@Icons.Material.Filled.Dashboard" Match="NavLinkMatch.All" />
         @if (Session.APermission(CatalogueDroits.Admin.GererComptes) || Session.APermission(CatalogueDroits.Admin.GererRoles) || Session.APermission(CatalogueDroits.Admin.GererPostes))
         {
             <div class="drawer-section-title">Accès</div>
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererComptes))
         {
-            <LienMenu Href="administration/comptes" Texte="Comptes" Icone="@Icones.People" />
+            <LienMenu Href="administration/comptes" Texte="Comptes" Icone="@Icons.Material.Filled.People" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererRoles))
         {
-            <LienMenu Href="administration/roles" Texte="Rôles et permissions" Icone="@Icones.AdminPanelSettings" />
+            <LienMenu Href="administration/roles" Texte="Rôles et permissions" Icone="@Icons.Material.Filled.AdminPanelSettings" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererPostes))
         {
-            <LienMenu Href="administration/postes" Texte="Postes" Icone="@Icones.Computer" />
+            <LienMenu Href="administration/postes" Texte="Postes" Icone="@Icons.Material.Filled.Computer" />
         }
         @if (Session.APermission(CatalogueDroits.Achat.GererReferentiel) || Session.APermission(CatalogueDroits.Presence.GererReferentiel))
         {
             @* Les écrans des données de référence sont dans Achat et Présence ; l'import Excel les remplit toutes *@
             <div class="drawer-section-title">Données de départ</div>
-            <LienMenu Href="administration/import" Texte="Import Excel" Icone="@Icones.GridOn" />
+            <LienMenu Href="administration/import" Texte="Import Excel" Icone="@Icons.Material.Filled.GridOn" />
         }
         @if (Session.APermission(CatalogueDroits.Admin.GererStatistiquesSite))
         {
             <div class="drawer-section-title">Site public</div>
-            <LienMenu Href="administration/statistiques-site" Texte="Chiffres du site" Icone="@Icones.BarChart" />
+            <LienMenu Href="administration/statistiques-site" Texte="Chiffres du site" Icone="@Icons.Material.Filled.BarChart" />
         }
     </Menu>
     <ChildContent>@Body</ChildContent>

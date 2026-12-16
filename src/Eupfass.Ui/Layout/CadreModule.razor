@@ -17,12 +17,14 @@
     Il fait aussi le « garde » : pas connecté → page de connexion ; pas la permission → message.
     Chaque module a SON layout (LayoutAchat, LayoutPresence...) qui utilise ce cadre avec son titre,
     son thème et son menu. Chaque module a UN thème de la Suite, fixé (pas de choix par l'utilisateur) :
-    toutes les couleurs viennent des jetons du thème (wwwroot/themes.css).
+    toutes les couleurs viennent des jetons du style (StylesApplication.css de Fass.Components, posé par StyleSuite).
 *@
+
+<StyleSuite Nom="@Theme" />
 
 @if (Session.EstConnecte && !Session.Utilisateur!.DoitChangerMotDePasse)
 {
-    <div class="admin-layout theme-@Theme @(Menu is null ? "sans-menu" : "") @(_menuReduit && Menu is not null ? "menu-reduit" : "")">
+    <div class="admin-layout @(Menu is null ? "sans-menu" : "") @(_menuReduit && Menu is not null ? "menu-reduit" : "")">
         @if (Menu is not null)
         {
             @* Petit écran : voile sombre derrière le menu ouvert ; un clic dessus le referme *@
@@ -40,7 +42,7 @@
                 </div>
 
                 <nav class="drawer-nav">
-                    <LienMenu Href="" Texte="Accueil" Icone="@Icones.Home" Match="NavLinkMatch.All" />
+                    <LienMenu Href="" Texte="Accueil" Icone="@Icons.Material.Filled.Home" Match="NavLinkMatch.All" />
 
                     <div class="drawer-section-title">@Titre</div>
                     @Menu
@@ -62,8 +64,8 @@
                     @if (_menuUtilisateur)
                     {
                         <div class="drawer-user-menu" @onclick:stopPropagation="true">
-                            <a href="mot-de-passe" @onclick="FermerMenus"><Icone Nom="@Icones.Lock" Taille="18" /> Changer mon mot de passe</a>
-                            <a href="synchronisation" @onclick="FermerMenus"><Icone Nom="@Icones.Sync" Taille="18" /> Synchronisation</a>
+                            <a href="mot-de-passe" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Lock" Width="18" Height="18" /> Changer mon mot de passe</a>
+                            <a href="synchronisation" @onclick="FermerMenus"><Icon IconName="@Icons.Material.Filled.Sync" Width="18" Height="18" /> Synchronisation</a>
                             <a href="notifications" @onclick="FermerMenus">
                                 <Icon IconName="@Icons.Material.Filled.Notifications" Width="18" Height="18" /> Notifications
                                 @if (_nonLues > 0)
@@ -72,30 +74,36 @@
                                 }
                             </a>
                             <hr />
-                            <a class="deconnexion" href="" @onclick="SeDeconnecter" @onclick:preventDefault="true"><Icone Nom="@Icones.Logout" Taille="18" /> Se déconnecter</a>
+                            <a class="deconnexion" href="" @onclick="SeDeconnecter" @onclick:preventDefault="true"><Icon IconName="@Icons.Material.Filled.Logout" Width="18" Height="18" /> Se déconnecter</a>
                         </div>
                     }
                     @if (_nonLues > 0 && !_menuUtilisateur) { <span class="drawer-user-pastille"></span> }
-                    <div class="user-avatar" title="@Session.Utilisateur!.NomComplet">@Initiale</div>
+                    <div class="user-avatar" title="@Session.Utilisateur!.NomComplet"><p>@Initiale</p></div>
                     <div class="drawer-user-textes">
                         <div class="drawer-user-nom">@Session.Utilisateur!.NomComplet</div>
                         <div class="drawer-user-role">@ResumeModules</div>
                     </div>
-                    <button type="button" class="drawer-user-bouton" aria-label="Menu du compte"><Icone Nom="@Icones.MoreVert" /></button>
+                    <button type="button" class="drawer-user-bouton" aria-label="Menu du compte"><Icon IconName="@Icons.Material.Filled.MoreVert" Width="20" Height="20" /></button>
                 </div>
             </aside>
         }
 
         <div class="admin-main">
             <header class="admin-appbar">
-                <div class="appbar-gauche">
+                <div class="d-flex align-center gap-md">
                     @if (Menu is not null)
                     {
                         @* Petit écran : ouvre le menu ; grand écran : le réduit aux icônes (ou le déplie) *@
-                        <button type="button" class="drawer-toggle-btn" @onclick="BasculerMenu" aria-label="Menu" title="Menu"><Icone Nom="@Icones.Menu" /></button>
-                        <button type="button" class="drawer-reduire-btn" @onclick="BasculerReduit"
-                                aria-label="@(_menuReduit ? "Déplier le menu" : "Réduire le menu")"
-                                title="@(_menuReduit ? "Déplier le menu" : "Réduire le menu")"><Icone Nom="@Icones.Menu" /></button>
+                        <FassTooltip Texte="Menu" Position="PositionInfoBulle.Droite">
+                            <button class="drawer-toggle-btn" @onclick="BasculerMenu" aria-label="Menu">
+                                <Icon IconName="@Icons.Material.Filled.Menu" />
+                            </button>
+                        </FassTooltip>
+                        <FassTooltip Texte="@(_menuReduit ? "Déplier le menu" : "Réduire le menu")" Position="PositionInfoBulle.Droite">
+                            <button class="drawer-reduire-btn" @onclick="BasculerReduit" aria-label="@(_menuReduit ? "Déplier le menu" : "Réduire le menu")">
+                                <Icon IconName="@Icons.Material.Filled.Menu" />
+                            </button>
+                        </FassTooltip>
                     }
                     else
                     {
@@ -112,14 +120,14 @@
                             <Icon IconName="@Icons.Material.Filled.Notifications" />
                             @if (_nonLues > 0) { <span class="badge badge-danger appbar-icone-badge">@_nonLues</span> }
                         </a>
-                        <a class="appbar-icone" href="synchronisation" title="Synchronisation" aria-label="Synchronisation"><Icone Nom="@Icones.Sync" /></a>
-                        <button type="button" class="appbar-icone" @onclick="SeDeconnecter" title="Se déconnecter" aria-label="Se déconnecter"><Icone Nom="@Icones.Logout" /></button>
+                        <a class="appbar-icone" href="synchronisation" title="Synchronisation" aria-label="Synchronisation"><Icon IconName="@Icons.Material.Filled.Sync" Width="20" Height="20" /></a>
+                        <button type="button" class="appbar-icone" @onclick="SeDeconnecter" title="Se déconnecter" aria-label="Se déconnecter"><Icon IconName="@Icons.Material.Filled.Logout" Width="20" Height="20" /></button>
                     }
                     <a class="admin-user-badge" href="mot-de-passe" title="Changer mon mot de passe">
-                        <div class="user-avatar">@Initiale</div>
-                        <div class="badge-textes">
-                            <div class="badge-nom">@Session.Utilisateur!.NomComplet</div>
-                            <div class="badge-role">@ResumeModules</div>
+                        <div class="user-avatar"><p>@Initiale</p></div>
+                        <div class="d-flex flex-column">
+                            <div class="fw-bold span">@Session.Utilisateur!.NomComplet</div>
+                            <div class="text-muted span">@ResumeModules</div>
                         </div>
                     </a>
                 </div>
@@ -149,7 +157,7 @@
 
     /// <summary>
     /// Thème de la Suite utilisé par le module : « institution », « ardoise », « clinique » ou « lavande »
-    /// (voir wwwroot/themes.css). Fixé par le layout du module : l'utilisateur ne le choisit pas.
+    /// (voir StylesApplication.css de Fass.Components). Fixé par le layout du module : l'utilisateur ne le choisit pas.
     /// </summary>
     [Parameter] public string Theme { get; set; } = "institution";
 
