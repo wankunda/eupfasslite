@@ -16,6 +16,9 @@ public static class EndpointsConnexion
     {
         var groupe = routes.MapGroup("/api/connexion").AllowAnonymous();
 
+        // « Tester » l'adresse du serveur depuis Paramètres : répond seulement que le serveur est là
+        routes.MapGet("/api/sante", () => Results.Ok(new { Statut = "ok" })).AllowAnonymous();
+
         groupe.MapPost("/", async (DemandeConnexion demande, ServiceConnexion service, CancellationToken ct) =>
             EnReponse(await service.ConnecterAsync(demande, ct)));
 

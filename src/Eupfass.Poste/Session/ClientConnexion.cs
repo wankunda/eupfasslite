@@ -28,6 +28,22 @@ public class ClientConnexion(HttpClient http)
     public virtual Task<ReponseServeurConnexion> ChangerMotDePasseAsync(DemandeChangementMotDePasse demande, string badge, CancellationToken ct = default) =>
         EnvoyerAsync("api/connexion/mot-de-passe", demande, ct, badge);
 
+    /// <summary>
+    /// « Tester » de Paramètres (comme TesterServeurAsync de la Suite) : le serveur à cette adresse répond-il ?
+    /// </summary>
+    public virtual async Task<bool> TesterAsync(string adresse, CancellationToken ct = default)
+    {
+        try
+        {
+            using var reponse = await http.GetAsync(new Uri(new Uri(adresse), "api/sante"), ct);
+            return reponse.IsSuccessStatusCode;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException)
+        {
+            return false;
+        }
+    }
+
     private async Task<ReponseServeurConnexion> EnvoyerAsync<T>(string adresse, T demande, CancellationToken ct, string? badge = null)
     {
         try
