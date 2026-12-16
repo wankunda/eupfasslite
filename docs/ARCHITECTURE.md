@@ -541,8 +541,15 @@ await app.Services.InitialiserEupfassAsync(app.Configuration);
 app.MapEupfassApi();
 
 // Eupfass.App/MauiProgram.cs
-builder.Services.AddEupfassPoste(cheminBase, adresseServeur);
+builder.Services.AddEupfassPoste(cheminBase, cleBase, cheminParametres, adresseParDefaut);
 ```
+
+L'adresse du serveur n'est plus écrite dans le code : comme dans la Suite, on la change sur l'écran de connexion
+(« Adresse du serveur »). Elle est gardée avec « Se souvenir de moi » dans `parametres.json`
+(`StockageParametresLocaux`, aucun secret dedans) et relue à chaque appel. `AdresseServeur` (repris de la Suite)
+refuse un `http://` qui n'est pas local, et `ConnexionChiffreeHandler` bloque tout envoi en clair vers Internet.
+Au lancement, si « Se souvenir de moi » était coché, `IAuthentification.RestaurerAsync` reprend la session :
+en ligne avec le jeton de renouvellement, sinon hors ligne avec les droits gardés (30 jours au plus).
 
 Ouvrez `ServeurExtensions.cs` : une ligne par opération acceptée, une ligne par table envoyée aux postes.
 `ServiceSynchro` reçoit **toutes** les opérations et sources par injection (`IEnumerable<IGestionnaireOperation>`) :

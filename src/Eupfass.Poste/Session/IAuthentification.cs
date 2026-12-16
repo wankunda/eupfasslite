@@ -15,7 +15,18 @@ public sealed record ResultatConnexion(UtilisateurConnecte? Utilisateur, string?
 /// </summary>
 public interface IAuthentification
 {
-    Task<ResultatConnexion> ConnecterAsync(string identifiant, string motDePasse, CancellationToken ct = default);
+    /// <param name="seSouvenir">« Se souvenir de moi sur ce poste » : la session reprendra seule au prochain lancement.</param>
+    Task<ResultatConnexion> ConnecterAsync(string identifiant, string motDePasse, bool seSouvenir = false, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reconnexion automatique au lancement (comme <c>RestaurerAsync</c> de la Suite) : si « Se souvenir de moi » était
+    /// coché, reprend la session du dernier compte, en ligne si le serveur répond, sinon hors ligne.
+    /// </summary>
+    /// <returns>L'utilisateur, ou null s'il faut passer par l'écran de connexion.</returns>
+    Task<UtilisateurConnecte?> RestaurerAsync(CancellationToken ct = default);
+
+    /// <summary>Déconnexion volontaire : « Se souvenir de moi » est oublié (comme dans la Suite).</summary>
+    void Deconnecter();
 }
 
 /// <summary>
@@ -25,7 +36,11 @@ public interface IAuthentification
 /// </summary>
 public sealed class AuthentificationDeveloppement : IAuthentification
 {
-    public Task<ResultatConnexion> ConnecterAsync(string identifiant, string motDePasse, CancellationToken ct = default) =>
+    public Task<UtilisateurConnecte?> RestaurerAsync(CancellationToken ct = default) => Task.FromResult<UtilisateurConnecte?>(null);
+
+    public void Deconnecter() { }
+
+    public Task<ResultatConnexion> ConnecterAsync(string identifiant, string motDePasse, bool seSouvenir = false, CancellationToken ct = default) =>
         Task.FromResult(identifiant == "dev"
             ? ResultatConnexion.Reussie(new UtilisateurConnecte(Guid.Empty, "Développeur",
                 CatalogueDroits.Permissions.Select(p => p.Code).ToHashSet()))

@@ -16,6 +16,9 @@ public sealed class SessionPoste
 
     public bool EstConnecte => Utilisateur is not null;
 
+    /// <summary>La reconnexion automatique (« Se souvenir de moi ») ne s'essaie qu'une fois, au lancement.</summary>
+    public bool RepriseTentee { get; set; }
+
     /// <summary>Prévient les écrans quand on se connecte ou se déconnecte (pour se redessiner).</summary>
     public event Action? AChange;
 
