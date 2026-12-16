@@ -7,6 +7,9 @@ namespace Eupfass.Poste.Synchro;
 /// <summary>Ce qu'une synchronisation a fait, pour l'afficher à l'utilisateur.</summary>
 public sealed record BilanSynchro(int Envoyees, int Refusees, int Recues);
 
+/// <summary>La boîte d'envoi du poste (opérations pas encore acceptées, refusées comprises) et la date de la dernière synchro.</summary>
+public sealed record EtatFileSynchro(IReadOnlyList<OperationEnAttente> Operations, DateTime? DerniereSynchro);
+
 /// <summary>
 /// Une synchronisation, en deux temps et toujours dans cet ordre :
 /// <list type="number">
@@ -23,6 +26,38 @@ public sealed class MoteurSynchro(BaseLocale db, ClientSynchro client, IEnumerab
         var (envoyees, refusees) = await EnvoyerAsync(ct);
         var recues = await RecevoirAsync(ct);
         return new BilanSynchro(envoyees, refusees, recues);
+    }
+
+    /// <summary>Ce que l'écran Synchronisation affiche : la file d'attente, la plus ancienne d'abord.</summary>
+    public async Task<EtatFileSynchro> EtatAsync(CancellationToken ct = default)
+    {
+        var operations = await db.OperationsEnAttente.AsNoTracking().OrderBy(o => o.CreeLe).ToListAsync(ct);
+        var etat = await db.EtatSynchro.AsNoTracking().FirstOrDefaultAsync(ct);
+        return new EtatFileSynchro(operations, etat?.DerniereSynchro);
+    }
+
+    /// <summary>
+    /// « Réessayer » une opération refusée : on efface le refus, elle repartira à la prochaine synchronisation
+    /// (utile quand la cause a été corrigée entre-temps, par exemple un droit ajouté au compte).
+    /// </summary>
+    public async Task ReessayerAsync(Guid operationId, CancellationToken ct = default)
+    {
+        var operation = await db.OperationsEnAttente.FindAsync([operationId], ct);
+        if (operation is null) return;
+        operation.Refus = null;
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// « Ignorer » une opération refusée, comme dans la Suite : elle sort de la file et ne sera jamais envoyée.
+    /// Seules les opérations refusées peuvent être ignorées.
+    /// </summary>
+    public async Task IgnorerAsync(Guid operationId, CancellationToken ct = default)
+    {
+        var operation = await db.OperationsEnAttente.FindAsync([operationId], ct);
+        if (operation is null || operation.Refus is null) return;
+        db.OperationsEnAttente.Remove(operation);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<(int Envoyees, int Refusees)> EnvoyerAsync(CancellationToken ct)

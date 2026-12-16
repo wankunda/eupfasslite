@@ -60,6 +60,34 @@ public class SynchroTests
     }
 
     [Fact]
+    public async Task Une_operation_refusee_peut_etre_reessayee_ou_ignoree_mais_pas_une_operation_en_attente()
+    {
+        // Préparer : un poste avec trois opérations dans sa file, dont deux refusées par le serveur
+        using var serveur = CreerServeur();
+        using var connexion = new SqliteConnection("Data Source=:memory:");
+        await connexion.OpenAsync();
+        using var poste = CreerPoste(connexion, serveur.GetRequiredService<ServiceSynchro>());
+        var db = poste.GetRequiredService<BaseLocale>();
+        var enAttente = new OperationEnAttente { Module = "ACHAT", TypeOperation = OperationsFactures.DeciderDossier };
+        var aReessayer = new OperationEnAttente { Module = "ACHAT", TypeOperation = OperationsFactures.DeciderDossier, Refus = "Droit manquant." };
+        var aIgnorer = new OperationEnAttente { Module = "ACHAT", TypeOperation = OperationsFactures.DeciderDossier, Refus = "Facture fermée." };
+        db.OperationsEnAttente.AddRange(enAttente, aReessayer, aIgnorer);
+        await db.SaveChangesAsync();
+        var moteur = poste.GetRequiredService<MoteurSynchro>();
+
+        // Agir
+        await moteur.ReessayerAsync(aReessayer.OperationId);
+        await moteur.IgnorerAsync(aIgnorer.OperationId);
+        await moteur.IgnorerAsync(enAttente.OperationId); // sans refus : ignoré refusé, elle reste
+
+        // Vérifier : deux opérations restent, plus aucune refusée ; l'écran voit la même chose
+        var etat = await moteur.EtatAsync();
+        Assert.Equal(2, etat.Operations.Count);
+        Assert.All(etat.Operations, o => Assert.Null(o.Refus));
+        Assert.DoesNotContain(etat.Operations, o => o.OperationId == aIgnorer.OperationId);
+    }
+
+    [Fact]
     public async Task La_liste_des_factures_montre_au_verificateur_seulement_les_siennes_et_ce_qui_attend_l_envoi()
     {
         // Préparer : deux factures sur le serveur, l'une confiée à notre vérificateur, l'autre à personne
