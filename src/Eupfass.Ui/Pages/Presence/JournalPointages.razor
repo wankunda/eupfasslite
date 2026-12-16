@@ -1,187 +1,319 @@
 @page "/presence/pointages"
 @inject ServicePresencePoste Presence
+@inject ServiceGardePoste Gardes
+@inject ServiceRegistrePoste Registre
+@inject ToastService Toasts
 
 @*
-    Journal des pointages (règle « ajout seul » de la Suite : rien ne s'écrase). Une ligne = un passage
-    (arrivée + départ). La RH (PRES.CorrigerPointages) peut :
-    - annuler, ou corriger l'heure, d'un départ noté par erreur (bouton « Corriger » sur la ligne) ;
-    - compléter une journée passée restée sans départ, ou supprimer ses pointages (encadré du haut).
+    Journal des pointages : port de l'écran PointagesPage de la Suite (règle « ajout seul » : rien ne s'écrase).
+    Une ligne = un passage (arrivée + départ). On affiche l'heure du POSTE et l'heure de réception par le serveur.
+    La RH (PRES.CorrigerPointages) peut :
+    - dans l'encadré « Journées incomplètes » : ajouter le départ oublié, ou supprimer le pointage (fenêtres) ;
+    - sur une ligne : annuler, ou corriger l'heure, d'un départ noté par erreur (fenêtre « Corriger le départ »).
     Chaque correction demande un motif ; il est gardé dans l'observation, avec le nom de la RH.
+    Qui arbitre (PRES.Arbitrer) a un lien vers l'arbitrage des journées.
 *@
 
-<h1>Journal des pointages</h1>
+<FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Class="mb-sm" Href="presence"
+            Icon="@Icons.Material.Filled.ArrowBack" IconSize="16">Présence</FassButton>
+<h2>Pointages</h2>
 
-@if (_message is not null)
+@if (_incompletes?.Count > 0)
 {
-    <p class="@(_succes ? "succes" : "alerte")">@_message</p>
+    <div class="glass-panel mb-md">
+        <h4 class="d-flex align-center gap-sm">
+            <Icon IconName="@Icons.Material.Filled.PersonOff" /> Journées incomplètes
+            <span class="badge badge-warning">@_incompletes.Count</span>
+        </h4>
+        <p class="text-muted">Dernier pointage de la journée = une arrivée : le départ n'a pas été pointé.</p>
+        <FassListePaginee Items="_incompletes" Context="page">
+            <div class="glass-table-container">
+                <table class="glass-table">
+                    <thead><tr><th>Jour</th><th>Agent</th><th>Dernière arrivée</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var e in page)
+                        {
+                            <tr>
+                                <td>@e.Jour.ToString("dd/MM/yyyy")</td>
+                                <td>@e.Agent</td>
+                                <td>@e.DerniereArrivee.ToString("HH:mm")</td>
+                                <td class="action-buttons">
+                                    @if (Presence.PeutCorriger)
+                                    {
+                                        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.AddAlarm" IconSize="16"
+                                                    OnClick="() => OuvrirAjout(e)">Ajouter le départ</FassButton>
+                                        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.DeleteOutline" IconSize="16"
+                                                    OnClick="() => OuvrirSuppression(e)">Supprimer le pointage</FassButton>
+                                    }
+                                    @if (Gardes.PeutArbitrer)
+                                    {
+                                        <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Gavel" IconSize="16"
+                                                    Href="presence/arbitrage">Arbitrer</FassButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </FassListePaginee>
+    </div>
 }
 
-@if (_incompletes.Count > 0)
-{
-    <div class="alerte">
-        <strong>@_incompletes.Count journée(s) passée(s) sans départ.</strong>
-        @if (Presence.PeutCorriger)
+<div class="glass-panel mb-md">
+    <div class="d-flex gap-md flex-wrap align-center">
+        <FassInputDate Label="Du" @bind-Value="_debut" @bind-Value:after="ChargerAsync" Clearable="false" />
+        <FassInputDate Label="Au" @bind-Value="_fin" @bind-Value:after="ChargerAsync" Clearable="false" />
+        <div style="min-width:260px">
+            <FassInputSelect HelpText="Agent dont on affiche les pointages." Label="Agent" Placeholder="Tous" @bind-Value="_idAgent">
+                @foreach (var a in _agents)
+                {
+                    <FassSelectOption Value="@((Guid?)a.Id)">@(string.IsNullOrEmpty(a.Fonction) ? a.NomComplet : $"{a.NomComplet} ({a.Fonction})")</FassSelectOption>
+                }
+            </FassInputSelect>
+        </div>
+        @if (_idAgent is not null)
         {
-            <span> Ajoutez le départ oublié, ou supprimez les pointages si l'agent n'aurait pas dû être pointé.</span>
+            <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => _idAgent = null">Tous les agents</FassButton>
         }
     </div>
-    <table>
-        <thead><tr><th>Jour</th><th>Agent</th><th>Dernière arrivée</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var j in _incompletes)
-            {
-                <tr>
-                    <td>@j.Jour.ToString("dd/MM/yyyy")</td>
-                    <td>@j.Agent</td>
-                    <td>@j.DerniereArrivee.ToString("HH:mm")</td>
-                    <td>
-                        @if (Presence.PeutCorriger)
-                        {
-                            <button class="secondaire" @onclick="() => OuvrirIncomplete(j)">Traiter</button>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
-
-@if (_incomplete is not null)
-{
-    <div class="formulaire">
-        <strong>@_incomplete.Agent, @_incomplete.Jour.ToString("dd/MM/yyyy")</strong>
-        <label>Heure du départ oublié <input type="time" @bind="_heure" /></label>
-        <label>Motif (obligatoire) <input @bind="_motif" /></label>
-        <div class="actions">
-            <button @onclick="AjouterDepartAsync">Ajouter le départ</button>
-            <button class="danger" @onclick="SupprimerJourneeAsync">Supprimer les pointages du jour</button>
-            <button class="secondaire" @onclick="Fermer">Fermer</button>
-        </div>
-    </div>
-}
-
-<div class="actions">
-    <label>Du <input type="date" @bind="_du" @bind:after="ChargerAsync" /></label>
-    <label>Au <input type="date" @bind="_au" @bind:after="ChargerAsync" /></label>
-    <input placeholder="Rechercher un agent" @bind="_recherche" @bind:event="oninput" />
 </div>
 
-@if (_correction is not null)
+@if (_journal is null)
 {
-    <div class="formulaire">
-        <strong>Départ de @_correction.Agent le @_correction.Passage.Jour.ToString("dd/MM/yyyy") à @_correction.Passage.Sortie!.HeurePoste.ToString("HH:mm")</strong>
-        <label>Nouvelle heure (vide = annuler le départ) <input type="time" @bind="_nouvelleHeure" /></label>
-        <label>Motif (obligatoire) <input @bind="_motif" /></label>
-        <div class="actions">
-            <button @onclick="CorrigerAsync">@(_nouvelleHeure is null ? "Annuler ce départ" : "Corriger l'heure")</button>
-            <button class="secondaire" @onclick="Fermer">Fermer</button>
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (!Passages().Any())
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Schedule" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucun pointage</div>
+        <div class="empty-state-description">Aucun pointage sur cette période.</div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="Passages().ToList()" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>Jour</th><th>Agent</th><th>Arrivée</th><th>Départ</th><th>Durée</th><th>Saisi par</th><th>Reçu par le serveur</th><th>Observation</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var l in page)
+                    {
+                        var p = l.Passage;
+                        <tr>
+                            <td data-label="Jour">@p.Jour.ToString("dd/MM/yyyy")</td>
+                            <td data-label="Agent">@l.Agent</td>
+                            <td data-label="Arrivée">@p.Entree?.HeurePoste.ToString("HH:mm")</td>
+                            <td data-label="Départ">
+                                @if (p.DepartManquant)
+                                {
+                                    <span class="badge badge-warning">Départ non pointé</span>
+                                }
+                                else if (p.Sortie is not null)
+                                {
+                                    @p.Sortie.HeurePoste.ToString("HH:mm")
+                                    @if (p.DepartLendemain) { <span class="text-muted"> (+1 j)</span> }
+                                }
+                            </td>
+                            <td data-label="Durée">@(p.Duree is { } d ? $"{(int)d.TotalHours} h {d.Minutes:00}" : "")</td>
+                            <td data-label="Saisi par">@NotePar(p)</td>
+                            <td data-label="Reçu">@(RecuLe(p) is { } r ? r.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "—")</td>
+                            <td data-label="Observation">@Observation(p)</td>
+                            <td>
+                                @if (RecuLe(p) is null)
+                                {
+                                    <span class="badge badge-warning" title="Pas encore reçu par le serveur : partira à la prochaine synchronisation">En attente</span>
+                                }
+                                @if (Presence.PeutCorriger && p.Sortie is not null)
+                                {
+                                    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Edit" IconSize="16"
+                                                OnClick="() => OuvrirCorrection(l)">Corriger le départ</FassButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
+
+@* Fenêtre d'ajout du départ oublié (RH) *@
+@if (_aAjouter is not null)
+{
+    <div class="modal-overlay" @onclick="Fermer">
+        <div class="modal-content modal-sm" @onclick:stopPropagation>
+            <h3 class="bloc-title">Ajouter le départ de @_aAjouter.Agent</h3>
+            <p class="text-muted">
+                Le @_aAjouter.Jour.ToString("dd/MM/yyyy"), l'agent est arrivé à @_aAjouter.DerniereArrivee.ToString("HH:mm")
+                et son départ n'a pas été pointé. Indiquez l'heure réelle.
+            </p>
+            <div class="grid grid-2 gap-md mt-md">
+                <FassInputText HelpText="Heure réelle du départ, au format HH:mm (ex. 16:30)." Label="Heure du départ" Type="time" Required @bind-Value="_heure" />
+            </div>
+            <FassInputTextArea HelpText="Pourquoi le départ n'a pas été pointé ; gardé dans le journal." Label="Motif" Required Rows="2" MaxLength="200"
+                               Placeholder="ex. L'accueil a oublié de noter le départ, confirmé par le chef de service" @bind-Value="_motif" />
+            <div class="d-flex gap-sm mt-md">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Save" IconSize="16" Disabled="_occupe" OnClick="AjouterAsync">Ajouter le départ</FassButton>
+                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="Fermer">Fermer</FassButton>
+            </div>
         </div>
     </div>
 }
 
-<table>
-    <thead><tr><th>Jour</th><th>Agent</th><th>Arrivée</th><th>Départ</th><th>Durée</th><th>Noté par</th><th>Observation</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var l in _journal.Where(l => string.IsNullOrWhiteSpace(_recherche) || l.Agent.Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase)))
-        {
-            var p = l.Passage;
-            <tr>
-                <td>@p.Jour.ToString("dd/MM/yyyy")</td>
-                <td>@l.Agent</td>
-                <td>@p.Entree?.HeurePoste.ToString("HH:mm")</td>
-                <td>
-                    @if (p.Sortie is not null)
-                    {
-                        @p.Sortie.HeurePoste.ToString("HH:mm")
-                        @if (p.DepartLendemain) { <span class="badge"> lendemain</span> }
-                    }
-                    else if (p.DepartManquant) { <span class="badge orange">sans départ</span> }
-                </td>
-                <td>@(p.Duree is { } d ? $"{(int)d.TotalHours} h {d.Minutes:00}" : "")</td>
-                <td>@NotePar(p)</td>
-                <td class="discret">@Observation(p)</td>
-                <td>
-                    @if (Presence.PeutCorriger && p.Sortie is not null)
-                    {
-                        <button class="secondaire" @onclick="() => OuvrirCorrection(l)">Corriger</button>
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+@* Fenêtre de suppression du pointage incomplet (RH) *@
+@if (_aSupprimer is not null)
+{
+    <div class="modal-overlay" @onclick="Fermer">
+        <div class="modal-content modal-sm" @onclick:stopPropagation>
+            <h3 class="bloc-title">Supprimer le pointage de @_aSupprimer.Agent</h3>
+            <p class="text-muted">
+                Le @_aSupprimer.Jour.ToString("dd/MM/yyyy"), l'agent est arrivé à @_aSupprimer.DerniereArrivee.ToString("HH:mm")
+                et son départ n'a pas été pointé. Si vous supprimez ce pointage, la journée compte 0.
+                Rien n'est effacé : le motif et votre nom sont gardés dans le journal.
+            </p>
+            <FassInputTextArea HelpText="Pourquoi ce pointage est supprimé ; gardé dans le journal." Label="Motif" Required Rows="2" MaxLength="200"
+                               Placeholder="ex. Le gardien est venu pendant son congé, sans travailler" @bind-Value="_motif" />
+            <div class="d-flex gap-sm mt-md">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.DeleteOutline" IconSize="16" Disabled="_occupe" OnClick="SupprimerAsync">Supprimer le pointage</FassButton>
+                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="Fermer">Fermer</FassButton>
+            </div>
+        </div>
+    </div>
+}
+
+@* Fenêtre de correction d'un départ noté par erreur (RH) *@
+@if (_aCorriger is not null)
+{
+    var depart = _aCorriger.Passage.Sortie!;
+    <div class="modal-overlay" @onclick="Fermer">
+        <div class="modal-content modal-sm" @onclick:stopPropagation>
+            <h3 class="bloc-title">Corriger le départ de @_aCorriger.Agent</h3>
+            <p class="text-muted">
+                Départ noté le @depart.HeurePoste.ToString("dd/MM/yyyy") à @depart.HeurePoste.ToString("HH:mm") par @(depart.NomSaisiPar ?? "l'accueil").
+            </p>
+            <div class="grid grid-2 gap-md mt-md">
+                <FassInputSelect HelpText="Ce qu'il faut corriger dans ce pointage." Label="Correction" @bind-Value="_choix">
+                    <FassSelectOption Value="@ChoixAnnuler">Annuler ce départ (l'agent n'est pas parti)</FassSelectOption>
+                    <FassSelectOption Value="@ChoixHeure">Corriger l'heure du départ</FassSelectOption>
+                </FassInputSelect>
+                @if (_choix == ChoixHeure)
+                {
+                    <FassInputText HelpText="Heure réelle du départ, au format HH:mm." Label="Heure du départ" Type="time" Required @bind-Value="_heure" />
+                }
+            </div>
+            <FassInputTextArea HelpText="Pourquoi la correction ; gardé dans le journal." Label="Motif" Required Rows="2" MaxLength="200"
+                               Placeholder="ex. L'accueil s'est trompé d'agent" @bind-Value="_motif" />
+            <div class="d-flex gap-sm mt-md">
+                <FassButton Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Save" IconSize="16" Disabled="_occupe" OnClick="CorrigerAsync">Enregistrer la correction</FassButton>
+                <FassButton Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="Fermer">Fermer</FassButton>
+            </div>
+        </div>
+    </div>
+}
 
 @code {
-    private List<LigneJournal> _journal = [];
-    private List<JourneeIncomplete> _incompletes = [];
-    private DateOnly _du;
-    private DateOnly _au;
-    private string _recherche = "";
-    private string? _message;
-    private bool _succes;
+    private List<LigneJournal>? _journal;
+    private List<JourneeIncomplete>? _incompletes;
+    private List<Agent> _agents = [];
+    private DateTime _debut, _fin;
+    private Guid? _idAgent;
+    private bool _occupe;
 
-    // Formulaires ouverts (un seul à la fois)
-    private LigneJournal? _correction;
-    private JourneeIncomplete? _incomplete;
-    private TimeOnly? _nouvelleHeure;
-    private TimeOnly _heure = new(16, 0);
-    private string _motif = "";
+    // Fenêtres (une seule ouverte à la fois)
+    private const string ChoixAnnuler = "annuler";
+    private const string ChoixHeure = "heure";
+    private JourneeIncomplete? _aAjouter, _aSupprimer;
+    private LigneJournal? _aCorriger;
+    private string _choix = ChoixAnnuler;
+    private string? _heure, _motif;
 
     protected override async Task OnInitializedAsync()
     {
-        _au = Presence.Aujourdhui;
-        _du = _au.AddDays(-7);
+        _fin = Presence.Aujourdhui.ToDateTime(TimeOnly.MinValue);
+        _debut = _fin.AddDays(-7);
+        _agents = await Registre.AgentsActifsAsync();
         await ChargerAsync();
     }
 
     private async Task ChargerAsync()
     {
-        _journal = await Presence.JournalAsync(_du, _au);
+        _journal = await Presence.JournalAsync(DateOnly.FromDateTime(_debut), DateOnly.FromDateTime(_fin));
         _incompletes = await Presence.JourneesIncompletesAsync();
     }
+
+    private IEnumerable<LigneJournal> Passages() => (_journal ?? []).Where(l => _idAgent is null || l.Passage.IdAgent == _idAgent);
+
+    private void OuvrirAjout(JourneeIncomplete e) { Fermer(); _aAjouter = e; _heure = "16:00"; }
+    private void OuvrirSuppression(JourneeIncomplete e) { Fermer(); _aSupprimer = e; }
 
     private void OuvrirCorrection(LigneJournal l)
     {
         Fermer();
-        _correction = l;
-        _nouvelleHeure = TimeOnly.FromDateTime(l.Passage.Sortie!.HeurePoste);
-    }
-
-    private void OuvrirIncomplete(JourneeIncomplete j)
-    {
-        Fermer();
-        _incomplete = j;
+        _aCorriger = l;
+        _choix = ChoixAnnuler;
+        _heure = l.Passage.Sortie!.HeurePoste.ToString("HH:mm");
     }
 
     private void Fermer()
     {
-        _correction = null;
-        _incomplete = null;
-        _motif = "";
+        _aAjouter = _aSupprimer = null;
+        _aCorriger = null;
+        _motif = null;
     }
+
+    private async Task AjouterAsync()
+    {
+        if (!TimeOnly.TryParse(_heure, out var heure))
+        {
+            Toasts.ShowWarning("Indiquez l'heure du départ.", "Pointages");
+            return;
+        }
+        await TerminerAsync(() => Presence.AjouterDepartOublieAsync(_aAjouter!.IdAgent, _aAjouter.Jour, heure, _motif ?? ""), "Départ oublié ajouté.");
+    }
+
+    private async Task SupprimerAsync()
+        => await TerminerAsync(() => Presence.SupprimerJourneeIncompleteAsync(_aSupprimer!.IdAgent, _aSupprimer.Jour, _motif ?? ""),
+            "Pointage supprimé : la journée compte 0.");
 
     private async Task CorrigerAsync()
     {
-        var depart = _correction!.Passage.Sortie!;
-        DateTime? heure = _nouvelleHeure is { } h ? DateOnly.FromDateTime(depart.HeurePoste).ToDateTime(h) : null;
-        await TerminerAsync(await Presence.CorrigerDepartAsync(depart.Id, heure, _motif), heure is null ? "Départ annulé." : "Heure du départ corrigée.");
+        var depart = _aCorriger!.Passage.Sortie!;
+        DateTime? nouvelle = null;
+        if (_choix == ChoixHeure)
+        {
+            if (!TimeOnly.TryParse(_heure, out var h))
+            {
+                Toasts.ShowWarning("Indiquez l'heure du départ.", "Pointages");
+                return;
+            }
+            nouvelle = DateOnly.FromDateTime(depart.HeurePoste).ToDateTime(h);
+        }
+        await TerminerAsync(() => Presence.CorrigerDepartAsync(depart.Id, nouvelle, _motif ?? ""),
+            nouvelle is null ? "Départ annulé." : "Heure du départ corrigée.");
     }
 
-    private async Task AjouterDepartAsync()
-        => await TerminerAsync(await Presence.AjouterDepartOublieAsync(_incomplete!.IdAgent, _incomplete.Jour, _heure, _motif), "Départ oublié ajouté.");
-
-    private async Task SupprimerJourneeAsync()
-        => await TerminerAsync(await Presence.SupprimerJourneeIncompleteAsync(_incomplete!.IdAgent, _incomplete.Jour, _motif), "Pointages du jour supprimés : la journée compte 0.");
-
-    private async Task TerminerAsync(string? refus, string succes)
+    private async Task TerminerAsync(Func<Task<string?>> action, string succes)
     {
-        _succes = refus is null;
-        _message = refus ?? succes;
-        if (refus is null)
+        _occupe = true;
+        var refus = await action();
+        _occupe = false;
+        if (refus is not null)
         {
-            Fermer();
-            await ChargerAsync();
+            Toasts.ShowWarning(refus, "Pointages"); // la fenêtre reste ouverte pour corriger
+            return;
         }
+        Toasts.ShowSuccess(succes, "Pointages");
+        Fermer();
+        await ChargerAsync();
+    }
+
+    /// <summary>Réception par le serveur : celle du pointage le moins avancé du passage (null = pas encore parti).</summary>
+    private static DateTime? RecuLe(PassagePointage p)
+    {
+        var recus = new[] { p.Entree, p.Sortie }.Where(x => x is not null).Select(x => x!.RecuLe).ToList();
+        return recus.Any(r => r is null) ? null : recus.Max();
     }
 
     /// <summary>« X » si la même personne a noté l'arrivée et le départ, sinon les deux noms.</summary>
