@@ -82,7 +82,7 @@ else
             @if (A(CatalogueDroits.Achat.TraiterPlainte))
             {
                 <CarteChiffre Valeur="_t.PlaintesOuvertes" Libelle="plainte(s) en cours" Lien="prestations/plaintes" />
-                <CarteChiffre Valeur="_t.PlaintesHorsDelai" Libelle="plainte(s) hors délai (15 jours)" Lien="prestations/plaintes" Ton="alerte" />
+                <CarteChiffre Valeur="_t.PlaintesHorsDelai" Libelle="plainte(s) hors délai (15 jours)" Lien="prestations/plaintes?horsDelai=true" Ton="alerte" />
             }
         </div>
     }

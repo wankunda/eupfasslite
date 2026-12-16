@@ -1,0 +1,147 @@
+@page "/prestations/plaintes"
+@inject ServicePlaintesPoste Plaintes
+@inject ServiceSoclePoste Socle
+@inject SessionPoste Session
+@inject DialogService Dialogue
+
+@*
+    Registre des plaintes (port de PlaintesPage de la Suite) : liste avec filtres (recherche, statut, catégorie, gravité,
+    canal, délai) et fiche de chaque plainte dans une fenêtre. Les plaintes du site public arrivent par la synchronisation
+    avec le canal « Site web » ; les autres (téléphone, courrier, e-mail…) se saisissent avec « Nouvelle plainte ».
+    Une plainte ne se supprime jamais. Les plaintes EAS/HS n'apparaissent qu'aux comptes habilités.
+*@
+
+<FassEnTetePage Titre="Registre des plaintes" Icone="@Icons.Material.Filled.Feedback"
+                SousTitre="Chaque plainte a un numéro PL-AAAA-NNN, une date limite de réponse (15 jours) et un statut. On ne supprime jamais : on change le statut.">
+    <Actions>
+        @if (PeutTraiter)
+        {
+            <FassButton Icon="@Icons.Material.Filled.Add" OnClick="Nouvelle">Nouvelle plainte</FassButton>
+        }
+    </Actions>
+</FassEnTetePage>
+
+@if (!PeutTraiter)
+{
+    <div class="alert alert-warning"><Icon IconName="@Icons.Material.Filled.Lock" /><p>Vous n'avez pas la permission de traiter les plaintes.</p></div>
+    return;
+}
+
+<div class="grid grid-3 gap-sm mb-md">
+    <FassInputText Label="Rechercher" placeholder="N°, description, entité…" Immediate Clearable PrefixIcon="@Icons.Material.Filled.Search" @bind-Value="_texte" />
+    <FassInputSelect TValue="StatutPlainte?" Label="Statut" Placeholder="Tous les statuts" Items="@(Enum.GetValues<StatutPlainte>().Select(s => (StatutPlainte?)s))"
+                     ItemText="@(s => ReglesPlaintes.Libelle(s!.Value))" @bind-Value="_statut" />
+    <FassInputSelect TValue="CategoriePlainte?" Label="Catégorie" Placeholder="Toutes les catégories"
+                     Items="@(Enum.GetValues<CategoriePlainte>().Where(c => Plaintes.VoitSensibles || !ReglesPlaintes.EstSensible(c)).Select(c => (CategoriePlainte?)c))"
+                     ItemText="@(c => ReglesPlaintes.Libelle(c!.Value))" @bind-Value="_categorie" />
+    <FassInputSelect TValue="GravitePlainte?" Label="Gravité" Placeholder="Toutes les gravités" Items="@(Enum.GetValues<GravitePlainte>().Select(g => (GravitePlainte?)g))"
+                     ItemText="@(g => ReglesPlaintes.Libelle(g!.Value))" @bind-Value="_gravite" />
+    <FassInputSelect TValue="CanalPlainte?" Label="Canal" Placeholder="Tous les canaux" Items="@(Enum.GetValues<CanalPlainte>().Select(c => (CanalPlainte?)c))"
+                     ItemText="@(c => ReglesPlaintes.Libelle(c!.Value))" @bind-Value="_canal" />
+    <FassInputSelect TValue="bool?" Label="Délai" Placeholder="Tous" Items="@(new bool?[] { true, false })"
+                     ItemText="@(b => b == true ? "Hors délai" : "Dans les délais")" @bind-Value="_horsDelai" />
+</div>
+
+@if (_plaintes is null)
+{
+    <div class="d-flex justify-center my-lg"><div class="spinner-border"></div></div>
+}
+else if (!Filtrees.Any())
+{
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><Icon IconName="@Icons.Material.Filled.Feedback" Width="48" Height="48" /></div>
+        <div class="empty-state-title">Aucune plainte ne correspond</div>
+        <div class="empty-state-description">Changez les filtres, ou saisissez une nouvelle plainte.</div>
+    </div>
+}
+else
+{
+    <FassListePaginee Items="Filtrees.ToList()" Context="page">
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead><tr><th>N°</th><th>Reçue le</th><th>Entité</th><th>Catégorie</th><th>Gravité</th><th>Canal</th><th>Date limite</th><th>Statut</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var p in page)
+                    {
+                        <tr @onclick="() => Ouvrir(p)" style="cursor:pointer">
+                            <td data-label="N°" style="white-space:nowrap"><strong>@AffichagePlaintes.Numero(p)</strong> @if (ReglesPlaintes.EstSensible(p.Categorie)) { <span class="badge badge-danger">Sensible</span> }</td>
+                            <td data-label="Reçue le">@AffichagePlaintes.Jour(p.DateReception)</td>
+                            <td data-label="Entité">@Entite(p)</td>
+                            <td data-label="Catégorie">@ReglesPlaintes.Libelle(p.Categorie)</td>
+                            <td data-label="Gravité"><span class="badge @AffichagePlaintes.ClasseGravite(p.Gravite)">@ReglesPlaintes.Libelle(p.Gravite)</span></td>
+                            <td data-label="Canal">@ReglesPlaintes.Libelle(p.Canal)</td>
+                            <td data-label="Date limite">
+                                @AffichagePlaintes.Jour(p.DateLimiteReponse)
+                                @if (ReglesPlaintes.HorsDelai(p, Plaintes.Aujourdhui)) { <span class="badge badge-danger">Hors délai</span> }
+                            </td>
+                            <td data-label="Statut"><span class="badge @AffichagePlaintes.ClasseStatut(p.Statut)">@ReglesPlaintes.Libelle(p.Statut)</span></td>
+                            <td class="action-buttons" @onclick:stopPropagation>
+                                <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.Visibility" IconSize="16"
+                                            OnClick="() => Ouvrir(p)">Ouvrir</FassButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </FassListePaginee>
+}
+
+@code {
+    /// <summary>Venant du tableau de bord : ?horsDelai=true (plaintes hors délai) ou ?ouvertes=1.</summary>
+    [SupplyParameterFromQuery(Name = "horsDelai")] public bool? HorsDelaiUrl { get; set; }
+
+    private List<Plainte>? _plaintes;
+    private Dictionary<Guid, string> _structures = [];
+    private string? _texte;
+    private StatutPlainte? _statut;
+    private CategoriePlainte? _categorie;
+    private GravitePlainte? _gravite;
+    private CanalPlainte? _canal;
+    private bool? _horsDelai;
+
+    private bool PeutTraiter => Session.APermission(CatalogueDroits.Achat.TraiterPlainte);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _horsDelai = HorsDelaiUrl;
+        _structures = (await Socle.ListerAsync<Structure>()).ToDictionary(s => s.Id, s => s.Nom);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync() => _plaintes = await Plaintes.ListerAsync();
+
+    private string Entite(Plainte p) => p.IdStructure is { } id ? _structures.GetValueOrDefault(id, "—") : p.EntiteLibre ?? "—";
+
+    /// <summary>Les filtres s'appliquent sur le poste : toutes les plaintes y sont déjà.</summary>
+    private IEnumerable<Plainte> Filtrees => _plaintes!.Where(p =>
+        (_statut is null || p.Statut == _statut)
+        && (_categorie is null || p.Categorie == _categorie)
+        && (_gravite is null || p.Gravite == _gravite)
+        && (_canal is null || p.Canal == _canal)
+        && (_horsDelai is null || ReglesPlaintes.HorsDelai(p, Plaintes.Aujourdhui) == _horsDelai)
+        && (string.IsNullOrWhiteSpace(_texte)
+            || p.Numero.Contains(_texte, StringComparison.OrdinalIgnoreCase)
+            || p.Description.Contains(_texte, StringComparison.OrdinalIgnoreCase)
+            || Entite(p).Contains(_texte, StringComparison.OrdinalIgnoreCase)));
+
+    private void Nouvelle() => Dialogue.Show<PlainteFormulaire>("Nouvelle plainte", new Dictionary<string, object>
+    {
+        // La plainte créée s'ouvre tout de suite dans sa fiche
+        [nameof(PlainteFormulaire.SurEnregistrement)] = EventCallback.Factory.Create<Guid>(this, RouvrirAsync)
+    });
+
+    private void Ouvrir(Plainte p) => Dialogue.Show<PlainteFiche>($"Plainte {AffichagePlaintes.Numero(p)}", new Dictionary<string, object>
+    {
+        [nameof(PlainteFiche.IdPlainte)] = p.Id,
+        [nameof(PlainteFiche.Structures)] = _structures,
+        [nameof(PlainteFiche.SurChangement)] = EventCallback.Factory.Create<Guid>(this, RouvrirAsync)
+    });
+
+    /// <summary>Après un enregistrement : la liste se recharge et la fiche se rouvre sur la plainte à jour.</summary>
+    private async Task RouvrirAsync(Guid id)
+    {
+        await ChargerAsync();
+        if (_plaintes!.FirstOrDefault(p => p.Id == id) is { } p) Ouvrir(p);
+    }
+}
