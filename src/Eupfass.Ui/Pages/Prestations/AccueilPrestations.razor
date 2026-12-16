@@ -50,10 +50,10 @@ else
     {
         <h2 class="groupe-chiffres">Missions de vérification</h2>
         <div class="cartes">
-            <CarteChiffre Valeur="_t.MissionsAApprouver" Libelle="mission(s) à approuver" Lien="prestations/missions" Ton="@(A(CatalogueDroits.Achat.ApprouverMission) ? "attention" : "")" />
+            <CarteChiffre Valeur="_t.MissionsAApprouver" Libelle="mission(s) à approuver" Lien="prestations/missions?statut=Soumise" Ton="@(A(CatalogueDroits.Achat.ApprouverMission) ? "attention" : "")" />
             <CarteChiffre Valeur="_t.MissionsEnCours" Libelle="mission(s) en cours" Lien="prestations/missions" />
-            <CarteChiffre Valeur="_t.MissionsAVenir" Libelle="approuvée(s) à venir" Lien="prestations/missions" />
-            <CarteChiffre Valeur="_t.ComptesRendusEnRetard" Libelle="compte(s) rendu(s) en retard" Lien="prestations/missions" Ton="alerte" />
+            <CarteChiffre Valeur="_t.MissionsAVenir" Libelle="approuvée(s) à venir" Lien="prestations/missions?statut=Approuvee" />
+            <CarteChiffre Valeur="_t.ComptesRendusEnRetard" Libelle="compte(s) rendu(s) en retard" Lien="prestations/missions?statut=Approuvee" Ton="alerte" />
         </div>
     }
 
