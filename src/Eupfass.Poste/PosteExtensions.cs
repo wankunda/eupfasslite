@@ -74,6 +74,8 @@ public static class PosteExtensions
 
         services.AddScoped<MoteurSynchro>();
         services.AddSingleton<EtatApplication>();
+        services.AddSingleton<Notifications.CentreNotifications>();
+        services.AddScoped<Notifications.RappelsPoste>();
         services.AddSingleton<PlanificateurSynchro>(); // synchronisation automatique (connexion, retour du réseau, routine)
         services.AddScoped<ServiceFacturesPoste>();
         services.AddScoped<ImportFacturesPoste>();

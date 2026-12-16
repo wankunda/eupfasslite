@@ -1525,6 +1525,55 @@ namespace Eupfass.Poste.Donnees.Migrations
                     b.ToTable("PassagesSynchro");
                 });
 
+            modelBuilder.Entity("Eupfass.Poste.Notifications.NotificationLocale", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CleRegroupement")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreeLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EstLue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("IdUtilisateur")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Lien")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifieLe")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Niveau")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Nombre")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Titre")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdUtilisateur", "CleRegroupement");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("Eupfass.Poste.Session.ParametrePoste", b =>
                 {
                     b.Property<string>("Cle")
