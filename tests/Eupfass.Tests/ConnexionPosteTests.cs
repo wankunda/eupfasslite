@@ -110,6 +110,61 @@ public class ConnexionPosteTests
     }
 
     [Fact]
+    public async Task Se_souvenir_de_moi_reprend_la_session_au_lancement_en_ligne_puis_hors_ligne()
+    {
+        var (serveur, reseau, poste, connexion) = await PreparerAsync();
+        using (serveur) using (poste) using (connexion)
+        {
+            var premiere = await Auth(poste).ConnecterAsync("admin", "MotDePasse1", seSouvenir: true);
+            poste.GetRequiredService<JetonsSession>().Oublier(); // comme après un redémarrage
+
+            var enLigne = await Auth(poste).RestaurerAsync();
+            Assert.Equal(premiere.Utilisateur!.Id, enLigne?.Id);
+            Assert.NotNull(poste.GetRequiredService<JetonsSession>().Badge); // badge renouvelé sans mot de passe
+
+            reseau.Coupe = true;
+            var horsLigne = await Auth(poste).RestaurerAsync();
+            Assert.Equal(premiere.Utilisateur.Id, horsLigne?.Id);
+            Assert.Null(poste.GetRequiredService<JetonsSession>().Badge); // le badge viendra au retour du réseau
+        }
+    }
+
+    [Fact]
+    public async Task Sans_se_souvenir_de_moi_ou_apres_une_deconnexion_rien_ne_reprend()
+    {
+        var (serveur, reseau, poste, connexion) = await PreparerAsync();
+        using (serveur) using (poste) using (connexion)
+        {
+            await Auth(poste).ConnecterAsync("admin", "MotDePasse1", seSouvenir: false);
+            Assert.Null(await Auth(poste).RestaurerAsync());
+
+            await Auth(poste).ConnecterAsync("admin", "MotDePasse1", seSouvenir: true);
+            Auth(poste).Deconnecter();
+            Assert.Null(await Auth(poste).RestaurerAsync());
+            Assert.False(poste.GetRequiredService<StockageParametresLocaux>().Lire().SeSouvenir);
+        }
+    }
+
+    [Fact]
+    public async Task Un_jeton_refuse_au_lancement_oblige_a_se_reconnecter_en_ligne()
+    {
+        var (serveur, reseau, poste, connexion) = await PreparerAsync();
+        using (serveur) using (poste) using (connexion)
+        {
+            await Auth(poste).ConnecterAsync("admin", "MotDePasse1", seSouvenir: true);
+            var db = poste.GetRequiredService<BaseLocale>();
+            var profil = await db.ProfilsLocaux.SingleAsync();
+            profil.JetonRenouvellement = "jeton-inconnu"; // comme un jeton révoqué par l'administrateur
+            await db.SaveChangesAsync();
+
+            Assert.Null(await Auth(poste).RestaurerAsync());
+            reseau.Coupe = true;
+            Assert.Null(await Auth(poste).RestaurerAsync()); // plus de reprise hors ligne non plus
+            Assert.Null((await Auth(poste).ConnecterAsync("admin", "MotDePasse1")).Utilisateur);
+        }
+    }
+
+    [Fact]
     public void L_empreinte_du_mot_de_passe_depend_du_sel()
     {
         var sel1 = EmpreinteMotDePasse.NouveauSel();

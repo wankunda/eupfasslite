@@ -2,13 +2,15 @@
 @layout LayoutConnexion
 @inject IAuthentification Authentification
 @inject SessionPoste Session
+@inject StockageParametresLocaux Parametres
 @inject NavigationManager Navigation
 
 @*
-    Écran de connexion au style de la Suite (login-container / login-card de Fass.Components), thème Institution.
+    Écran de connexion repris de la Suite (Fass.App/Components/Shared/Connexion.razor) : même carte, mêmes champs,
+    « Se souvenir de moi sur ce poste » et le réglage « Adresse du serveur ». Thème Institution.
     Fonctionne aussi hors ligne si le compte s'est déjà connecté sur ce poste.
-    Lite : pas de « Mot de passe oublié ? » ni de réglage de l'adresse du serveur ; un mot de passe oublié se
-    règle avec l'administrateur, qui donne un mot de passe provisoire.
+    Au lancement, si « Se souvenir de moi » était coché, la session reprend seule (reconnexion automatique).
+    Lite : « Mot de passe oublié ? » renvoie vers l'administrateur (pas encore de demande envoyée par l'application).
 *@
 
 <div class="login-container">
@@ -18,30 +20,81 @@
             <p class="text-center text-muted mb-0">Connectez-vous avec votre compte EUPFASS.</p>
         </div>
 
-        @* EditForm relie le formulaire à l'objet _saisie et appelle SeConnecterAsync à l'envoi *@
-        <EditForm Model="_saisie" OnValidSubmit="SeConnecterAsync" FormName="connexion">
-            <FassInputText HelpText="Votre nom d'utilisateur ou l'adresse e-mail de votre compte." Id="identifiant" Label="Identifiant ou e-mail" ContainerClass="mb-md"
-                           @bind-Value="_saisie.Identifiant" autocomplete="username" placeholder="exemple@email.com" />
+        @if (_reprise)
+        {
+            @* Reconnexion automatique en cours : on n'affiche pas le formulaire pour rien *@
+            <div class="text-center text-muted py-md">
+                <span class="spinner-border" role="status"></span>
+                <p class="mt-sm mb-0">Reconnexion en cours…</p>
+            </div>
+        }
+        else if (_oubli)
+        {
+            @* « Mot de passe oublié ? » : c'est l'administrateur qui remet un mot de passe provisoire *@
+            <div class="alert alert-info">
+                <Icon IconName="@Icons.Material.Filled.Info" />
+                <p>Prévenez l'administrateur : il vous remettra un mot de passe provisoire, à changer dès votre connexion.</p>
+            </div>
+            <div class="mt-md text-center">
+                <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.ArrowBack" IconSize="16"
+                            OnClick="() => BasculerOubli(false)">Retour à la connexion</FassButton>
+            </div>
+        }
+        else
+        {
+            @* EditForm relie le formulaire à l'objet _saisie et appelle SeConnecterAsync à l'envoi *@
+            <EditForm Model="_saisie" OnValidSubmit="SeConnecterAsync" FormName="connexion">
+                <FassInputText HelpText="Votre nom d'utilisateur ou l'adresse e-mail de votre compte." Id="identifiant" Label="Identifiant ou e-mail" ContainerClass="mb-md"
+                               @bind-Value="_saisie.Identifiant" autocomplete="username" placeholder="exemple@email.com" />
 
-            <FassInputText HelpText="Respectez les majuscules et les minuscules." Id="motdepasse" Label="Mot de passe" Type="password" ContainerClass="mb-md"
-                           @bind-Value="_saisie.MotDePasse" autocomplete="current-password" />
+                <FassInputText HelpText="Respectez les majuscules et les minuscules." Id="motdepasse" Label="Mot de passe" Type="password" ContainerClass="mb-md"
+                               @bind-Value="_saisie.MotDePasse" autocomplete="current-password" />
 
-            @if (_erreur is not null)
+                <FassCheckbox HelpText="Cochez seulement sur votre ordinateur personnel : vous resterez connecté au prochain lancement." Id="souvenir"
+                              Label="Se souvenir de moi sur ce poste" ContainerClass="mb-md" @bind-Value="_saisie.SeSouvenir" />
+
+                @if (_erreur is not null)
+                {
+                    <div class="alert alert-danger">
+                        <Icon IconName="@Icons.Material.Filled.ErrorOutline" />
+                        <p>@_erreur</p>
+                    </div>
+                }
+
+                <FassButton Type="submit" Class="w-100" Loading="_enCours" Icon="@Icons.Material.Filled.Login">
+                    @(_enCours ? "Connexion en cours…" : "Se connecter")
+                </FassButton>
+            </EditForm>
+            <div class="mt-sm text-center">
+                <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" Icon="@Icons.Material.Filled.HelpOutline" IconSize="16"
+                            OnClick="() => BasculerOubli(true)">Mot de passe oublié ?</FassButton>
+            </div>
+        }
+
+        @* Réglage de l'adresse du serveur (aucune valeur secrète), comme dans la Suite *@
+        <div class="mt-md">
+            <FassButton Appearance="ButtonAppearance.Text" Size="ButtonSize.Small" OnClick="() => _reglageOuvert = !_reglageOuvert"
+                        Icon="@Icons.Material.Filled.Dns" IconSize="16">Adresse du serveur</FassButton>
+            @if (_reglageOuvert)
             {
-                <div class="alert alert-danger">
-                    <Icon IconName="@Icons.Material.Filled.ErrorOutline" />
-                    <p>@_erreur</p>
+                <div class="d-flex gap-sm mt-sm">
+                    <FassInputText @bind-Value="_adresseServeur" />
+                    <FassButton Appearance="ButtonAppearance.Outline" Size="ButtonSize.Small" OnClick="EnregistrerAdresse">Enregistrer</FassButton>
                 </div>
+                @if (_problemeAdresse is not null)
+                {
+                    <p class="text-danger mt-xs mb-0">@_problemeAdresse</p>
+                }
+                else if (_adresseEnregistree)
+                {
+                    <p class="text-muted mt-xs mb-0">Enregistré : la prochaine connexion utilisera cette adresse.</p>
+                }
             }
-
-            <FassButton Type="submit" Class="w-100" Loading="_enCours" Icon="@Icons.Material.Filled.Login">
-                @(_enCours ? "Connexion en cours…" : "Se connecter")
-            </FassButton>
-        </EditForm>
-
-        <p class="text-muted text-center mt-md mb-0" style="font-size:.85rem">
-            Mot de passe oublié ? Demandez à l'administrateur un mot de passe provisoire, à changer dès votre connexion.
-        </p>
+            @if (AdresseServeur.EstNonChiffree(Parametres.Lire().AdresseServeur))
+            {
+                <p class="text-warning mt-xs mb-0">@AdresseServeur.MessageNonChiffree</p>
+            }
+        </div>
     </div>
 </div>
 
@@ -49,10 +102,43 @@
     private readonly SaisieConnexion _saisie = new();
     private string? _erreur;
     private bool _enCours;
+    private bool _reprise;
+    private bool _oubli;
+    private bool _reglageOuvert;
+    private string _adresseServeur = string.Empty;
+    private string? _problemeAdresse;
+    private bool _adresseEnregistree;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _adresseServeur = Parametres.Lire().AdresseServeur;
+
+        // Reconnexion automatique, une seule fois par lancement (pas après une déconnexion volontaire)
+        if (Session.EstConnecte || Session.RepriseTentee)
+            return;
+        Session.RepriseTentee = true;
+        if (!Parametres.Lire().SeSouvenir)
+            return;
+
+        _reprise = true;
+        try
+        {
+            if (await Authentification.RestaurerAsync() is { } utilisateur)
+            {
+                Ouvrir(utilisateur);
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // Base locale illisible, etc. : on laisse simplement la personne se connecter
+        }
+        _reprise = false;
+    }
 
     private async Task SeConnecterAsync()
     {
-        // Contrôle simple des cases vides (comme la Suite, le message s'affiche dans l'encadré rouge)
+        // Contrôle simple des cases vides (le message s'affiche dans l'encadré rouge)
         if (string.IsNullOrWhiteSpace(_saisie.Identifiant) || string.IsNullOrEmpty(_saisie.MotDePasse))
         {
             _erreur = "Saisissez votre identifiant et votre mot de passe.";
@@ -61,7 +147,7 @@
 
         _enCours = true;
         _erreur = null;
-        var resultat = await Authentification.ConnecterAsync(_saisie.Identifiant, _saisie.MotDePasse);
+        var resultat = await Authentification.ConnecterAsync(_saisie.Identifiant, _saisie.MotDePasse, _saisie.SeSouvenir);
         _enCours = false;
         _saisie.MotDePasse = ""; // le mot de passe ne reste pas en mémoire de l'écran
 
@@ -70,15 +156,44 @@
             _erreur = resultat.Erreur;
             return;
         }
+        Ouvrir(resultat.Utilisateur);
+    }
 
-        Session.Ouvrir(resultat.Utilisateur);
+    private void Ouvrir(UtilisateurConnecte utilisateur)
+    {
+        Session.Ouvrir(utilisateur);
         // Mot de passe provisoire (donné par l'administrateur) : on le fait changer tout de suite
-        Navigation.NavigateTo(resultat.Utilisateur.DoitChangerMotDePasse ? "mot-de-passe" : "");
+        Navigation.NavigateTo(utilisateur.DoitChangerMotDePasse ? "mot-de-passe" : "");
+    }
+
+    private void BasculerOubli(bool ouvert)
+    {
+        _oubli = ouvert;
+        _erreur = null;
+        _saisie.MotDePasse = "";
+    }
+
+    private void EnregistrerAdresse()
+    {
+        // Même contrôle que la Suite : https://, ou http:// seulement pour un serveur d'essai local ; « / » final ajouté
+        var adresse = AdresseServeur.Normaliser(_adresseServeur);
+        if (adresse is null)
+        {
+            _problemeAdresse = AdresseServeur.Probleme(_adresseServeur);
+            _adresseEnregistree = false;
+            return;
+        }
+        var p = Parametres.Lire();
+        p.AdresseServeur = _adresseServeur = adresse;
+        Parametres.Enregistrer(p);
+        _problemeAdresse = null;
+        _adresseEnregistree = true;
     }
 
     private sealed class SaisieConnexion
     {
         public string? Identifiant { get; set; }
         public string? MotDePasse { get; set; }
+        public bool SeSouvenir { get; set; } = true; // comme la Suite
     }
 }

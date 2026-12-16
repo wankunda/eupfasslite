@@ -9,8 +9,11 @@ namespace Eupfass.App;
 
 public static class MauiProgram
 {
-    /// <summary>Adresse du serveur. À déplacer plus tard dans un écran Paramètres.</summary>
-    private static readonly Uri AdresseServeur = new("https://localhost:7093/");
+    /// <summary>
+    /// Adresse du serveur au premier lancement. On la change ensuite sur l'écran de connexion (« Adresse du serveur »),
+    /// comme dans la Suite : elle est alors gardée dans parametres.json, dans le dossier de l'application.
+    /// </summary>
+    private const string AdresseServeurParDefaut = "https://localhost:7093/";
 
     public static MauiApp CreateMauiApp()
     {
@@ -26,7 +29,8 @@ public static class MauiProgram
         // Toute la logique du poste (base locale, synchro, services des modules) en une ligne.
         // La base SQLite, chiffrée, est rangée dans le dossier de l'application de l'utilisateur Windows.
         var cheminBase = Path.Combine(FileSystem.AppDataDirectory, "eupfass-lite-chiffree.db");
-        builder.Services.AddEupfassPoste(cheminBase, LireOuCreerCleBase(), AdresseServeur);
+        var cheminParametres = Path.Combine(FileSystem.AppDataDirectory, "parametres.json");
+        builder.Services.AddEupfassPoste(cheminBase, LireOuCreerCleBase(), cheminParametres, AdresseServeurParDefaut);
         builder.Services.AddEupfassUi(); // toasts, fenêtre modale, questions (composants de la Suite)
 
 #if DEBUG

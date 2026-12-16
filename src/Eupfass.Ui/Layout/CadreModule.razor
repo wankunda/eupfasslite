@@ -1,6 +1,6 @@
 @implements IDisposable
 @inject SessionPoste Session
-@inject JetonsSession Jetons
+@inject IAuthentification Authentification
 @inject NavigationManager Navigation
 
 @*
@@ -187,7 +187,7 @@
 
     private void SeDeconnecter()
     {
-        Jetons.Oublier(); // le badge JWT ne doit pas servir au compte suivant
+        Authentification.Deconnecter(); // oublie le badge et « Se souvenir de moi » (comme la Suite)
         Session.Fermer();
         Navigation.NavigateTo("connexion");
     }
